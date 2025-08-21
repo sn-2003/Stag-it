@@ -1,7 +1,7 @@
 import { getServerSession } from "next-auth/next"
 import { authOptions } from "@/lib/auth"
 import { redirect } from "next/navigation"
-import LoginForm from "@/components/auth/login-form"
+import { LoginForm } from "@/components/auth/login-form"
 
 export default async function LoginPage() {
   // Check if user is already logged in
