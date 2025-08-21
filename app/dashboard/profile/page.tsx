@@ -1,23 +1,25 @@
-import { createClient } from "@/lib/supabase/server"
+import { getServerSession } from "next-auth/next"
+import { authOptions } from "@/lib/auth"
+import { prisma } from "@/lib/prisma"
 import { redirect } from "next/navigation"
 import ProfileForm from "@/components/dashboard/profile-form"
 
 export default async function ProfilePage() {
-  const supabase = createClient()
+  const session = await getServerSession(authOptions)
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  if (!user) {
+  if (!session?.user) {
     redirect("/auth/login")
   }
 
   // Get user profile
-  const { data: profile } = await supabase.from("users").select("*").eq("id", user.id).single()
+  const profile = await prisma.user.findUnique({
+    where: { id: session.user.id }
+  })
 
   // Get user preferences
-  const { data: preferences } = await supabase.from("user_preferences").select("*").eq("user_id", user.id).single()
+  const preferences = await prisma.userPreference.findUnique({
+    where: { userId: session.user.id }
+  })
 
   return (
     <div className="min-h-screen bg-black text-white">
@@ -29,7 +31,7 @@ export default async function ProfilePage() {
       </div>
 
       <div className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <ProfileForm user={user} profile={profile} preferences={preferences} />
+        <ProfileForm user={session.user} profile={profile} preferences={preferences} />
       </div>
     </div>
   )

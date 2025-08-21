@@ -1,29 +1,20 @@
-import { createClient, isSupabaseConfigured } from "@/lib/supabase/server"
+import { getServerSession } from "next-auth/next"
+import { authOptions } from "@/lib/auth"
+import { prisma } from "@/lib/prisma"
 import { redirect } from "next/navigation"
 import LoginForm from "@/components/auth/login-form"
 
 export default async function ClubLoginPage() {
-  // If Supabase is not configured, show setup message directly
-  if (!isSupabaseConfigured) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-black">
-        <h1 className="text-2xl font-bold mb-4 text-white">Connect Supabase to get started</h1>
-      </div>
-    )
-  }
-
   // Check if user is already logged in
-  const supabase = createClient()
-  const {
-    data: { session },
-  } = await supabase.auth.getSession()
+  const session = await getServerSession(authOptions)
 
   // If user is logged in, check if they're a club and redirect appropriately
   if (session) {
-    const { data: profile } = await supabase.from("users").select("user_type").eq("id", session.user.id).single()
+    const user = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      include: { clubs: true }
+    })
 
-    if (profile?.user_type === "club") {
-      redirect("/club")
     } else {
       redirect("/dashboard")
     }

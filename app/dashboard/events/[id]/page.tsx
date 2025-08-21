@@ -1,60 +1,40 @@
-import { createClient } from "@/lib/supabase/server"
+import { getServerSession } from "next-auth/next"
+import { authOptions } from "@/lib/auth"
+import { prisma } from "@/lib/prisma"
 import { redirect, notFound } from "next/navigation"
 import EventDetails from "@/components/events/event-details"
 
 export default async function EventDetailsPage({ params }: { params: { id: string } }) {
-  const supabase = createClient()
+  const session = await getServerSession(authOptions)
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  if (!user) {
+  if (!session?.user) {
     redirect("/auth/login")
   }
 
   // Get event details with club information
-  const { data: event } = await supabase
-    .from("events")
-    .select(`
-      *,
-      clubs (
-        id,
-        name,
-        description,
-        location,
-        address,
-        phone,
-        email,
-        website_url,
-        instagram_handle,
-        logo_url,
-        cover_image_url,
-        menu_pdf_url,
-        music_genres,
-        dress_code,
-        age_restriction,
-        capacity,
-        is_verified
-      )
-    `)
-    .eq("id", params.id)
-    .single()
+  const event = await prisma.event.findUnique({
+    where: { id: params.id },
+    include: {
+      club: true
+    }
+  })
 
   if (!event) {
     notFound()
   }
 
   // Check if user already has a ticket for this event
-  const { data: existingTicket } = await supabase
-    .from("tickets")
-    .select("*")
-    .eq("user_id", user.id)
-    .eq("event_id", event.id)
-    .single()
+  const existingTicket = await prisma.ticket.findFirst({
+    where: {
+      userId: session.user.id,
+      eventId: event.id
+    }
+  })
 
   // Get user profile for registration form
-  const { data: profile } = await supabase.from("users").select("*").eq("id", user.id).single()
+  const profile = await prisma.user.findUnique({
+    where: { id: session.user.id }
+  })
 
   return (
     <div className="min-h-screen bg-black text-white">

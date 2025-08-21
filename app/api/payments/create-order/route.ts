@@ -1,36 +1,36 @@
 import { type NextRequest, NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
+import { prisma } from "@/lib/prisma"
+import { getServerSession } from "next-auth/next"
+import { authOptions } from "@/lib/auth"
 import crypto from "crypto"
 
 export async function POST(request: NextRequest) {
   try {
     const { amount, currency, eventId, userId } = await request.json()
 
-    const supabase = createClient()
-
     // Verify user authentication
-    const {
-      data: { user },
-    } = await supabase.auth.getUser()
+    const session = await getServerSession(authOptions)
 
-    if (!user || user.id !== userId) {
+    if (!session?.user || session.user.id !== userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
     // Get event details
-    const { data: event } = await supabase.from("events").select("*").eq("id", eventId).single()
+    const event = await prisma.event.findUnique({
+      where: { id: eventId }
+    })
 
     if (!event) {
       return NextResponse.json({ error: "Event not found" }, { status: 404 })
     }
 
     // Check if user already has a ticket
-    const { data: existingTicket } = await supabase
-      .from("tickets")
-      .select("*")
-      .eq("user_id", userId)
-      .eq("event_id", eventId)
-      .single()
+    const existingTicket = await prisma.ticket.findFirst({
+      where: {
+        userId,
+        eventId
+      }
+    })
 
     if (existingTicket) {
       return NextResponse.json({ error: "You already have a ticket for this event" }, { status: 400 })
@@ -51,20 +51,18 @@ export async function POST(request: NextRequest) {
     }
 
     // Store order in database
-    const { error: orderError } = await supabase.from("payments").insert([
-      {
-        user_id: userId,
+    await prisma.payment.create({
+      data: {
+        userId,
+        eventId,
         amount: amount / 100, // Convert back to rupees
         currency,
-        payment_status: "pending",
-        stripe_payment_intent_id: orderId, // Using this field for order ID
-      },
-    ])
+        paymentStatus: "PENDING",
+        stripePaymentIntentId: orderId, // Using this field for order ID
+        paymentMethod: "razorpay",
+      }
+    })
 
-    if (orderError) {
-      console.error("Error creating payment record:", orderError)
-      return NextResponse.json({ error: "Failed to create payment record" }, { status: 500 })
-    }
 
     return NextResponse.json(orderData)
   } catch (error) {

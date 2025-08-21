@@ -1,4 +1,6 @@
-import { createClient } from "@/lib/supabase/server"
+import { getServerSession } from "next-auth/next"
+import { authOptions } from "@/lib/auth"
+import { prisma } from "@/lib/prisma"
 import { redirect } from "next/navigation"
 import EventsListing from "@/components/events/events-listing"
 
@@ -7,46 +9,46 @@ export default async function EventsPage({
 }: {
   searchParams: { category?: string; search?: string; location?: string }
 }) {
-  const supabase = createClient()
+  const session = await getServerSession(authOptions)
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  if (!user) {
+  if (!session?.user) {
     redirect("/auth/login")
   }
 
   // Build query based on search params
-  let query = supabase
-    .from("events")
-    .select(`
-      *,
-      clubs (
-        id,
-        name,
-        logo_url,
-        location,
-        music_genres,
-        is_verified
-      )
-    `)
-    .eq("is_active", true)
-    .gte("event_date", new Date().toISOString().split("T")[0])
+  const whereClause: any = {
+    isActive: true,
+    eventDate: {
+      gte: new Date()
+    }
+  }
 
   // Apply filters
   if (searchParams.search) {
-    query = query.or(`title.ilike.%${searchParams.search}%,description.ilike.%${searchParams.search}%`)
+    whereClause.OR = [
+      { title: { contains: searchParams.search, mode: 'insensitive' } },
+      { description: { contains: searchParams.search, mode: 'insensitive' } }
+    ]
   }
 
   if (searchParams.category && searchParams.category !== "all") {
-    query = query.eq("event_type", searchParams.category)
+    whereClause.eventType = searchParams.category.toUpperCase()
   }
 
-  const { data: events } = await query.order("event_date", { ascending: true })
+  const events = await prisma.event.findMany({
+    where: whereClause,
+    include: {
+      club: true
+    },
+    orderBy: {
+      eventDate: 'asc'
+    }
+  })
 
   // Get user preferences for personalized recommendations
-  const { data: preferences } = await supabase.from("user_preferences").select("*").eq("user_id", user.id).single()
+  const preferences = await prisma.userPreference.findUnique({
+    where: { userId: session.user.id }
+  })
 
   return (
     <div className="min-h-screen bg-black text-white">
@@ -58,7 +60,7 @@ export default async function EventsPage({
       </div>
 
       <div className="relative z-10">
-        <EventsListing events={events || []} preferences={preferences} searchParams={searchParams} />
+        <EventsListing events={events} preferences={preferences} searchParams={searchParams} />
       </div>
     </div>
   )

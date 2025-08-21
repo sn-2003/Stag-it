@@ -1,18 +1,16 @@
 import { type NextRequest, NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
+import { prisma } from "@/lib/prisma"
+import { getServerSession } from "next-auth/next"
+import { authOptions } from "@/lib/auth"
 
 export async function POST(request: NextRequest) {
   try {
     const { razorpay_payment_id, razorpay_order_id, razorpay_signature, orderId } = await request.json()
 
-    const supabase = createClient()
-
     // Verify user authentication
-    const {
-      data: { user },
-    } = await supabase.auth.getUser()
+    const session = await getServerSession(authOptions)
 
-    if (!user) {
+    if (!session?.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
@@ -25,61 +23,60 @@ export async function POST(request: NextRequest) {
     }
 
     // Get the payment record
-    const { data: payment } = await supabase
-      .from("payments")
-      .select("*")
-      .eq("stripe_payment_intent_id", orderId)
-      .eq("user_id", user.id)
-      .single()
+    const payment = await prisma.payment.findFirst({
+      where: {
+        stripePaymentIntentId: orderId,
+        userId: session.user.id
+      }
+    })
 
     if (!payment) {
       return NextResponse.json({ error: "Payment record not found" }, { status: 404 })
     }
 
-    // Update payment status
-    const { error: paymentError } = await supabase
-      .from("payments")
-      .update({
-        payment_status: "completed",
-        updated_at: new Date().toISOString(),
+    // Update payment and create ticket in a transaction
+    const result = await prisma.$transaction(async (tx) => {
+      // Update payment status
+      const updatedPayment = await tx.payment.update({
+        where: { id: payment.id },
+        data: {
+          paymentStatus: "COMPLETED",
+          razorpayPaymentId: razorpay_payment_id,
+          razorpayOrderId: razorpay_order_id,
+          razorpaySignature: razorpay_signature,
+        }
       })
-      .eq("id", payment.id)
 
-    if (paymentError) {
-      console.error("Error updating payment:", paymentError)
-      return NextResponse.json({ error: "Failed to update payment" }, { status: 500 })
-    }
+      // Generate ticket number and QR code data
+      const ticketNumber = `TKT-${Date.now()}-${Math.random().toString(36).substr(2, 6).toUpperCase()}`
+      const qrCodeData = `${payment.id}-${payment.eventId}-${payment.userId}-${Date.now()}`
 
-    // Create ticket record
-    const { data: ticket, error: ticketError } = await supabase
-      .from("tickets")
-      .insert([
-        {
-          user_id: user.id,
-          event_id: payment.event_id || null, // This should be properly linked
-          amount_paid: payment.amount,
-          payment_method: "razorpay",
-          ticket_status: "active",
-        },
-      ])
-      .select()
-      .single()
+      // Create ticket record
+      const ticket = await tx.ticket.create({
+        data: {
+          userId: session.user.id,
+          eventId: payment.eventId!,
+          ticketNumber,
+          qrCodeData,
+          amountPaid: payment.amount,
+          paymentMethod: "razorpay",
+          ticketStatus: "ACTIVE",
+        }
+      })
 
-    if (ticketError) {
-      console.error("Error creating ticket:", ticketError)
-      return NextResponse.json({ error: "Failed to create ticket" }, { status: 500 })
-    }
+      // Update payment with ticket ID
+      await tx.payment.update({
+        where: { id: payment.id },
+        data: { ticketId: ticket.id }
+      })
 
-    // Update payment with ticket ID
-    await supabase.from("payments").update({ ticket_id: ticket.id }).eq("id", payment.id)
+      return { ticket, payment: updatedPayment }
+    })
 
     return NextResponse.json({
       success: true,
-      ticket,
-      payment: {
-        ...payment,
-        payment_status: "completed",
-      },
+      ticket: result.ticket,
+      payment: result.payment,
     })
   } catch (error) {
     console.error("Error verifying payment:", error)

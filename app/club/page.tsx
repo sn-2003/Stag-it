@@ -1,20 +1,20 @@
 import { redirect } from "next/navigation"
-import { createServerClient } from "@/lib/supabase/server"
+import { getServerSession } from "next-auth/next"
+import { authOptions } from "@/lib/auth"
+import { prisma } from "@/lib/prisma"
 import { ClubDashboard } from "@/components/club/club-dashboard"
 
 export default async function ClubPage() {
-  const supabase = createServerClient()
+  const session = await getServerSession(authOptions)
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  if (!user) {
+  if (!session?.user) {
     redirect("/auth/login")
   }
 
   // Check if user has a club profile
-  const { data: club } = await supabase.from("clubs").select("*").eq("owner_id", user.id).single()
+  const club = await prisma.club.findFirst({
+    where: { ownerId: session.user.id }
+  })
 
   if (!club) {
     redirect("/club/register")

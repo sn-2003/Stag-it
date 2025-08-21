@@ -1,39 +1,32 @@
-import { createClient } from "@/lib/supabase/server"
+import { getServerSession } from "next-auth/next"
+import { authOptions } from "@/lib/auth"
+import { prisma } from "@/lib/prisma"
 import { redirect } from "next/navigation"
 import TicketsView from "@/components/dashboard/tickets-view"
 
 export default async function TicketsPage() {
-  const supabase = createClient()
+  const session = await getServerSession(authOptions)
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  if (!user) {
+  if (!session?.user) {
     redirect("/auth/login")
   }
 
   // Get user tickets with event and club details
-  const { data: tickets } = await supabase
-    .from("tickets")
-    .select(`
-      *,
-      events (
-        id,
-        title,
-        event_date,
-        start_time,
-        image_url,
-        clubs (
-          id,
-          name,
-          location,
-          logo_url
-        )
-      )
-    `)
-    .eq("user_id", user.id)
-    .order("created_at", { ascending: false })
+  const tickets = await prisma.ticket.findMany({
+    where: {
+      userId: session.user.id
+    },
+    include: {
+      event: {
+        include: {
+          club: true
+        }
+      }
+    },
+    orderBy: {
+      createdAt: 'desc'
+    }
+  })
 
   return (
     <div className="min-h-screen bg-black text-white">
@@ -45,7 +38,7 @@ export default async function TicketsPage() {
       </div>
 
       <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <TicketsView tickets={tickets || []} />
+        <TicketsView tickets={tickets} />
       </div>
     </div>
   )

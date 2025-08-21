@@ -1,7 +1,9 @@
 "use server"
 
-import { createClient } from "@/lib/supabase/server"
+import { prisma } from "@/lib/prisma"
+import bcrypt from "bcryptjs"
 import { redirect } from "next/navigation"
+import { signIn as nextAuthSignIn } from "next-auth/react"
 
 export async function signIn(prevState: any, formData: FormData) {
   if (!formData) {
@@ -15,16 +17,22 @@ export async function signIn(prevState: any, formData: FormData) {
     return { error: "Email and password are required" }
   }
 
-  const supabase = createClient()
-
   try {
-    const { error } = await supabase.auth.signInWithPassword({
-      email: email.toString(),
-      password: password.toString(),
+    const user = await prisma.user.findUnique({
+      where: { email: email.toString() }
     })
 
-    if (error) {
-      return { error: error.message }
+    if (!user || !user.password) {
+      return { error: "Invalid email or password" }
+    }
+
+    const isPasswordValid = await bcrypt.compare(
+      password.toString(),
+      user.password
+    )
+
+    if (!isPasswordValid) {
+      return { error: "Invalid email or password" }
     }
 
     return { success: true }
@@ -47,25 +55,29 @@ export async function signUp(prevState: any, formData: FormData) {
     return { error: "All fields are required" }
   }
 
-  const supabase = createClient()
-
   try {
-    const { data, error } = await supabase.auth.signUp({
-      email: email.toString(),
-      password: password.toString(),
-      options: {
-        data: {
-          full_name: fullName.toString(),
-        },
-        emailRedirectTo: undefined, // Disable email confirmation
-      },
+    // Check if user already exists
+    const existingUser = await prisma.user.findUnique({
+      where: { email: email.toString() }
     })
 
-    if (error) {
-      return { error: error.message }
+    if (existingUser) {
+      return { error: "User with this email already exists" }
     }
 
-    // Profile will be automatically created by the database trigger
+    // Hash password
+    const hashedPassword = await bcrypt.hash(password.toString(), 12)
+
+    // Create user
+    const user = await prisma.user.create({
+      data: {
+        email: email.toString(),
+        password: hashedPassword,
+        fullName: fullName.toString(),
+        name: fullName.toString(),
+      }
+    })
+
 
     return { success: "Account created successfully! You can now sign in." }
   } catch (error) {
@@ -75,7 +87,5 @@ export async function signUp(prevState: any, formData: FormData) {
 }
 
 export async function signOut() {
-  const supabase = createClient()
-  await supabase.auth.signOut()
   redirect("/auth/login")
 }

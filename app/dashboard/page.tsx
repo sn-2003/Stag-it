@@ -1,40 +1,45 @@
-import { createClient } from "@/lib/supabase/server"
+import { getServerSession } from "next-auth/next"
+import { authOptions } from "@/lib/auth"
+import { prisma } from "@/lib/prisma"
 import { redirect } from "next/navigation"
 import DashboardHome from "@/components/dashboard/dashboard-home"
 
 export default async function DashboardPage() {
-  const supabase = createClient()
+  const session = await getServerSession(authOptions)
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  if (!user) {
+  if (!session?.user) {
     redirect("/auth/login")
   }
 
   // Get user profile
-  const { data: profile } = await supabase.from("users").select("*").eq("id", user.id).single()
+  const profile = await prisma.user.findUnique({
+    where: { id: session.user.id }
+  })
 
   // Get upcoming events
-  const { data: events } = await supabase
-    .from("events")
-    .select(`
-      *,
-      clubs (
-        id,
-        name,
-        logo_url,
-        location
-      )
-    `)
-    .eq("is_active", true)
-    .gte("event_date", new Date().toISOString().split("T")[0])
-    .order("event_date", { ascending: true })
-    .limit(6)
+  const events = await prisma.event.findMany({
+    where: {
+      isActive: true,
+      eventDate: {
+        gte: new Date()
+      }
+    },
+    include: {
+      club: true
+    },
+    orderBy: {
+      eventDate: 'asc'
+    },
+    take: 6
+  })
 
   // Get verified clubs
-  const { data: clubs } = await supabase.from("clubs").select("*").eq("verification_status", "approved").limit(8)
+  const clubs = await prisma.club.findMany({
+    where: {
+      verificationStatus: "APPROVED"
+    },
+    take: 8
+  })
 
-  return <DashboardHome user={user} profile={profile} events={events || []} clubs={clubs || []} />
+  return <DashboardHome user={session.user} profile={profile} events={events} clubs={clubs} />
 }

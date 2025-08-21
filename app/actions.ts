@@ -1,6 +1,6 @@
 "use server"
 
-import { createClient } from "@supabase/supabase-js"
+import { prisma } from "@/lib/prisma"
 import { z } from "zod"
 import { headers } from "next/headers"
 
@@ -12,8 +12,6 @@ try {
 } catch (error) {
   console.warn("Rate limiting not available:", error)
 }
-
-const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!)
 
 const emailSchema = z.object({
   email: z.string().email("Please enter a valid email address").toLowerCase(),
@@ -75,19 +73,10 @@ export async function joinWaitlist(emailOrFormData: string | FormData) {
     const validatedData = emailSchema.parse(rawData);
 
     // Check if email already exists
-    const { data: existingUser, error: checkError } = await supabase
-      .from("waitlist")
-      .select("id, email, created_at")
-      .eq("email", validatedData.email)
-      .single()
+    const existingUser = await prisma.waitlist.findUnique({
+      where: { email: validatedData.email }
+    })
 
-    if (checkError && checkError.code !== "PGRST116") {
-      console.error("Database check error:", checkError)
-      return {
-        success: false,
-        error: "Something went wrong. Please try again.",
-      }
-    }
 
     if (existingUser) {
       return {
@@ -98,33 +87,19 @@ export async function joinWaitlist(emailOrFormData: string | FormData) {
     }
 
     // Add to waitlist
-    const { data, error } = await supabase
-      .from("waitlist")
-      .insert([
-        {
-          email: validatedData.email,
-          source: validatedData.source,
-          user_agent: validatedData.userAgent,
-          referrer: validatedData.referrer,
-          ip_address: ip,
-          created_at: new Date().toISOString(),
-        },
-      ])
-      .select()
-      .single()
-
-    if (error) {
-      console.error("Database insert error:", error)
-      return {
-        success: false,
-        error: "Failed to join waitlist. Please try again.",
+    const data = await prisma.waitlist.create({
+      data: {
+        email: validatedData.email,
+        source: validatedData.source,
+        userAgent: validatedData.userAgent,
+        referrer: validatedData.referrer,
+        ipAddress: ip,
       }
-    }
+    })
+
 
     // Get updated count
-    const { count } = await supabase
-      .from("waitlist")
-      .select("*", { count: "exact", head: true })
+    const count = await prisma.waitlist.count()
 
     return {
       success: true,
@@ -144,19 +119,6 @@ export async function joinWaitlist(emailOrFormData: string | FormData) {
   }
 }
 
-async function getWaitlistPosition(userId: string): Promise<number> {
-  try {
-    const { count } = await supabase
-      .from("waitlist")
-      .select("*", { count: "exact", head: true })
-      .lte("created_at", new Date().toISOString())
-
-    return (count || 0) + 1
-  } catch (error) {
-    console.error("Error getting waitlist position:", error)
-    return 0
-  }
-}
 
 async function sendWelcomeEmail(email: string) {
   // Implement email sending logic here
@@ -192,17 +154,20 @@ async function trackWaitlistSignup(email: string, source: string) {
 
 export async function getWaitlistStats() {
   try {
-    const { count } = await supabase.from("waitlist").select("*", { count: "exact", head: true })
+    const total = await prisma.waitlist.count()
 
-    const { data: recentSignups } = await supabase
-      .from("waitlist")
-      .select("created_at")
-      .gte("created_at", new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())
+    const recent = await prisma.waitlist.count({
+      where: {
+        createdAt: {
+          gte: new Date(Date.now() - 24 * 60 * 60 * 1000)
+        }
+      }
+    })
 
     return {
       success: true,
-      total: count || 0,
-      recent: recentSignups?.length || 0,
+      total,
+      recent,
     }
   } catch (error) {
     console.error("Error getting waitlist stats:", error)

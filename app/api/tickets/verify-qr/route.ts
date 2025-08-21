@@ -1,5 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server"
-import { createServerClient } from "@/lib/supabase/server"
+import { prisma } from "@/lib/prisma"
+import { getServerSession } from "next-auth/next"
+import { authOptions } from "@/lib/auth"
 import { parseQRData, verifyQRSignature } from "@/lib/qr-code"
 
 export async function POST(request: NextRequest) {
@@ -21,60 +23,53 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid QR code signature" }, { status: 400 })
     }
 
-    const supabase = createServerClient()
-
     // Verify the ticket exists and belongs to the event
-    const { data: ticket, error: ticketError } = await supabase
-      .from("tickets")
-      .select(`
-        *,
-        event:events(
-          id,
-          title,
-          club_id,
-          date,
-          time
-        ),
-        user:user_profiles(
-          full_name,
-          phone
-        )
-      `)
-      .eq("id", parsedData.ticketId)
-      .eq("user_id", parsedData.userId)
-      .single()
+    const ticket = await prisma.ticket.findFirst({
+      where: {
+        id: parsedData.ticketId,
+        userId: parsedData.userId
+      },
+      include: {
+        event: {
+          include: {
+            club: true
+          }
+        },
+        user: true
+      }
+    })
 
-    if (ticketError || !ticket) {
+    if (!ticket) {
       return NextResponse.json({ error: "Ticket not found" }, { status: 404 })
     }
 
     // Verify the club owns this event
-    if (ticket.event.club_id !== clubId) {
+    if (ticket.event.club.id !== clubId) {
       return NextResponse.json({ error: "Unauthorized: Ticket not for this club" }, { status: 403 })
     }
 
     // Check if ticket is valid
-    if (ticket.status !== "confirmed") {
+    if (ticket.ticketStatus !== "ACTIVE") {
       return NextResponse.json(
         {
           error: "Invalid ticket status",
-          status: ticket.status,
+          status: ticket.ticketStatus,
         },
         { status: 400 },
       )
     }
 
     // Check if already used
-    if (ticket.used_at) {
+    if (ticket.usedAt) {
       return NextResponse.json(
         {
           error: "Ticket already used",
-          usedAt: ticket.used_at,
+          usedAt: ticket.usedAt,
           ticket: {
             id: ticket.id,
             eventTitle: ticket.event.title,
-            userName: ticket.user.full_name,
-            usedAt: ticket.used_at,
+            userName: ticket.user.fullName,
+            usedAt: ticket.usedAt,
           },
         },
         { status: 409 },
@@ -82,7 +77,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Check if event date is today (optional validation)
-    const eventDate = new Date(ticket.event.date)
+    const eventDate = new Date(ticket.event.eventDate)
     const today = new Date()
     const isToday = eventDate.toDateString() === today.toDateString()
 
@@ -90,24 +85,22 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           error: "Event is not today",
-          eventDate: ticket.event.date,
+          eventDate: ticket.event.eventDate,
         },
         { status: 400 },
       )
     }
 
     // Mark ticket as used
-    const { error: updateError } = await supabase
-      .from("tickets")
-      .update({
-        used_at: new Date().toISOString(),
-        status: "used",
-      })
-      .eq("id", ticket.id)
+    await prisma.ticket.update({
+      where: { id: ticket.id },
+      data: {
+        usedAt: new Date(),
+        ticketStatus: "USED",
+        entryTime: new Date(),
+      }
+    })
 
-    if (updateError) {
-      return NextResponse.json({ error: "Failed to update ticket" }, { status: 500 })
-    }
 
     // Return success with ticket details
     return NextResponse.json({
@@ -115,9 +108,9 @@ export async function POST(request: NextRequest) {
       ticket: {
         id: ticket.id,
         eventTitle: ticket.event.title,
-        eventDate: ticket.event.date,
-        eventTime: ticket.event.time,
-        userName: ticket.user.full_name,
+        eventDate: ticket.event.eventDate,
+        eventTime: ticket.event.startTime,
+        userName: ticket.user.fullName,
         userPhone: ticket.user.phone,
         verifiedAt: new Date().toISOString(),
       },
