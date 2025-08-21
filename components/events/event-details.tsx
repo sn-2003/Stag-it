@@ -39,7 +39,8 @@ export default function EventDetails({ event, existingTicket, userProfile }: Eve
   const [isLiked, setIsLiked] = useState(false)
 
   const isEventFull = event.max_capacity && event.current_registrations >= event.max_capacity
-  const availabilityPercentage = event.max_capacity ? (event.current_registrations / event.max_capacity) * 100 : 0
+  const isEventFull = event.maxCapacity && event.currentRegistrations >= event.maxCapacity
+  const availabilityPercentage = event.maxCapacity ? (event.currentRegistrations / event.maxCapacity) * 100 : 0
 
   const getAvailabilityStatus = () => {
     if (isEventFull) return { color: "text-red-400", text: "Sold Out" }
@@ -110,16 +111,16 @@ export default function EventDetails({ event, existingTicket, userProfile }: Eve
                   className={`bg-black/50 backdrop-blur-sm hover:bg-black/70 p-2 h-auto ${
                     isLiked ? "text-pink-400" : "text-white"
                   }`}
-                >
+                <strong>Date:</strong> {new Date(event.eventDate).toLocaleDateString()}
                   <Heart className={`w-4 h-4 ${isLiked ? "fill-current" : ""}`} />
                 </Button>
-                <Button
+                <strong>Time:</strong> {event.startTime}
                   size="sm"
                   variant="ghost"
-                  className="bg-black/50 backdrop-blur-sm hover:bg-black/70 text-white p-2 h-auto"
+                <strong>Venue:</strong> {event.club.name}, {event.club.location}
                 >
                   <Share2 className="w-4 h-4" />
-                </Button>
+                <strong>Price:</strong> ₹{event.ticketPrice}
               </div>
             </div>
           </Card>
@@ -284,11 +285,11 @@ export default function EventDetails({ event, existingTicket, userProfile }: Eve
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="text-center">
-                <div className="text-3xl font-bold text-pink-400 mb-1">₹{event.ticket_price}</div>
+                <div className="text-3xl font-bold text-pink-400 mb-1">₹{event.ticketPrice}</div>
                 <p className="text-gray-400">per person</p>
               </div>
 
-              {event.max_capacity && (
+              {event.maxCapacity && (
                 <div className="space-y-2">
                   <div className="flex justify-between text-sm">
                     <span className="text-gray-400">Availability</span>
@@ -301,7 +302,7 @@ export default function EventDetails({ event, existingTicket, userProfile }: Eve
                     />
                   </div>
                   <p className="text-xs text-gray-400 text-center">
-                    {event.current_registrations} / {event.max_capacity} registered
+                    {event.currentRegistrations} / {event.maxCapacity} registered
                   </p>
                 </div>
               )}
@@ -340,20 +341,20 @@ export default function EventDetails({ event, existingTicket, userProfile }: Eve
             <CardContent className="space-y-3">
               <div className="flex justify-between">
                 <span className="text-gray-400">Event Type</span>
-                <span className="text-white capitalize">{event.event_type.replace("-", " ")}</span>
+                <span className="text-white capitalize">{event.eventType.replace("_", " ").toLowerCase()}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-400">Duration</span>
-                <span className="text-white">{event.end_time ? "Multiple hours" : "Check with organizer"}</span>
+                <span className="text-white">{event.endTime ? "Multiple hours" : "Check with organizer"}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-400">Age Limit</span>
-                <span className="text-white">{event.age_restriction}+</span>
+                <span className="text-white">{event.ageRestriction}+</span>
               </div>
-              {event.clubs.capacity && (
+              {event.club.capacity && (
                 <div className="flex justify-between">
                   <span className="text-gray-400">Venue Capacity</span>
-                  <span className="text-white">{event.clubs.capacity} people</span>
+                  <span className="text-white">{event.club.capacity} people</span>
                 </div>
               )}
             </CardContent>

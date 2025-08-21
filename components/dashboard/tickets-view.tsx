@@ -4,90 +4,50 @@ import { useState, useEffect } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { createClient } from "@/lib/supabase/client"
 import { TicketQRDisplay } from "@/components/tickets/ticket-qr-display"
 import { Ticket, Calendar, ArrowLeft } from "lucide-react"
 import Link from "next/link"
 
 interface TicketData {
   id: string
-  event_id: string
-  user_id: string
-  status: string
-  created_at: string
-  used_at?: string
+  eventId: string
+  userId: string
+  ticketStatus: string
+  createdAt: string
+  usedAt?: string
   event: {
     id: string
     title: string
-    date: string
-    time: string
-    price: number
+    eventDate: string
+    startTime: string
+    ticketPrice: number
     club: {
       id: string
       name: string
       address: string
-      city: string
+      location: string
     }
   }
 }
 
-export default function TicketsView() {
-  const [tickets, setTickets] = useState<TicketData[]>([])
+interface TicketsViewProps {
+  tickets: TicketData[]
+}
+
+export default function TicketsView({ tickets: initialTickets }: TicketsViewProps) {
+  const [tickets, setTickets] = useState<TicketData[]>(initialTickets)
   const [selectedTicket, setSelectedTicket] = useState<TicketData | null>(null)
-  const [loading, setLoading] = useState(true)
-  const supabase = createClient()
 
-  useEffect(() => {
-    fetchTickets()
-  }, [])
-
-  const fetchTickets = async () => {
-    try {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
-      if (!user) return
-
-      const { data, error } = await supabase
-        .from("tickets")
-        .select(`
-          *,
-          event:events(
-            id,
-            title,
-            date,
-            time,
-            price,
-            club:clubs(
-              id,
-              name,
-              address,
-              city
-            )
-          )
-        `)
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false })
-
-      if (error) throw error
-      setTickets(data || [])
-    } catch (error) {
-      console.error("Error fetching tickets:", error)
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const getStatusBadge = (status: string) => {
+  const getStatusBadge = (ticketStatus: string) => {
     const colors = {
-      confirmed: "bg-green-500/20 text-green-400 border-green-500/30",
-      used: "bg-gray-500/20 text-gray-400 border-gray-500/30",
-      cancelled: "bg-red-500/20 text-red-400 border-red-500/30",
+      ACTIVE: "bg-green-500/20 text-green-400 border-green-500/30",
+      USED: "bg-gray-500/20 text-gray-400 border-gray-500/30",
+      CANCELLED: "bg-red-500/20 text-red-400 border-red-500/30",
     }
 
     return (
-      <Badge className={colors[status as keyof typeof colors] || colors.confirmed}>
-        {status.charAt(0).toUpperCase() + status.slice(1)}
+      <Badge className={colors[ticketStatus as keyof typeof colors] || colors.ACTIVE}>
+        {ticketStatus.charAt(0).toUpperCase() + ticketStatus.slice(1).toLowerCase()}
       </Badge>
     )
   }
@@ -100,13 +60,6 @@ export default function TicketsView() {
     })
   }
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="text-gray-400">Loading tickets...</div>
-      </div>
-    )
-  }
 
   return (
     <div className="space-y-6">
@@ -151,7 +104,7 @@ export default function TicketsView() {
                 <div className="flex justify-between items-start">
                   <div className="flex-1">
                     <CardTitle className="text-lg mb-2">{ticket.event.title}</CardTitle>
-                    {getStatusBadge(ticket.status)}
+                    {getStatusBadge(ticket.ticketStatus)}
                   </div>
                 </div>
               </CardHeader>
@@ -159,16 +112,16 @@ export default function TicketsView() {
                 <div className="space-y-2">
                   <div className="flex items-center gap-2 text-sm text-gray-400">
                     <Calendar className="h-4 w-4" />
-                    {formatDate(ticket.event.date)} at {ticket.event.time}
+                    {formatDate(ticket.event.eventDate)} at {ticket.event.startTime}
                   </div>
                   <div className="text-sm text-gray-400">{ticket.event.club.name}</div>
                   <div className="text-sm text-gray-400">
-                    {ticket.event.club.address}, {ticket.event.club.city}
+                    {ticket.event.club.address}, {ticket.event.club.location}
                   </div>
                 </div>
 
                 <div className="flex items-center justify-between pt-2 border-t border-gray-800">
-                  <div className="text-green-400 font-semibold">₹{ticket.event.price}</div>
+                  <div className="text-green-400 font-semibold">₹{ticket.event.ticketPrice}</div>
                   <div className="text-xs text-gray-500">#{ticket.id.slice(0, 8)}</div>
                 </div>
               </CardContent>

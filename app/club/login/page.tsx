@@ -15,9 +15,12 @@ export default async function ClubLoginPage() {
       include: { clubs: true }
     })
 
+    if (user?.clubs && user.clubs.length > 0) {
+      redirect("/club")
     } else {
       redirect("/dashboard")
     }
+  }
   }
 
   return (

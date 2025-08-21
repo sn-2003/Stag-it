@@ -58,7 +58,7 @@ export async function POST(request: NextRequest) {
         amount: amount / 100, // Convert back to rupees
         currency,
         paymentStatus: "PENDING",
-        stripePaymentIntentId: orderId, // Using this field for order ID
+        razorpayOrderId: orderId,
         paymentMethod: "razorpay",
       }
     })

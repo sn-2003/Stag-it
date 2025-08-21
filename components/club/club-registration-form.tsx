@@ -9,10 +9,10 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { createClient } from "@/lib/supabase/client"
 
 export function ClubRegistrationForm() {
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState("")
   const [formData, setFormData] = useState({
     email: "",
     password: "",
@@ -20,24 +20,67 @@ export function ClubRegistrationForm() {
     name: "",
     description: "",
     address: "",
-    location: "",
+    city: "",
     phone: "",
     capacity: "",
     website: "",
+    licenseNumber: "",
   })
   const router = useRouter()
-  const supabase = createClient()
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
+    setError("")
 
     try {
       if (formData.password !== formData.confirmPassword) {
         throw new Error("Passwords do not match")
       }
 
-      const { data: authData, error: authError } = await supabase.auth.signUp({
+      const response = await fetch("/api/club/register", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email: formData.email,
+          password: formData.password,
+          clubData: {
+            name: formData.name,
+            description: formData.description,
+            address: formData.address,
+            location: formData.city,
+            phone: formData.phone,
+            email: formData.email,
+            capacity: parseInt(formData.capacity),
+            websiteUrl: formData.website,
+            licenseNumber: formData.licenseNumber,
+          },
+        }),
+      })
+
+      const data = await response.json()
+
+      if (response.ok) {
+        router.push("/club/login")
+      } else {
+        throw new Error(data.error || "Registration failed")
+      }
+    } catch (error) {
+      console.error("Registration error:", error)
+      setError(error instanceof Error ? error.message : "Registration failed. Please try again.")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    setFormData((prev) => ({
+      ...prev,
+      [e.target.name]: e.target.value,
+    }))
+  }
         email: formData.email,
         password: formData.password,
         options: {
@@ -97,6 +140,12 @@ export function ClubRegistrationForm() {
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-6">
+          {error && (
+            <div className="bg-red-500/10 border border-red-500/50 text-red-400 px-4 py-3 rounded-lg">
+              {error}
+            </div>
+          )}
+
           <div className="space-y-4 p-4 bg-gray-800/30 rounded-lg border border-gray-700">
             <h3 className="text-lg font-semibold text-gray-200">Account Information</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -216,17 +265,17 @@ export function ClubRegistrationForm() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="location" className="text-gray-200 font-medium">
-                  Location *
+                <Label htmlFor="city" className="text-gray-200 font-medium">
+                  City *
                 </Label>
                 <Input
-                  id="location"
-                  name="location"
-                  value={formData.location}
+                  id="city"
+                  name="city"
+                  value={formData.city}
                   onChange={handleChange}
                   required
                   className="bg-gray-800 border-gray-700 text-white placeholder:text-gray-400"
-                  placeholder="City/Location"
+                  placeholder="City"
                 />
               </div>
             </div>
@@ -257,6 +306,20 @@ export function ClubRegistrationForm() {
                   onChange={handleChange}
                   className="bg-gray-800 border-gray-700 text-white placeholder:text-gray-400"
                   placeholder="https://yourclub.com"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="licenseNumber" className="text-gray-200 font-medium">
+                  License Number *
+                </Label>
+                <Input
+                  id="licenseNumber"
+                  name="licenseNumber"
+                  value={formData.licenseNumber}
+                  onChange={handleChange}
+                  required
+                  className="bg-gray-800 border-gray-700 text-white placeholder:text-gray-400"
+                  placeholder="Club license number"
                 />
               </div>
             </div>

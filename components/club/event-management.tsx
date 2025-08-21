@@ -4,7 +4,6 @@ import { useState, useEffect } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { createClient } from "@/lib/supabase/client"
 import { Plus, Calendar, Users, DollarSign, Edit, Trash2 } from "lucide-react"
 import { CreateEventModal } from "./create-event-modal"
 
@@ -12,13 +11,13 @@ interface Event {
   id: string
   title: string
   description: string
-  date: string
-  time: string
-  price: number
-  capacity: number
+  eventDate: string
+  startTime: string
+  ticketPrice: number
+  maxCapacity: number
   category: string
-  image_url?: string
-  tickets_sold: number
+  imageUrl?: string
+  currentRegistrations: number
 }
 
 interface EventManagementProps {
@@ -29,7 +28,6 @@ export function EventManagement({ clubId }: EventManagementProps) {
   const [events, setEvents] = useState<Event[]>([])
   const [loading, setLoading] = useState(true)
   const [showCreateModal, setShowCreateModal] = useState(false)
-  const supabase = createClient()
 
   useEffect(() => {
     fetchEvents()
@@ -37,24 +35,12 @@ export function EventManagement({ clubId }: EventManagementProps) {
 
   const fetchEvents = async () => {
     try {
-      const { data, error } = await supabase
-        .from("events")
-        .select(`
-          *,
-          tickets_sold:tickets(count)
-        `)
-        .eq("club_id", clubId)
-        .order("date", { ascending: false })
-
-      if (error) throw error
-
-      const eventsWithTicketCount =
-        data?.map((event) => ({
-          ...event,
-          tickets_sold: event.tickets_sold?.[0]?.count || 0,
-        })) || []
-
-      setEvents(eventsWithTicketCount)
+      const response = await fetch(`/api/club/${clubId}/events`)
+      const data = await response.json()
+      
+      if (response.ok) {
+        setEvents(data)
+      }
     } catch (error) {
       console.error("Error fetching events:", error)
     } finally {
@@ -150,18 +136,18 @@ export function EventManagement({ clubId }: EventManagementProps) {
                   <div className="flex items-center gap-4 text-sm text-gray-400">
                     <div className="flex items-center gap-1">
                       <Calendar className="h-4 w-4" />
-                      {formatDate(event.date)}
+                      {formatDate(event.eventDate)}
                     </div>
                     <div className="flex items-center gap-1">
                       <Users className="h-4 w-4" />
-                      {event.tickets_sold}/{event.capacity}
+                      {event.currentRegistrations}/{event.maxCapacity}
                     </div>
                   </div>
 
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-1 text-green-400">
                       <DollarSign className="h-4 w-4" />
-                      <span className="font-semibold">₹{event.price}</span>
+                      <span className="font-semibold">₹{event.ticketPrice}</span>
                     </div>
                     <Badge variant="outline" className="text-xs">
                       {event.category}
@@ -173,11 +159,11 @@ export function EventManagement({ clubId }: EventManagementProps) {
                     <div className="w-full bg-gray-800 rounded-full h-2">
                       <div
                         className="bg-gradient-to-r from-pink-500 to-purple-600 h-2 rounded-full transition-all"
-                        style={{ width: `${Math.min((event.tickets_sold / event.capacity) * 100, 100)}%` }}
+                        style={{ width: `${Math.min((event.currentRegistrations / event.maxCapacity) * 100, 100)}%` }}
                       />
                     </div>
                     <div className="text-xs text-gray-500 mt-1">
-                      {Math.round((event.tickets_sold / event.capacity) * 100)}% sold
+                      {Math.round((event.currentRegistrations / event.maxCapacity) * 100)}% sold
                     </div>
                   </div>
                 </CardContent>

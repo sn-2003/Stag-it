@@ -1,38 +1,12 @@
 "use client"
 
-import { useActionState } from "react"
-import { useFormStatus } from "react-dom"
+import { useState } from "react"
+import { signIn } from "next-auth/react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Loader2, LogIn } from "lucide-react"
-import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { LogIn } from "lucide-react"
 import { useEffect } from "react"
-import { signIn } from "@/lib/auth-actions"
 import Image from "next/image"
-import { createClient } from "@/lib/supabase/client"
-
-function SubmitButton() {
-  const { pending } = useFormStatus()
-
-  return (
-    <Button
-      type="submit"
-      disabled={pending}
-      className="w-full bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white py-6 text-lg font-medium rounded-full h-[60px] transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-pink-500/50"
-    >
-      {pending ? (
-        <>
-          <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-          Signing in...
-        </>
-      ) : (
-        <>
-          <LogIn className="mr-2 h-5 w-5" />
-          Sign In
-        </>
-      )}
-    </Button>
   )
 }
 
@@ -42,31 +16,48 @@ interface LoginFormProps {
 
 export default function LoginForm({ isClubLogin = false }: LoginFormProps) {
   const router = useRouter()
-  const [state, formAction] = useActionState(signIn, null)
-  const supabase = createClient()
+  const [isLoading, setIsLoading] = useState(false)
+  const [error, setError] = useState("")
+  const [formData, setFormData] = useState({
+    email: "",
+    password: ""
+  })
 
-  useEffect(() => {
-    if (state?.success) {
-      const checkUserTypeAndRedirect = async () => {
-        const {
-          data: { user },
-        } = await supabase.auth.getUser()
-        if (user) {
-          // Check if user has a club
-          const { data: club } = await supabase.from("clubs").select("id").eq("owner_id", user.id).single()
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setIsLoading(true)
+    setError("")
 
-          if (club && isClubLogin) {
-            router.push("/club")
-          } else if (club && !isClubLogin) {
-            router.push("/club")
-          } else {
-            router.push("/")
-          }
+    try {
+      const result = await signIn("credentials", {
+        email: formData.email,
+        password: formData.password,
+        redirect: false,
+      })
+
+      if (result?.error) {
+        setError("Invalid email or password")
+      } else {
+        // Redirect based on user type
+        if (isClubLogin) {
+          router.push("/club")
+        } else {
+          router.push("/dashboard")
         }
       }
-      checkUserTypeAndRedirect()
+    } catch (error) {
+      setError("An unexpected error occurred")
+    } finally {
+      setIsLoading(false)
     }
-  }, [state, router, isClubLogin, supabase])
+  }
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setFormData(prev => ({
+      ...prev,
+      [e.target.name]: e.target.value
+    }))
+  }
 
   return (
     <div className="w-full max-w-md space-y-8">
@@ -89,10 +80,10 @@ export default function LoginForm({ isClubLogin = false }: LoginFormProps) {
         </p>
       </div>
 
-      <form action={formAction} className="space-y-6">
-        {state?.error && (
+      <form onSubmit={handleSubmit} className="space-y-6">
+        {error && (
           <div className="bg-red-500/10 border border-red-500/50 text-red-400 px-4 py-3 rounded-lg animate-bounce-in">
-            {state.error}
+            {error}
           </div>
         )}
 
@@ -105,6 +96,8 @@ export default function LoginForm({ isClubLogin = false }: LoginFormProps) {
               id="email"
               name="email"
               type="email"
+              value={formData.email}
+              onChange={handleChange}
               placeholder="you@example.com"
               required
               className="bg-white/10 border-purple-500/50 text-white placeholder:text-gray-400 h-12 rounded-lg backdrop-blur-sm focus:border-pink-400 focus:ring-2 focus:ring-pink-400/20 transition-all duration-300 hover:bg-white/15"
@@ -118,13 +111,31 @@ export default function LoginForm({ isClubLogin = false }: LoginFormProps) {
               id="password"
               name="password"
               type="password"
+              value={formData.password}
+              onChange={handleChange}
               required
               className="bg-white/10 border-purple-500/50 text-white h-12 rounded-lg backdrop-blur-sm focus:border-pink-400 focus:ring-2 focus:ring-pink-400/20 transition-all duration-300 hover:bg-white/15"
             />
           </div>
         </div>
 
-        <SubmitButton />
+        <Button
+          type="submit"
+          disabled={isLoading}
+          className="w-full bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white py-6 text-lg font-medium rounded-full h-[60px] transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-pink-500/50"
+        >
+          {isLoading ? (
+            <>
+              <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+              Signing in...
+            </>
+          ) : (
+            <>
+              <LogIn className="mr-2 h-5 w-5" />
+              Sign In
+            </>
+          )}
+        </Button>
 
         <div className="text-center text-gray-400">
           {isClubLogin ? (

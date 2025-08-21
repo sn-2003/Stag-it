@@ -11,7 +11,6 @@ import { Label } from "@/components/ui/label"
 import { User, Camera, Save, ArrowLeft, Settings, Music, Heart } from "lucide-react"
 import Link from "next/link"
 import Image from "next/image"
-import { supabase } from "@/lib/supabase/client"
 
 interface ProfileFormProps {
   user: any
@@ -21,10 +20,12 @@ interface ProfileFormProps {
 
 export default function ProfileForm({ user, profile, preferences }: ProfileFormProps) {
   const [isLoading, setIsLoading] = useState(false)
+  const [error, setError] = useState("")
+  const [success, setSuccess] = useState("")
   const [formData, setFormData] = useState({
-    full_name: profile?.full_name || "",
+    fullName: profile?.fullName || "",
     phone: profile?.phone || "",
-    date_of_birth: profile?.date_of_birth || "",
+    dateOfBirth: profile?.dateOfBirth || "",
     gender: profile?.gender || "",
     location: profile?.location || "",
     bio: profile?.bio || "",
@@ -32,10 +33,10 @@ export default function ProfileForm({ user, profile, preferences }: ProfileFormP
   })
 
   const [preferencesData, setPreferencesData] = useState({
-    preferred_music_genres: preferences?.preferred_music_genres || [],
-    preferred_event_types: preferences?.preferred_event_types || [],
-    max_ticket_price: preferences?.max_ticket_price || 2000,
-    preferred_locations: preferences?.preferred_locations || [],
+    preferredMusicGenres: preferences?.preferredMusicGenres || [],
+    preferredEventTypes: preferences?.preferredEventTypes || [],
+    maxTicketPrice: preferences?.maxTicketPrice || 2000,
+    preferredLocations: preferences?.preferredLocations || [],
   })
 
   const musicGenres = [
@@ -80,31 +81,30 @@ export default function ProfileForm({ user, profile, preferences }: ProfileFormP
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setIsLoading(true)
+    setError("")
+    setSuccess("")
 
     try {
-      // Update user profile
-      const { error: profileError } = await supabase.from("users").upsert({
-        id: user.id,
-        email: user.email,
-        ...formData,
-        updated_at: new Date().toISOString(),
+      const response = await fetch("/api/user/profile", {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          profile: formData,
+          preferences: preferencesData,
+        }),
       })
 
-      if (profileError) throw profileError
-
-      // Update user preferences
-      const { error: preferencesError } = await supabase.from("user_preferences").upsert({
-        user_id: user.id,
-        ...preferencesData,
-        updated_at: new Date().toISOString(),
-      })
-
-      if (preferencesError) throw preferencesError
-
-      alert("Profile updated successfully!")
+      if (response.ok) {
+        setSuccess("Profile updated successfully!")
+      } else {
+        const data = await response.json()
+        throw new Error(data.error || "Failed to update profile")
+      }
     } catch (error) {
       console.error("Error updating profile:", error)
-      alert("Failed to update profile. Please try again.")
+      setError(error instanceof Error ? error.message : "Failed to update profile")
     } finally {
       setIsLoading(false)
     }
@@ -138,6 +138,18 @@ export default function ProfileForm({ user, profile, preferences }: ProfileFormP
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
+            {error && (
+              <div className="bg-red-500/10 border border-red-500/50 text-red-400 px-4 py-3 rounded-lg">
+                {error}
+              </div>
+            )}
+            
+            {success && (
+              <div className="bg-green-500/10 border border-green-500/50 text-green-400 px-4 py-3 rounded-lg">
+                {success}
+              </div>
+            )}
+
             <div className="flex items-center gap-6 mb-6">
               <div className="relative">
                 <div className="w-20 h-20 bg-gradient-to-br from-pink-500/20 to-purple-500/20 rounded-full flex items-center justify-center">
@@ -162,20 +174,20 @@ export default function ProfileForm({ user, profile, preferences }: ProfileFormP
                 </Button>
               </div>
               <div>
-                <h3 className="text-lg font-semibold text-white">{formData.full_name || "Your Name"}</h3>
+                <h3 className="text-lg font-semibold text-white">{formData.fullName || "Your Name"}</h3>
                 <p className="text-gray-400">{user.email}</p>
               </div>
             </div>
 
             <div className="grid md:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="full_name" className="text-gray-300">
+                <Label htmlFor="fullName" className="text-gray-300">
                   Full Name
                 </Label>
                 <Input
-                  id="full_name"
-                  value={formData.full_name}
-                  onChange={(e) => handleInputChange("full_name", e.target.value)}
+                  id="fullName"
+                  value={formData.fullName}
+                  onChange={(e) => handleInputChange("fullName", e.target.value)}
                   className="bg-white/10 border-purple-500/50 text-white"
                   placeholder="Enter your full name"
                 />
@@ -193,14 +205,14 @@ export default function ProfileForm({ user, profile, preferences }: ProfileFormP
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="date_of_birth" className="text-gray-300">
+                <Label htmlFor="dateOfBirth" className="text-gray-300">
                   Date of Birth
                 </Label>
                 <Input
-                  id="date_of_birth"
+                  id="dateOfBirth"
                   type="date"
-                  value={formData.date_of_birth}
-                  onChange={(e) => handleInputChange("date_of_birth", e.target.value)}
+                  value={formData.dateOfBirth}
+                  onChange={(e) => handleInputChange("dateOfBirth", e.target.value)}
                   className="bg-white/10 border-purple-500/50 text-white"
                 />
               </div>
@@ -271,12 +283,12 @@ export default function ProfileForm({ user, profile, preferences }: ProfileFormP
                     type="button"
                     onClick={() =>
                       handlePreferenceChange(
-                        "preferred_music_genres",
-                        toggleArrayItem(preferencesData.preferred_music_genres, genre),
+                        "preferredMusicGenres",
+                        toggleArrayItem(preferencesData.preferredMusicGenres, genre),
                       )
                     }
                     className={`px-3 py-1 rounded-full text-sm transition-all duration-300 ${
-                      preferencesData.preferred_music_genres.includes(genre)
+                      preferencesData.preferredMusicGenres.includes(genre)
                         ? "bg-gradient-to-r from-pink-500 to-purple-600 text-white"
                         : "bg-white/10 text-gray-300 hover:bg-white/20"
                     }`}
@@ -300,12 +312,12 @@ export default function ProfileForm({ user, profile, preferences }: ProfileFormP
                     type="button"
                     onClick={() =>
                       handlePreferenceChange(
-                        "preferred_event_types",
-                        toggleArrayItem(preferencesData.preferred_event_types, type),
+                        "preferredEventTypes",
+                        toggleArrayItem(preferencesData.preferredEventTypes, type),
                       )
                     }
                     className={`px-3 py-1 rounded-full text-sm transition-all duration-300 ${
-                      preferencesData.preferred_event_types.includes(type)
+                      preferencesData.preferredEventTypes.includes(type)
                         ? "bg-gradient-to-r from-pink-500 to-purple-600 text-white"
                         : "bg-white/10 text-gray-300 hover:bg-white/20"
                     }`}
@@ -318,17 +330,17 @@ export default function ProfileForm({ user, profile, preferences }: ProfileFormP
 
             {/* Max Ticket Price */}
             <div className="space-y-2">
-              <Label htmlFor="max_ticket_price" className="text-gray-300">
-                Maximum Ticket Price (₹{preferencesData.max_ticket_price})
+              <Label htmlFor="maxTicketPrice" className="text-gray-300">
+                Maximum Ticket Price (₹{preferencesData.maxTicketPrice})
               </Label>
               <input
-                id="max_ticket_price"
+                id="maxTicketPrice"
                 type="range"
                 min="500"
                 max="5000"
                 step="100"
-                value={preferencesData.max_ticket_price}
-                onChange={(e) => handlePreferenceChange("max_ticket_price", Number.parseInt(e.target.value))}
+                value={preferencesData.maxTicketPrice}
+                onChange={(e) => handlePreferenceChange("maxTicketPrice", Number.parseInt(e.target.value))}
                 className="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer slider"
               />
               <div className="flex justify-between text-xs text-gray-400">

@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Verify the club owns this event
-    if (ticket.event.club.id !== clubId) {
+    if (ticket.event.clubId !== clubId) {
       return NextResponse.json({ error: "Unauthorized: Ticket not for this club" }, { status: 403 })
     }
 

@@ -56,7 +56,7 @@ export default function PaymentModal({ event, userProfile, amount, onSuccess, on
       }
 
       // Create order
-      const orderData = await createRazorpayOrder(amount, event.id, userProfile.id)
+      const orderData = await createRazorpayOrder(amount, event.id, userProfile.userId || userProfile.id)
 
       // Configure Razorpay options
       const options: PaymentOptions = {
@@ -66,7 +66,7 @@ export default function PaymentModal({ event, userProfile, amount, onSuccess, on
         name: "Stag-It",
         description: `Ticket for ${event.title}`,
         prefill: {
-          name: userProfile.full_name || "",
+          name: userProfile.fullName || "",
           email: userProfile.email || "",
           contact: userProfile.phone || "",
         },

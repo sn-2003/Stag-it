@@ -32,7 +32,7 @@ export default async function EventsPage({
   }
 
   if (searchParams.category && searchParams.category !== "all") {
-    whereClause.eventType = searchParams.category.toUpperCase()
+    whereClause.eventType = searchParams.category.toUpperCase().replace("-", "_")
   }
 
   const events = await prisma.event.findMany({

@@ -9,19 +9,19 @@ import { QrCode, Download, Share2, Calendar, MapPin, Clock } from "lucide-react"
 
 interface Ticket {
   id: string
-  event_id: string
-  user_id: string
-  status: string
-  created_at: string
-  used_at?: string
+  eventId: string
+  userId: string
+  ticketStatus: string
+  createdAt: string
+  usedAt?: string
   event: {
     title: string
-    date: string
-    time: string
+    eventDate: string
+    startTime: string
     club: {
       name: string
       address: string
-      city: string
+      location: string
     }
   }
 }
@@ -40,7 +40,7 @@ export function TicketQRDisplay({ ticket }: TicketQRDisplayProps) {
 
   const generateQR = async () => {
     try {
-      const qrDataURL = await generateTicketQR(ticket.id, ticket.event_id, ticket.user_id)
+      const qrDataURL = await generateTicketQR(ticket.id, ticket.eventId, ticket.userId)
       setQrCode(qrDataURL)
     } catch (error) {
       console.error("Error generating QR code:", error)
@@ -109,7 +109,15 @@ export function TicketQRDisplay({ ticket }: TicketQRDisplayProps) {
         <CardTitle className="text-xl bg-gradient-to-r from-pink-500 to-purple-600 bg-clip-text text-transparent">
           {ticket.event.title}
         </CardTitle>
-        <div className="flex justify-center">{getStatusBadge()}</div>
+        <div className="flex justify-center">
+          <Badge className={
+            ticket.ticketStatus === "ACTIVE" ? "bg-green-500/20 text-green-400 border-green-500/30" :
+            ticket.ticketStatus === "USED" ? "bg-gray-500/20 text-gray-400 border-gray-500/30" :
+            "bg-red-500/20 text-red-400 border-red-500/30"
+          }>
+            {ticket.ticketStatus.charAt(0).toUpperCase() + ticket.ticketStatus.slice(1).toLowerCase()}
+          </Badge>
+        </div>
       </CardHeader>
 
       <CardContent className="space-y-6">
@@ -117,18 +125,18 @@ export function TicketQRDisplay({ ticket }: TicketQRDisplayProps) {
         <div className="space-y-3">
           <div className="flex items-center gap-2 text-sm">
             <Calendar className="h-4 w-4 text-pink-500" />
-            <span>{formatDate(ticket.event.date)}</span>
+            <span>{formatDate(ticket.event.eventDate)}</span>
           </div>
           <div className="flex items-center gap-2 text-sm">
             <Clock className="h-4 w-4 text-pink-500" />
-            <span>{formatTime(ticket.event.time)}</span>
+            <span>{formatTime(ticket.event.startTime)}</span>
           </div>
           <div className="flex items-center gap-2 text-sm">
             <MapPin className="h-4 w-4 text-pink-500" />
             <div>
               <div>{ticket.event.club.name}</div>
               <div className="text-gray-400 text-xs">
-                {ticket.event.club.address}, {ticket.event.club.city}
+                {ticket.event.club.address}, {ticket.event.club.location}
               </div>
             </div>
           </div>
@@ -152,7 +160,7 @@ export function TicketQRDisplay({ ticket }: TicketQRDisplayProps) {
 
           <p className="text-xs text-gray-400 mb-4">Show this QR code at the venue for entry</p>
 
-          {ticket.status === "confirmed" && (
+          {ticket.ticketStatus === "ACTIVE" && (
             <div className="flex gap-2 justify-center">
               <Button
                 onClick={downloadQR}
@@ -178,9 +186,9 @@ export function TicketQRDisplay({ ticket }: TicketQRDisplayProps) {
         </div>
 
         {/* Usage Info */}
-        {ticket.used_at && (
+        {ticket.usedAt && (
           <div className="text-center p-3 bg-gray-800/50 rounded-lg">
-            <p className="text-sm text-gray-400">Used on {new Date(ticket.used_at).toLocaleString("en-IN")}</p>
+            <p className="text-sm text-gray-400">Used on {new Date(ticket.usedAt).toLocaleString("en-IN")}</p>
           </div>
         )}
 

@@ -25,7 +25,7 @@ export async function POST(request: NextRequest) {
     // Get the payment record
     const payment = await prisma.payment.findFirst({
       where: {
-        stripePaymentIntentId: orderId,
+        razorpayOrderId: orderId,
         userId: session.user.id
       }
     })

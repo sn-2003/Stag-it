@@ -26,24 +26,24 @@ interface Event {
   id: string
   title: string
   description: string
-  event_date: string
-  start_time: string
-  end_time?: string
-  ticket_price: number
-  max_capacity?: number
-  current_registrations: number
-  event_type: string
-  music_genre?: string
-  dress_code?: string
-  age_restriction: number
-  image_url?: string
-  clubs: {
+  eventDate: string
+  startTime: string
+  endTime?: string
+  ticketPrice: number
+  maxCapacity?: number
+  currentRegistrations: number
+  eventType: string
+  musicGenre?: string
+  dressCode?: string
+  ageRestriction: number
+  imageUrl?: string
+  club: {
     id: string
     name: string
-    logo_url?: string
+    logoUrl?: string
     location: string
-    music_genres?: string[]
-    is_verified: boolean
+    musicGenres?: string[]
+    isVerified: boolean
   }
 }
 
@@ -96,8 +96,8 @@ export default function EventsListing({ events, preferences, searchParams }: Eve
 
   const isRecommended = (event: Event) => {
     if (!preferences) return false
-    const matchesGenre = preferences.preferred_music_genres?.includes(event.music_genre)
-    const matchesPrice = event.ticket_price <= (preferences.max_ticket_price || 2000)
+    const matchesGenre = preferences.preferredMusicGenres?.includes(event.musicGenre)
+    const matchesPrice = event.ticketPrice <= (preferences.maxTicketPrice || 2000)
     return matchesGenre || matchesPrice
   }
 
@@ -213,9 +213,9 @@ export default function EventsListing({ events, preferences, searchParams }: Eve
               )}
 
               <div className="relative h-48 bg-gradient-to-br from-purple-500/20 to-pink-500/20">
-                {event.image_url ? (
+                {event.imageUrl ? (
                   <Image
-                    src={event.image_url || "/placeholder.svg"}
+                    src={event.imageUrl || "/placeholder.svg"}
                     alt={event.title}
                     fill
                     className="object-cover group-hover:scale-105 transition-transform duration-300"
@@ -226,7 +226,7 @@ export default function EventsListing({ events, preferences, searchParams }: Eve
                   </div>
                 )}
                 <div className="absolute top-4 right-4 bg-black/50 backdrop-blur-sm rounded-full px-3 py-1">
-                  <span className="text-pink-400 font-semibold">₹{event.ticket_price}</span>
+                  <span className="text-pink-400 font-semibold">₹{event.ticketPrice}</span>
                 </div>
                 <div className="absolute bottom-4 right-4">
                   <Button
@@ -241,17 +241,17 @@ export default function EventsListing({ events, preferences, searchParams }: Eve
 
               <CardContent className="p-6">
                 <div className="flex items-center gap-2 mb-2">
-                  {event.clubs.logo_url && (
+                  {event.club.logoUrl && (
                     <Image
-                      src={event.clubs.logo_url || "/placeholder.svg"}
-                      alt={event.clubs.name}
+                      src={event.club.logoUrl || "/placeholder.svg"}
+                      alt={event.club.name}
                       width={24}
                       height={24}
                       className="rounded-full"
                     />
                   )}
-                  <span className="text-sm text-purple-400 font-medium">{event.clubs.name}</span>
-                  {event.clubs.is_verified && <Star className="w-4 h-4 text-yellow-400" />}
+                  <span className="text-sm text-purple-400 font-medium">{event.club.name}</span>
+                  {event.club.isVerified && <Star className="w-4 h-4 text-yellow-400" />}
                 </div>
 
                 <h3 className="text-lg font-semibold text-white mb-2 group-hover:text-pink-300 transition-colors duration-300">
@@ -263,30 +263,30 @@ export default function EventsListing({ events, preferences, searchParams }: Eve
                 <div className="space-y-2 mb-4">
                   <div className="flex items-center gap-2 text-sm text-gray-400">
                     <Calendar className="w-4 h-4" />
-                    <span>{new Date(event.event_date).toLocaleDateString()}</span>
+                    <span>{new Date(event.eventDate).toLocaleDateString()}</span>
                   </div>
                   <div className="flex items-center gap-2 text-sm text-gray-400">
                     <Clock className="w-4 h-4" />
                     <span>
-                      {event.start_time}
-                      {event.end_time && ` - ${event.end_time}`}
+                      {event.startTime}
+                      {event.endTime && ` - ${event.endTime}`}
                     </span>
                   </div>
                   <div className="flex items-center gap-2 text-sm text-gray-400">
                     <MapPin className="w-4 h-4" />
-                    <span>{event.clubs.location}</span>
+                    <span>{event.club.location}</span>
                   </div>
-                  {event.music_genre && (
+                  {event.musicGenre && (
                     <div className="flex items-center gap-2 text-sm text-gray-400">
                       <Music className="w-4 h-4" />
-                      <span>{event.music_genre}</span>
+                      <span>{event.musicGenre}</span>
                     </div>
                   )}
-                  {event.max_capacity && (
+                  {event.maxCapacity && (
                     <div className="flex items-center gap-2 text-sm">
                       <Users className="w-4 h-4 text-gray-400" />
-                      <span className={getAvailabilityColor(event.current_registrations, event.max_capacity)}>
-                        {event.current_registrations}/{event.max_capacity} registered
+                      <span className={getAvailabilityColor(event.currentRegistrations, event.maxCapacity)}>
+                        {event.currentRegistrations}/{event.maxCapacity} registered
                       </span>
                     </div>
                   )}

@@ -56,8 +56,8 @@ export default function EventRegistration({ event, userProfile, onClose }: Event
     const today = new Date()
     const age = today.getFullYear() - birthDate.getFullYear()
 
-    if (age < event.age_restriction) {
-      setError(`You must be at least ${event.age_restriction} years old to register for this event`)
+    if (age < event.ageRestriction) {
+      setError(`You must be at least ${event.ageRestriction} years old to register for this event`)
       return
     }
 
@@ -91,16 +91,16 @@ export default function EventRegistration({ event, userProfile, onClose }: Event
             <strong>Event:</strong> {event.title}
           </p>
           <p>
-            <strong>Date:</strong> {new Date(event.event_date).toLocaleDateString()}
+            <strong>Date:</strong> {new Date(event.eventDate).toLocaleDateString()}
           </p>
           <p>
-            <strong>Time:</strong> {event.start_time}
+            <strong>Time:</strong> {event.startTime}
           </p>
           <p>
-            <strong>Venue:</strong> {event.clubs.name}, {event.clubs.location}
+            <strong>Venue:</strong> {event.club.name}, {event.club.location}
           </p>
           <p>
-            <strong>Price:</strong> ₹{event.ticket_price}
+            <strong>Price:</strong> ₹{event.ticketPrice}
           </p>
         </div>
       </div>

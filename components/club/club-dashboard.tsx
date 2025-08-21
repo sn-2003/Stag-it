@@ -4,7 +4,6 @@ import { useState, useEffect } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { createClient } from "@/lib/supabase/client"
 import { Calendar, Users, DollarSign, TrendingUp, Settings, BarChart3, QrCode } from "lucide-react"
 import { EventManagement } from "./event-management"
 import { ClubAnalytics } from "./club-analytics"
@@ -14,11 +13,11 @@ import { QRScanner } from "./qr-scanner"
 interface Club {
   id: string
   name: string
-  verification_status: string
+  verificationStatus: string
   capacity: number
   description: string
   address: string
-  city: string
+  location: string
 }
 
 interface ClubDashboardProps {
@@ -33,7 +32,6 @@ export function ClubDashboard({ club }: ClubDashboardProps) {
     totalAttendees: 0,
   })
   const [loading, setLoading] = useState(true)
-  const supabase = createClient()
 
   useEffect(() => {
     fetchStats()
@@ -41,45 +39,33 @@ export function ClubDashboard({ club }: ClubDashboardProps) {
 
   const fetchStats = async () => {
     try {
-      // Fetch events count
-      const { count: totalEvents } = await supabase
-        .from("events")
-        .select("*", { count: "exact", head: true })
-        .eq("club_id", club.id)
+      const response = await fetch(`/api/club/${club.id}/stats`)
+      const data = await response.json()
+      
+      if (response.ok) {
+        setStats(data)
+      }
+    } catch (error) {
+      console.error("Error fetching stats:", error)
+    } finally {
+      setLoading(false)
+    }
+  }
 
-      const { count: activeEvents } = await supabase
-        .from("events")
-        .select("*", { count: "exact", head: true })
-        .eq("club_id", club.id)
-        .gte("date", new Date().toISOString())
+  const getVerificationBadge = () => {
+    const status = club.verificationStatus
+    const colors = {
+      PENDING: "bg-yellow-500/20 text-yellow-400 border-yellow-500/30",
+      APPROVED: "bg-green-500/20 text-green-400 border-green-500/30",
+      REJECTED: "bg-red-500/20 text-red-400 border-red-500/30",
+    }
 
-      // Fetch revenue and attendees
-      const { data: payments } = await supabase
-        .from("payments")
-        .select("amount")
-        .eq("status", "completed")
-        .in(
-          "ticket_id",
-          supabase
-            .from("tickets")
-            .select("id")
-            .in("event_id", supabase.from("events").select("id").eq("club_id", club.id)),
-        )
-
-      const { count: totalAttendees } = await supabase
-        .from("tickets")
-        .select("*", { count: "exact", head: true })
-        .eq("status", "confirmed")
-        .in("event_id", supabase.from("events").select("id").eq("club_id", club.id))
-
-      const totalRevenue = payments?.reduce((sum, payment) => sum + payment.amount, 0) || 0
-
-      setStats({
-        totalEvents: totalEvents || 0,
-        activeEvents: activeEvents || 0,
-        totalRevenue,
-        totalAttendees: totalAttendees || 0,
-      })
+    return (
+      <Badge className={colors[status as keyof typeof colors] || colors.PENDING}>
+        {status.charAt(0).toUpperCase() + status.slice(1).toLowerCase()}
+      </Badge>
+    )
+  }
     } catch (error) {
       console.error("Error fetching stats:", error)
     } finally {

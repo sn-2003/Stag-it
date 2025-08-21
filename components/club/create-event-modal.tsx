@@ -9,7 +9,6 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { createClient } from "@/lib/supabase/client"
 
 interface CreateEventModalProps {
   isOpen: boolean
@@ -31,6 +30,7 @@ const EVENT_CATEGORIES = [
 
 export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: CreateEventModalProps) {
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState("")
   const [formData, setFormData] = useState({
     title: "",
     description: "",
@@ -39,42 +39,57 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: Cr
     price: "",
     capacity: "",
     category: "",
-    image_url: "",
+    imageUrl: "",
   })
-  const supabase = createClient()
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
+    setError("")
 
     try {
-      const { error } = await supabase.from("events").insert({
-        ...formData,
-        club_id: clubId,
-        price: Number.parseFloat(formData.price),
-        capacity: Number.parseInt(formData.capacity),
+      const response = await fetch(`/api/club/${clubId}/events`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          title: formData.title,
+          description: formData.description,
+          eventDate: formData.date,
+          startTime: formData.time,
+          ticketPrice: parseFloat(formData.price),
+          maxCapacity: parseInt(formData.capacity),
+          eventType: formData.category,
+          imageUrl: formData.imageUrl,
+        }),
       })
 
-      if (error) throw error
-
-      onEventCreated()
-      onClose()
-      setFormData({
-        title: "",
-        description: "",
-        date: "",
-        time: "",
-        price: "",
-        capacity: "",
-        category: "",
-        image_url: "",
-      })
+      if (response.ok) {
+        onEventCreated()
+        onClose()
+        setFormData({
+          title: "",
+          description: "",
+          date: "",
+          time: "",
+          price: "",
+          capacity: "",
+          category: "",
+          imageUrl: "",
+        })
+      } else {
+        const data = await response.json()
+        throw new Error(data.error || "Failed to create event")
+      }
     } catch (error) {
       console.error("Error creating event:", error)
+      setError(error instanceof Error ? error.message : "Failed to create event")
     } finally {
       setLoading(false)
     }
   }
+
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     setFormData((prev) => ({
@@ -93,6 +108,12 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: Cr
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-6">
+          {error && (
+            <div className="bg-red-500/10 border border-red-500/50 text-red-400 px-4 py-3 rounded-lg">
+              {error}
+            </div>
+          )}
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="title">Event Title *</Label>
@@ -196,12 +217,12 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: Cr
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="image_url">Event Image URL (Optional)</Label>
+            <Label htmlFor="imageUrl">Event Image URL (Optional)</Label>
             <Input
-              id="image_url"
-              name="image_url"
+              id="imageUrl"
+              name="imageUrl"
               type="url"
-              value={formData.image_url}
+              value={formData.imageUrl}
               onChange={handleChange}
               className="bg-gray-800 border-gray-700"
             />

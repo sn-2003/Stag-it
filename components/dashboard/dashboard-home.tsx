@@ -22,21 +22,21 @@ import {
 } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
-import { signOut } from "@/lib/auth-actions"
+import { signOut } from "next-auth/react"
 
 interface Event {
   id: string
   title: string
   description: string
-  event_date: string
-  start_time: string
-  ticket_price: number
-  image_url?: string
-  music_genre?: string
-  clubs: {
+  eventDate: string
+  startTime: string
+  ticketPrice: number
+  imageUrl?: string
+  musicGenre?: string
+  club: {
     id: string
     name: string
-    logo_url?: string
+    logoUrl?: string
     location: string
   }
 }
@@ -46,10 +46,10 @@ interface Club {
   name: string
   description?: string
   location: string
-  logo_url?: string
-  cover_image_url?: string
-  music_genres?: string[]
-  is_verified: boolean
+  logoUrl?: string
+  coverImageUrl?: string
+  musicGenres?: string[]
+  isVerified: boolean
 }
 
 interface DashboardHomeProps {
@@ -67,7 +67,7 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
   const filteredEvents = events.filter(
     (event) =>
       event.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      event.clubs.name.toLowerCase().includes(searchQuery.toLowerCase()),
+      event.club.name.toLowerCase().includes(searchQuery.toLowerCase()),
   )
 
   const filteredClubs = clubs.filter(
@@ -324,9 +324,9 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
                     className="bg-white/5 border-purple-500/20 backdrop-blur-sm hover:bg-white/10 transition-all duration-300 group overflow-hidden"
                   >
                     <div className="relative h-48 bg-gradient-to-br from-purple-500/20 to-pink-500/20">
-                      {event.image_url ? (
+                      {event.imageUrl ? (
                         <Image
-                          src={event.image_url || "/placeholder.svg"}
+                          src={event.imageUrl || "/placeholder.svg"}
                           alt={event.title}
                           fill
                           className="object-cover group-hover:scale-105 transition-transform duration-300"
@@ -337,21 +337,21 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
                         </div>
                       )}
                       <div className="absolute top-4 right-4 bg-black/50 backdrop-blur-sm rounded-full px-3 py-1">
-                        <span className="text-pink-400 font-semibold">₹{event.ticket_price}</span>
+                        <span className="text-pink-400 font-semibold">₹{event.ticketPrice}</span>
                       </div>
                     </div>
                     <CardContent className="p-4 sm:p-6">
                       <div className="flex items-center gap-2 mb-2">
-                        {event.clubs.logo_url && (
+                        {event.club.logoUrl && (
                           <Image
-                            src={event.clubs.logo_url || "/placeholder.svg"}
-                            alt={event.clubs.name}
+                            src={event.club.logoUrl || "/placeholder.svg"}
+                            alt={event.club.name}
                             width={20}
                             height={20}
                             className="rounded-full sm:w-6 sm:h-6"
                           />
                         )}
-                        <span className="text-xs sm:text-sm text-purple-400 font-medium">{event.clubs.name}</span>
+                        <span className="text-xs sm:text-sm text-purple-400 font-medium">{event.club.name}</span>
                       </div>
                       <h3 className="text-base sm:text-lg font-semibold text-white mb-2 group-hover:text-pink-300 transition-colors duration-300">
                         {event.title}
@@ -359,20 +359,20 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
                       <div className="space-y-1 sm:space-y-2 mb-3 sm:mb-4">
                         <div className="flex items-center gap-2 text-xs sm:text-sm text-gray-400">
                           <Calendar className="w-3 h-3 sm:w-4 sm:h-4" />
-                          <span>{new Date(event.event_date).toLocaleDateString()}</span>
+                          <span>{new Date(event.eventDate).toLocaleDateString()}</span>
                         </div>
                         <div className="flex items-center gap-2 text-xs sm:text-sm text-gray-400">
                           <Clock className="w-3 h-3 sm:w-4 sm:h-4" />
-                          <span>{event.start_time}</span>
+                          <span>{event.startTime}</span>
                         </div>
                         <div className="flex items-center gap-2 text-xs sm:text-sm text-gray-400">
                           <MapPin className="w-3 h-3 sm:w-4 sm:h-4" />
-                          <span className="truncate">{event.clubs.location}</span>
+                          <span className="truncate">{event.club.location}</span>
                         </div>
-                        {event.music_genre && (
+                        {event.musicGenre && (
                           <div className="flex items-center gap-2 text-xs sm:text-sm text-gray-400">
                             <Music className="w-3 h-3 sm:w-4 sm:h-4" />
-                            <span>{event.music_genre}</span>
+                            <span>{event.musicGenre}</span>
                           </div>
                         )}
                       </div>
@@ -431,9 +431,9 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
                     className="bg-white/5 border-purple-500/20 backdrop-blur-sm hover:bg-white/10 transition-all duration-300 group overflow-hidden"
                   >
                     <div className="relative h-32 bg-gradient-to-br from-purple-500/20 to-pink-500/20">
-                      {club.cover_image_url ? (
+                      {club.coverImageUrl ? (
                         <Image
-                          src={club.cover_image_url || "/placeholder.svg"}
+                          src={club.coverImageUrl || "/placeholder.svg"}
                           alt={club.name}
                           fill
                           className="object-cover group-hover:scale-105 transition-transform duration-300"
@@ -443,7 +443,7 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
                           <Users className="w-12 h-12 text-purple-400/50" />
                         </div>
                       )}
-                      {club.is_verified && (
+                      {club.isVerified && (
                         <div className="absolute top-2 right-2 bg-green-500 rounded-full p-1">
                           <Star className="w-3 h-3 text-white" />
                         </div>
@@ -451,9 +451,9 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
                     </div>
                     <CardContent className="p-3 sm:p-4">
                       <div className="flex items-center gap-2 mb-2">
-                        {club.logo_url && (
+                        {club.logoUrl && (
                           <Image
-                            src={club.logo_url || "/placeholder.svg"}
+                            src={club.logoUrl || "/placeholder.svg"}
                             alt={club.name}
                             width={20}
                             height={20}
@@ -468,9 +468,9 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
                         <MapPin className="w-3 h-3 sm:w-4 sm:h-4 flex-shrink-0" />
                         <span className="truncate">{club.location}</span>
                       </div>
-                      {club.music_genres && club.music_genres.length > 0 && (
+                      {club.musicGenres && club.musicGenres.length > 0 && (
                         <div className="flex flex-wrap gap-1 mb-3">
-                          {club.music_genres.slice(0, 2).map((genre) => (
+                          {club.musicGenres.slice(0, 2).map((genre) => (
                             <span
                               key={genre}
                               className="px-2 py-1 bg-purple-500/20 text-purple-300 text-xs rounded-full"

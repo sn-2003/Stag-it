@@ -9,7 +9,6 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
-import { createClient } from "@/lib/supabase/client"
 import { Settings, Upload, MapPin, Phone, Mail, Globe } from "lucide-react"
 
 interface Club {
@@ -17,13 +16,13 @@ interface Club {
   name: string
   description: string
   address: string
-  city: string
+  location: string
   phone: string
   email: string
-  website?: string
+  websiteUrl?: string
   capacity: number
-  verification_status: string
-  license_number: string
+  verificationStatus: string
+  licenseNumber: string
 }
 
 interface ClubProfileProps {
@@ -33,37 +32,44 @@ interface ClubProfileProps {
 export function ClubProfile({ club }: ClubProfileProps) {
   const [editing, setEditing] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState("")
   const [formData, setFormData] = useState({
     name: club.name,
     description: club.description,
     address: club.address,
-    city: club.city,
+    location: club.location,
     phone: club.phone,
     email: club.email,
-    website: club.website || "",
+    websiteUrl: club.websiteUrl || "",
     capacity: club.capacity.toString(),
   })
-  const supabase = createClient()
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
+    setError("")
 
     try {
-      const { error } = await supabase
-        .from("clubs")
-        .update({
+      const response = await fetch(`/api/club/${club.id}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
           ...formData,
-          capacity: Number.parseInt(formData.capacity),
-        })
-        .eq("id", club.id)
+          capacity: parseInt(formData.capacity),
+        }),
+      })
 
-      if (error) throw error
-
-      setEditing(false)
-      // In a real app, you'd refresh the club data or show a success message
+      if (response.ok) {
+        setEditing(false)
+      } else {
+        const data = await response.json()
+        throw new Error(data.error || "Failed to update profile")
+      }
     } catch (error) {
       console.error("Error updating profile:", error)
+      setError(error instanceof Error ? error.message : "Failed to update profile")
     } finally {
       setLoading(false)
     }
@@ -77,16 +83,16 @@ export function ClubProfile({ club }: ClubProfileProps) {
   }
 
   const getVerificationBadge = () => {
-    const status = club.verification_status
+    const status = club.verificationStatus
     const colors = {
-      pending: "bg-yellow-500/20 text-yellow-400 border-yellow-500/30",
-      verified: "bg-green-500/20 text-green-400 border-green-500/30",
-      rejected: "bg-red-500/20 text-red-400 border-red-500/30",
+      PENDING: "bg-yellow-500/20 text-yellow-400 border-yellow-500/30",
+      APPROVED: "bg-green-500/20 text-green-400 border-green-500/30",
+      REJECTED: "bg-red-500/20 text-red-400 border-red-500/30",
     }
 
     return (
-      <Badge className={colors[status as keyof typeof colors] || colors.pending}>
-        {status.charAt(0).toUpperCase() + status.slice(1)}
+      <Badge className={colors[status as keyof typeof colors] || colors.PENDING}>
+        {status.charAt(0).toUpperCase() + status.slice(1).toLowerCase()}
       </Badge>
     )
   }
@@ -122,6 +128,12 @@ export function ClubProfile({ club }: ClubProfileProps) {
         <CardContent>
           {editing ? (
             <form onSubmit={handleSubmit} className="space-y-6">
+              {error && (
+                <div className="bg-red-500/10 border border-red-500/50 text-red-400 px-4 py-3 rounded-lg">
+                  {error}
+                </div>
+              )}
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="name">Club Name</Label>
@@ -170,11 +182,11 @@ export function ClubProfile({ club }: ClubProfileProps) {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="city">City</Label>
+                  <Label htmlFor="location">Location</Label>
                   <Input
-                    id="city"
-                    name="city"
-                    value={formData.city}
+                    id="location"
+                    name="location"
+                    value={formData.location}
                     onChange={handleChange}
                     className="bg-gray-800 border-gray-700"
                   />
@@ -206,11 +218,11 @@ export function ClubProfile({ club }: ClubProfileProps) {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="website">Website (Optional)</Label>
+                <Label htmlFor="websiteUrl">Website (Optional)</Label>
                 <Input
-                  id="website"
-                  name="website"
-                  value={formData.website}
+                  id="websiteUrl"
+                  name="websiteUrl"
+                  value={formData.websiteUrl}
                   onChange={handleChange}
                   className="bg-gray-800 border-gray-700"
                 />
@@ -248,7 +260,7 @@ export function ClubProfile({ club }: ClubProfileProps) {
                   </div>
                   <div>
                     <h4 className="font-semibold mb-1">License Number</h4>
-                    <p className="text-gray-400">{club.license_number}</p>
+                    <p className="text-gray-400">{club.licenseNumber}</p>
                   </div>
                 </div>
                 <div className="space-y-4">
@@ -256,7 +268,7 @@ export function ClubProfile({ club }: ClubProfileProps) {
                     <MapPin className="h-4 w-4 text-pink-500" />
                     <div>
                       <p className="text-sm">{club.address}</p>
-                      <p className="text-sm text-gray-400">{club.city}</p>
+                      <p className="text-sm text-gray-400">{club.location}</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
@@ -267,16 +279,16 @@ export function ClubProfile({ club }: ClubProfileProps) {
                     <Mail className="h-4 w-4 text-pink-500" />
                     <p className="text-sm">{club.email}</p>
                   </div>
-                  {club.website && (
+                  {club.websiteUrl && (
                     <div className="flex items-center gap-2">
                       <Globe className="h-4 w-4 text-pink-500" />
                       <a
-                        href={club.website}
+                        href={club.websiteUrl}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-sm text-blue-400 hover:underline"
                       >
-                        {club.website}
+                        {club.websiteUrl}
                       </a>
                     </div>
                   )}

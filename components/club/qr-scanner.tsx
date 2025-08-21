@@ -129,7 +129,7 @@ export function QRScanner({ clubId }: QRScannerProps) {
     }
   }
 
-  const formatDateTime = (date: string, time: string) => {
+  const formatDateTime = (date: string | Date, time: string) => {
     const eventDate = new Date(date)
     const formattedDate = eventDate.toLocaleDateString("en-IN", {
       day: "numeric",

@@ -19,7 +19,7 @@ export default async function DashboardPage() {
   // Get upcoming events
   const events = await prisma.event.findMany({
     where: {
-      isActive: true,
+      status: "PUBLISHED",
       eventDate: {
         gte: new Date()
       }
@@ -36,7 +36,7 @@ export default async function DashboardPage() {
   // Get verified clubs
   const clubs = await prisma.club.findMany({
     where: {
-      verificationStatus: "APPROVED"
+      isVerified: true
     },
     take: 8
   })
