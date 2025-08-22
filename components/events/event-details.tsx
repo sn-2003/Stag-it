@@ -1,1 +1,316 @@
-{"code":"rate-limited","message":"You have hit the rate limit. Please upgrade to keep chatting.","providerLimitHit":false,"isRetryable":true}
+"use client"
+
+import { useState } from "react"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { 
+  Calendar, 
+  Clock, 
+  MapPin, 
+  Users, 
+  DollarSign, 
+  Music, 
+  Star,
+  Share2,
+  Heart,
+  ArrowLeft,
+  Ticket
+} from "lucide-react"
+import Image from "next/image"
+import Link from "next/link"
+import EventRegistration from "./event-registration"
+
+interface EventDetailsProps {
+  event: any
+  existingTicket: any
+  userProfile: any
+}
+
+export default function EventDetails({ event, existingTicket, userProfile }: EventDetailsProps) {
+  const [showRegistration, setShowRegistration] = useState(false)
+
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString("en-IN", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    })
+  }
+
+  const formatTime = (timeString: string) => {
+    return new Date(`2000-01-01T${timeString}`).toLocaleTimeString("en-IN", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    })
+  }
+
+  const isEventPast = new Date(event.eventDate) < new Date()
+  const isEventToday = new Date(event.eventDate).toDateString() === new Date().toDateString()
+
+  return (
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      {/* Back Button */}
+      <div className="mb-6">
+        <Link href="/dashboard/events">
+          <Button variant="ghost" className="text-gray-300 hover:text-white hover:bg-white/10">
+            <ArrowLeft className="w-4 h-4 mr-2" />
+            Back to Events
+          </Button>
+        </Link>
+      </div>
+
+      {/* Event Header */}
+      <Card className="bg-white/5 border-purple-500/20 backdrop-blur-sm mb-8 overflow-hidden">
+        <div className="relative h-64 md:h-80">
+          {event.imageUrl ? (
+            <Image
+              src={event.imageUrl}
+              alt={event.title}
+              fill
+              className="object-cover"
+            />
+          ) : (
+            <div className="flex items-center justify-center h-full bg-gradient-to-br from-purple-500/20 to-pink-500/20">
+              <Music className="w-24 h-24 text-purple-400/50" />
+            </div>
+          )}
+          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+          
+          {/* Event Info Overlay */}
+          <div className="absolute bottom-0 left-0 right-0 p-6">
+            <div className="flex items-center gap-2 mb-2">
+              {event.club.logoUrl && (
+                <Image
+                  src={event.club.logoUrl}
+                  alt={event.club.name}
+                  width={32}
+                  height={32}
+                  className="rounded-full"
+                />
+              )}
+              <span className="text-purple-400 font-medium">{event.club.name}</span>
+              {event.club.isVerified && <Star className="w-4 h-4 text-yellow-400" />}
+            </div>
+            <h1 className="text-3xl md:text-4xl font-bold text-white mb-2">{event.title}</h1>
+            <div className="flex flex-wrap items-center gap-4 text-gray-300">
+              <div className="flex items-center gap-2">
+                <Calendar className="w-4 h-4" />
+                <span>{formatDate(event.eventDate)}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Clock className="w-4 h-4" />
+                <span>{formatTime(event.startTime)}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <DollarSign className="w-4 h-4" />
+                <span className="text-green-400 font-semibold">₹{event.ticketPrice}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Action Buttons */}
+          <div className="absolute top-4 right-4 flex gap-2">
+            <Button size="sm" variant="ghost" className="bg-black/50 backdrop-blur-sm hover:bg-black/70 text-white">
+              <Heart className="w-4 h-4" />
+            </Button>
+            <Button size="sm" variant="ghost" className="bg-black/50 backdrop-blur-sm hover:bg-black/70 text-white">
+              <Share2 className="w-4 h-4" />
+            </Button>
+          </div>
+        </div>
+      </Card>
+
+      <div className="grid md:grid-cols-3 gap-8">
+        {/* Main Content */}
+        <div className="md:col-span-2 space-y-6">
+          {/* Description */}
+          <Card className="bg-white/5 border-purple-500/20 backdrop-blur-sm">
+            <CardHeader>
+              <CardTitle className="text-white">About This Event</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-gray-300 leading-relaxed">{event.description}</p>
+            </CardContent>
+          </Card>
+
+          {/* Event Details */}
+          <Card className="bg-white/5 border-purple-500/20 backdrop-blur-sm">
+            <CardHeader>
+              <CardTitle className="text-white">Event Details</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid md:grid-cols-2 gap-4">
+                <div className="flex items-center gap-3">
+                  <Calendar className="w-5 h-5 text-purple-400" />
+                  <div>
+                    <p className="text-sm text-gray-400">Date</p>
+                    <p className="text-white font-medium">{formatDate(event.eventDate)}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Clock className="w-5 h-5 text-purple-400" />
+                  <div>
+                    <p className="text-sm text-gray-400">Time</p>
+                    <p className="text-white font-medium">{formatTime(event.startTime)}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <MapPin className="w-5 h-5 text-purple-400" />
+                  <div>
+                    <p className="text-sm text-gray-400">Venue</p>
+                    <p className="text-white font-medium">{event.club.name}</p>
+                    <p className="text-sm text-gray-400">{event.club.location}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Users className="w-5 h-5 text-purple-400" />
+                  <div>
+                    <p className="text-sm text-gray-400">Capacity</p>
+                    <p className="text-white font-medium">
+                      {event.currentRegistrations || 0} / {event.maxCapacity || "Unlimited"}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {event.musicGenre && (
+                <div className="flex items-center gap-3">
+                  <Music className="w-5 h-5 text-purple-400" />
+                  <div>
+                    <p className="text-sm text-gray-400">Music Genre</p>
+                    <p className="text-white font-medium">{event.musicGenre}</p>
+                  </div>
+                </div>
+              )}
+
+              {event.dressCode && (
+                <div className="bg-purple-500/10 border border-purple-500/20 rounded-lg p-4">
+                  <h4 className="text-white font-medium mb-2">Dress Code</h4>
+                  <p className="text-gray-300">{event.dressCode}</p>
+                </div>
+              )}
+
+              {event.ageRestriction && (
+                <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-4">
+                  <h4 className="text-white font-medium mb-2">Age Restriction</h4>
+                  <p className="text-gray-300">{event.ageRestriction}+ only</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Sidebar */}
+        <div className="space-y-6">
+          {/* Ticket Card */}
+          <Card className="bg-white/5 border-purple-500/20 backdrop-blur-sm">
+            <CardHeader>
+              <CardTitle className="text-white flex items-center gap-2">
+                <Ticket className="w-5 h-5 text-purple-400" />
+                Ticket Information
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="text-center">
+                <p className="text-3xl font-bold text-green-400">₹{event.ticketPrice}</p>
+                <p className="text-gray-400">per person</p>
+              </div>
+
+              {existingTicket ? (
+                <div className="space-y-3">
+                  <Badge className="w-full justify-center bg-green-500/20 text-green-400 border-green-500/30 py-2">
+                    ✓ You have a ticket
+                  </Badge>
+                  <Link href="/dashboard/tickets">
+                    <Button className="w-full bg-gradient-to-r from-purple-500 to-pink-600 hover:from-purple-600 hover:to-pink-700">
+                      View My Ticket
+                    </Button>
+                  </Link>
+                </div>
+              ) : isEventPast ? (
+                <Badge className="w-full justify-center bg-gray-500/20 text-gray-400 border-gray-500/30 py-2">
+                  Event has ended
+                </Badge>
+              ) : (
+                <div className="space-y-3">
+                  {isEventToday && (
+                    <Badge className="w-full justify-center bg-red-500/20 text-red-400 border-red-500/30 py-2">
+                      Event is today!
+                    </Badge>
+                  )}
+                  <Button
+                    onClick={() => setShowRegistration(true)}
+                    className="w-full bg-gradient-to-r from-purple-500 to-pink-600 hover:from-purple-600 hover:to-pink-700 text-white transition-all duration-300 transform hover:scale-105"
+                  >
+                    <Ticket className="w-4 h-4 mr-2" />
+                    Get Ticket
+                  </Button>
+                </div>
+              )}
+
+              <div className="text-xs text-gray-400 text-center">
+                <p>• Tickets are non-refundable</p>
+                <p>• Valid ID required at entry</p>
+                <p>• No outside food or drinks</p>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Club Info */}
+          <Card className="bg-white/5 border-purple-500/20 backdrop-blur-sm">
+            <CardHeader>
+              <CardTitle className="text-white">Venue Information</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex items-center gap-3">
+                {event.club.logoUrl && (
+                  <Image
+                    src={event.club.logoUrl}
+                    alt={event.club.name}
+                    width={48}
+                    height={48}
+                    className="rounded-full"
+                  />
+                )}
+                <div>
+                  <h4 className="text-white font-medium">{event.club.name}</h4>
+                  {event.club.isVerified && (
+                    <div className="flex items-center gap-1">
+                      <Star className="w-3 h-3 text-yellow-400" />
+                      <span className="text-xs text-yellow-400">Verified</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+              
+              <div className="space-y-2 text-sm">
+                <div className="flex items-center gap-2 text-gray-300">
+                  <MapPin className="w-4 h-4" />
+                  <span>{event.club.location}</span>
+                </div>
+                {event.club.phone && (
+                  <div className="flex items-center gap-2 text-gray-300">
+                    <span>📞</span>
+                    <span>{event.club.phone}</span>
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
+      {/* Registration Modal */}
+      {showRegistration && (
+        <EventRegistration
+          event={event}
+          userProfile={userProfile}
+          onClose={() => setShowRegistration(false)}
+        />
+      )}
+    </div>
+  )
+}
