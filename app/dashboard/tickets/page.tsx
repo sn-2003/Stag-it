@@ -11,7 +11,7 @@ export default async function TicketsPage() {
     redirect("/auth/login")
   }
 
-  // Get user tickets with event and club details
+  // Get user tickets with event, club, and ticket type details
   const tickets = await prisma.ticket.findMany({
     where: {
       userId: session.user.id
@@ -21,25 +21,47 @@ export default async function TicketsPage() {
         include: {
           club: true
         }
-      }
+      },
+      ticketType: true
     },
     orderBy: {
       createdAt: 'desc'
     }
   })
 
-  // Convert Decimal to number for client-side compatibility
+  // Convert Decimal to number for client-side compatibility and ensure all required fields are present
   const serializedTickets = tickets.map(ticket => ({
-    ...ticket,
-    amountPaid: ticket.amountPaid?.toNumber() || 0,
-    ticketType: ticket.ticketType ? {
-      ...ticket.ticketType,
-      price: ticket.ticketType.price.toNumber()
-    } : undefined,
-    // Convert other Decimal fields if they exist
+    id: ticket.id,
+    eventId: ticket.eventId,
+    userId: ticket.userId,
+    ticketStatus: ticket.ticketStatus,
+    ticketNumber: ticket.ticketNumber,
+    qrCodeData: ticket.qrCodeData,
+    purchaseDate: ticket.purchaseDate.toISOString(),
+    amountPaid: ticket.amountPaid.toNumber(),
+    paymentMethod: ticket.paymentMethod || '',
+    quantity: ticket.quantity,
+    usedAt: ticket.usedAt?.toISOString(),
+    createdAt: ticket.createdAt.toISOString(),
+    updatedAt: ticket.updatedAt.toISOString(),
     event: {
-      ...ticket.event,
-      club: ticket.event.club
+      id: ticket.event.id,
+      title: ticket.event.title,
+      eventDate: ticket.event.eventDate.toISOString(),
+      startTime: ticket.event.startTime,
+      ticketPrice: ticket.event.ticketPrice?.toNumber() || 0,
+      club: {
+        id: ticket.event.club.id,
+        name: ticket.event.club.name,
+        address: ticket.event.club.address,
+        location: ticket.event.club.location
+      }
+    },
+    ticketType: {
+      id: ticket.ticketType.id,
+      name: ticket.ticketType.name,
+      description: ticket.ticketType.description || '',
+      price: ticket.ticketType.price.toNumber()
     }
   }))
 

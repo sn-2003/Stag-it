@@ -36,6 +36,10 @@ interface Registration {
     title: string
     eventDate: string
     ticketPrice: number
+    ticketType?: {
+      id: string
+      name: string
+    }
   }
   ticket: {
     id: string
@@ -43,6 +47,7 @@ interface Registration {
     ticketStatus: string
     purchaseDate: string
     usedAt?: string
+    quantity: number
   }
   payment: {
     id: string

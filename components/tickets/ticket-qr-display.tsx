@@ -68,14 +68,17 @@ export function TicketQRDisplay({ ticket }: TicketQRDisplayProps) {
 
   const getStatusBadge = () => {
     const colors = {
-      confirmed: "bg-green-500/20 text-green-400 border-green-500/30",
-      used: "bg-gray-500/20 text-gray-400 border-gray-500/30",
-      cancelled: "bg-red-500/20 text-red-400 border-red-500/30",
+      ACTIVE: "bg-green-500/20 text-green-400 border-green-500/30",
+      USED: "bg-gray-500/20 text-gray-400 border-gray-500/30",
+      CANCELLED: "bg-red-500/20 text-red-400 border-red-500/30",
     }
 
+    const status = ticket.ticketStatus as keyof typeof colors
+    const displayStatus = status === 'ACTIVE' ? 'Confirmed' : status === 'USED' ? 'Used' : 'Cancelled'
+
     return (
-      <Badge className={colors[ticket.status as keyof typeof colors] || colors.confirmed}>
-        {ticket.status.charAt(0).toUpperCase() + ticket.status.slice(1)}
+      <Badge className={colors[status] || colors.ACTIVE}>
+        {displayStatus}
       </Badge>
     )
   }

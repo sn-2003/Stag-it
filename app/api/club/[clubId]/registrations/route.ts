@@ -50,6 +50,14 @@ export async function GET(
             ticketPrice: true
           }
         },
+        ticketType: {
+          select: {
+            id: true,
+            name: true,
+            price: true,
+            description: true
+          }
+        },
         payments: {
           select: {
             id: true,
@@ -72,17 +80,18 @@ export async function GET(
     const formattedRegistrations = registrations.map(ticket => ({
       id: ticket.id,
       user: ticket.user,
-      event: {
-        ...ticket.event,
-        ticketType: ticket.ticketType
-      },
+      event: ticket.event,
+      ticketType: ticket.ticketType,
       ticket: {
         id: ticket.id,
         ticketNumber: ticket.ticketNumber,
         ticketStatus: ticket.ticketStatus,
         purchaseDate: ticket.purchaseDate,
-        quantity: ticket.quantity,
-        usedAt: ticket.usedAt
+        usedAt: ticket.usedAt,
+        amountPaid: ticket.amountPaid,
+        paymentMethod: ticket.paymentMethod,
+        qrCodeData: ticket.qrCodeData,
+        entryTime: ticket.entryTime
       },
       payment: ticket.payments[0] || {
         id: '',

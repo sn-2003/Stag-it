@@ -6,15 +6,33 @@ import { Button } from "@/components/ui/button"
 import { X, CreditCard, Smartphone, Wallet, Shield, CheckCircle, AlertCircle } from "lucide-react"
 import { loadRazorpayScript, createRazorpayOrder, verifyPayment, type PaymentOptions } from "@/lib/payment"
 
+interface TicketType {
+  id: string
+  name: string
+  price: number
+  description?: string
+}
+
 interface PaymentModalProps {
   event: any
   userProfile: any
   amount: number
+  ticketType?: TicketType
+  quantity?: number
   onSuccess: (paymentData: any) => void
   onClose: () => void
 }
 
-export default function PaymentModal({ event, userProfile, amount, onSuccess, onClose }: PaymentModalProps) {
+export default function PaymentModal({ 
+  event, 
+  userProfile, 
+  amount, 
+  ticketType, 
+  quantity = 1, 
+  onSuccess, 
+  onClose 
+}: PaymentModalProps) {
+  const finalAmount = amount * (quantity || 1)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")
   const [paymentStep, setPaymentStep] = useState<"select" | "processing" | "success" | "failed">("select")
@@ -168,8 +186,8 @@ export default function PaymentModal({ event, userProfile, amount, onSuccess, on
                 <div className="flex justify-between text-gray-300">
                   <span>
                     {event.title}
-                    {ticketType && ` (${ticketType.name})`}
-                    {quantity > 1 && ` × ${quantity}`}
+                    {ticketType?.name && ` (${ticketType.name})`}
+                    {(quantity || 1) > 1 && ` × ${quantity}`}
                   </span>
                   <span>₹{finalAmount}</span>
                 </div>

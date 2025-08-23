@@ -13,8 +13,15 @@ interface TicketData {
   eventId: string
   userId: string
   ticketStatus: string
-  createdAt: string
+  ticketNumber: string
+  qrCodeData: string
+  purchaseDate: string
+  amountPaid: number
+  paymentMethod?: string
+  quantity: number
   usedAt?: string
+  createdAt: string
+  updatedAt: string
   event: {
     id: string
     title: string
@@ -27,6 +34,12 @@ interface TicketData {
       address: string
       location: string
     }
+  }
+  ticketType: {
+    id: string
+    name: string
+    description?: string
+    price: number
   }
 }
 

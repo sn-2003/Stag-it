@@ -76,12 +76,12 @@ export default function EventRegistration({ event, userProfile, onClose }: Event
       onClose()
     }, 3000)
   }
-  const selectedTicketType = event.ticketTypes?.find(tt => tt.id === formData.selectedTicketType)
+  const selectedTicketType = event.ticketTypes?.find((tt: { id: string }) => tt.id === formData.selectedTicketType)
   const totalAmount = selectedTicketType ? selectedTicketType.price * parseInt(formData.quantity) : event.ticketPrice
 
-  const isTicketTypeAvailable = (ticketType: any) => {
+  const isTicketTypeAvailable = (ticketType: { maxQuantity?: number; soldCount: number }) => {
     if (!ticketType.maxQuantity) return true
-    return ticketType.soldCount + parseInt(formData.quantity) <= ticketType.maxQuantity
+    return (ticketType.soldCount || 0) + parseInt(formData.quantity) <= ticketType.maxQuantity
   }
 
   const renderRegistrationForm = () => (
@@ -277,7 +277,7 @@ export default function EventRegistration({ event, userProfile, onClose }: Event
           event={event}
           userProfile={{ ...userProfile, ...formData }}
           amount={totalAmount}
-          ticketTypeId={formData.selectedTicketType}
+          ticketType={event.ticketTypes?.find((tt: { id: string }) => tt.id === formData.selectedTicketType)}
           quantity={parseInt(formData.quantity)}
           onSuccess={handlePaymentSuccess}
           onClose={() => setCurrentStep("registration")}

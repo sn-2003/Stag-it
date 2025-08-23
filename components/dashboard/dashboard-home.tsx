@@ -24,40 +24,81 @@ import Image from "next/image"
 import Link from "next/link"
 import { signOut } from "next-auth/react"
 
-interface Event {
+export interface Club {
+  id: string
+  name: string
+  description: string | null
+  location: string
+  logoUrl: string | null
+  coverImageUrl: string | null
+  musicGenres: string[]
+  isVerified: boolean
+  address: string
+  phone: string | null
+  email: string | null
+  websiteUrl: string | null
+  instagramHandle: string | null
+  licenseNumber: string | null
+  ownerId: string
+  createdAt: Date
+  updatedAt: Date
+  verificationStatus: string
+}
+
+export interface Event {
   id: string
   title: string
-  description: string
-  eventDate: string
+  description: string | null
+  eventDate: Date
   startTime: string
-  ticketPrice: number
-  imageUrl?: string
-  musicGenre?: string
-  ticketTypes?: Array<{
-    id: string
-    name: string
-    price: number
-  }>
+  endTime: string | null
+  location?: string
+  status: string
+  eventType: string
+  maxCapacity: number | null
+  currentRegistrations: number
+  ageRestriction: number
+  dressCode: string | null
+  musicGenre: string | null
+  imageUrl: string | null
+  createdAt: Date
+  updatedAt: Date
+  clubId: string
   club: {
     id: string
     name: string
-    logoUrl?: string
+    description: string | null
     location: string
+    address: string
+    phone: string | null
+    email: string | null
+    websiteUrl: string | null
+    instagramHandle: string | null
+    logoUrl: string | null
+    coverImageUrl: string | null
+    musicGenres: string[]
+    isVerified: boolean
+    licenseNumber: string | null
+    ownerId: string
+    verificationStatus: string
+    createdAt: Date
+    updatedAt: Date
   }
+  ticketTypes: Array<{
+    id: string
+    name: string
+    description: string | null
+    price: number | { toNumber: () => number }
+    maxQuantity: number | null
+    soldCount: number
+    isActive: boolean
+    eventId: string
+    createdAt: Date
+    updatedAt: Date
+  }>
 }
 
-interface Club {
-  id: string
-  name: string
-  description?: string
-  location: string
-  logoUrl?: string
-  coverImageUrl?: string
-  musicGenres?: string[]
-  isVerified: boolean
-}
-
-interface DashboardHomeProps {
+export interface DashboardHomeProps {
   user: any
   profile: any
   events: Event[]
@@ -65,9 +106,13 @@ interface DashboardHomeProps {
 }
 
 export default function DashboardHome({ user, profile, events, clubs }: DashboardHomeProps) {
-  const [activeTab, setActiveTab] = useState<"events" | "clubs">("events")
+  const [activeTab, setActiveTab] = useState<"events" | "clubs">("clubs")
   const [searchQuery, setSearchQuery] = useState("")
   const [isMenuOpen, setIsMenuOpen] = useState(false)
+  
+  // Debug: Log clubs data
+  console.log('All clubs:', clubs)
+  console.log('Number of clubs:', clubs?.length)
 
   const filteredEvents = events.filter(
     (event) =>
@@ -77,8 +122,12 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
 
   const filteredClubs = clubs.filter(
     (club) =>
-      club.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      club.location.toLowerCase().includes(searchQuery.toLowerCase()),
+      (club.name?.toLowerCase() || '').includes(searchQuery.toLowerCase()) ||
+      (club.location?.toLowerCase() || '').includes(searchQuery.toLowerCase()) ||
+      (club.description?.toLowerCase() || '').includes(searchQuery.toLowerCase()) ||
+      (club.musicGenres?.some(genre => 
+        genre.toLowerCase().includes(searchQuery.toLowerCase())
+      ) || false)
   )
 
   return (
@@ -330,8 +379,12 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
                       <div className="absolute top-4 right-4 bg-black/50 backdrop-blur-sm rounded-full px-3 py-1">
                         <span className="text-pink-400 font-semibold">
                           {event.ticketTypes && event.ticketTypes.length > 0
-                            ? `From ₹${Math.min(...event.ticketTypes.map(tt => tt.price))}`
-                            : `₹${event.ticketPrice}`
+                            ? `From ₹${Math.min(
+                                ...event.ticketTypes
+                                  .filter(tt => tt.price !== undefined)
+                                  .map(tt => typeof tt.price === 'number' ? tt.price : tt.price.toNumber())
+                              )}`
+                            : 'Free'
                           }
                         </span>
                       </div>
@@ -363,12 +416,15 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
                         </div>
                         <div className="flex items-center gap-2 text-xs sm:text-sm text-gray-400">
                           <MapPin className="w-3 h-3 sm:w-4 sm:h-4" />
-                          <span className="truncate">{event.club.location}</span>
+                          <span className="truncate">{event.location || event.club.location}</span>
                         </div>
-                        {event.musicGenre && (
+                        {event.club.musicGenres && event.club.musicGenres.length > 0 && (
                           <div className="flex items-center gap-2 text-xs sm:text-sm text-gray-400">
                             <Music className="w-3 h-3 sm:w-4 sm:h-4" />
-                            <span>{event.musicGenre}</span>
+                            <span>{event.club.musicGenres[0]}</span>
+                            {event.club.musicGenres.length > 1 && (
+                              <span className="text-xs">+{event.club.musicGenres.length - 1} more</span>
+                            )}
                           </div>
                         )}
                       </div>

@@ -59,7 +59,7 @@ export const authOptions: NextAuthOptions = {
   },
   pages: {
     signIn: "/auth/login",
-    signUp: "/auth/signup",
+    newUser: "/auth/signup",
   },
   callbacks: {
     async jwt({ token, user }) {
