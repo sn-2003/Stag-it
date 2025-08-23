@@ -72,12 +72,16 @@ export async function GET(
     const formattedRegistrations = registrations.map(ticket => ({
       id: ticket.id,
       user: ticket.user,
-      event: ticket.event,
+      event: {
+        ...ticket.event,
+        ticketType: ticket.ticketType
+      },
       ticket: {
         id: ticket.id,
         ticketNumber: ticket.ticketNumber,
         ticketStatus: ticket.ticketStatus,
         purchaseDate: ticket.purchaseDate,
+        quantity: ticket.quantity,
         usedAt: ticket.usedAt
       },
       payment: ticket.payments[0] || {

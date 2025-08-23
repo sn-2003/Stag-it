@@ -21,6 +21,11 @@ export default async function HomePage() {
       }
     },
     include: {
+      ticketTypes: {
+        orderBy: {
+          price: 'asc'
+        }
+      },
       club: true
     },
     orderBy: {

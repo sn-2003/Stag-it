@@ -342,6 +342,11 @@ export function RegistrationTracker({ clubId }: RegistrationTrackerProps) {
                           <p className="text-sm text-gray-400">
                             {new Date(registration.event.eventDate).toLocaleDateString()}
                           </p>
+                          {registration.event.ticketType && (
+                            <p className="text-xs text-purple-400">
+                              {registration.event.ticketType.name} × {registration.ticket.quantity}
+                            </p>
+                          )}
                         </div>
                       </td>
                       <td className="py-4 px-4">

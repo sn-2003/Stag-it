@@ -118,10 +118,17 @@ export default function TicketsView({ tickets: initialTickets }: TicketsViewProp
                   <div className="text-sm text-gray-400">
                     {ticket.event.club.address}, {ticket.event.club.location}
                   </div>
+                  {ticket.ticketType && (
+                    <div className="text-sm text-purple-400">
+                      {ticket.ticketType.name} × {ticket.quantity}
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex items-center justify-between pt-2 border-t border-gray-800">
-                  <div className="text-green-400 font-semibold">₹{ticket.event.ticketPrice}</div>
+                  <div className="text-green-400 font-semibold">
+                    ₹{ticket.ticketType ? ticket.ticketType.price * ticket.quantity : 0}
+                  </div>
                   <div className="text-xs text-gray-500">#{ticket.id.slice(0, 8)}</div>
                 </div>
               </CardContent>

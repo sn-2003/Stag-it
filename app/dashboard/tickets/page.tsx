@@ -32,13 +32,15 @@ export default async function TicketsPage() {
   const serializedTickets = tickets.map(ticket => ({
     ...ticket,
     amountPaid: ticket.amountPaid?.toNumber() || 0,
+    ticketType: ticket.ticketType ? {
+      ...ticket.ticketType,
+      price: ticket.ticketType.price.toNumber()
+    } : undefined,
     // Convert other Decimal fields if they exist
-    ...(ticket.event?.ticketPrice && {
-      event: {
-        ...ticket.event,
-        ticketPrice: ticket.event.ticketPrice.toNumber()
-      }
-    })
+    event: {
+      ...ticket.event,
+      club: ticket.event.club
+    }
   }))
 
   return (

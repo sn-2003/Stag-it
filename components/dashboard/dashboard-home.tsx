@@ -328,7 +328,12 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
                         </div>
                       )}
                       <div className="absolute top-4 right-4 bg-black/50 backdrop-blur-sm rounded-full px-3 py-1">
-                        <span className="text-pink-400 font-semibold">₹{event.ticketPrice}</span>
+                        <span className="text-pink-400 font-semibold">
+                          {event.ticketTypes && event.ticketTypes.length > 0
+                            ? `From ₹${Math.min(...event.ticketTypes.map(tt => tt.price))}`
+                            : `₹${event.ticketPrice}`
+                          }
+                        </span>
                       </div>
                     </div>
                     <CardContent className="p-4 sm:p-6">

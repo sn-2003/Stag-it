@@ -25,6 +25,11 @@ export default async function DashboardPage() {
       }
     },
     include: {
+      ticketTypes: {
+        orderBy: {
+          price: 'asc'
+        }
+      },
       club: true
     },
     orderBy: {
