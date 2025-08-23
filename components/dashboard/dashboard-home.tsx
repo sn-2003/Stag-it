@@ -96,6 +96,7 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
                 alt="Stag-It"
                 width={120}
                 height={60}
+                priority
                 className="opacity-90 hover:opacity-100 transition-opacity duration-300 w-20 sm:w-24 md:w-[120px]"
               />
             </Link>
@@ -176,7 +177,12 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
                       <User className="w-4 h-4 sm:w-5 sm:h-5" />
                     </Button>
                   </Link>
-                  <form action={signOut}>
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      await signOut({ callbackUrl: '/' });
+                    }}
+                  >
                     <Button
                       type="submit"
                       variant="ghost"
@@ -214,27 +220,7 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
 
       {/* Main content */}
       <main className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8">
-        {/* Welcome section */}
-        <div className="mb-6 sm:mb-8">
-          {user ? (
-            <>
-              <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold bg-gradient-to-r from-pink-400 to-purple-400 bg-clip-text text-transparent mb-2">
-                Welcome back, {profile?.full_name || user.email}!
-              </h1>
-              <p className="text-gray-400 text-base sm:text-lg">Ready to discover your next party?</p>
-            </>
-          ) : (
-            <>
-              <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold bg-gradient-to-r from-pink-400 to-purple-400 bg-clip-text text-transparent mb-2">
-                Discover Amazing Events & Clubs
-              </h1>
-              <p className="text-gray-400 text-base sm:text-lg">
-                Find your crew, book your spot, and party like never before!
-              </p>
-            </>
-          )}
-        </div>
-
+        
         {/* Search and filters */}
         <div className="mb-6 sm:mb-8">
           <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 items-stretch sm:items-center">

@@ -25,18 +25,18 @@ import { useRouter } from "next/navigation"
 interface Event {
   id: string
   title: string
-  description: string
-  eventDate: string
-  startTime: string
-  endTime?: string
+  description: string | null
+  eventDate: string | Date  // Can be either string or Date
+  startTime: string | Date  // Can be either string or Date
+  endTime?: string | Date | null  // Can be either string, Date, or null
   ticketPrice: number
-  maxCapacity?: number
+  maxCapacity?: number | null
   currentRegistrations: number
   eventType: string
-  musicGenre?: string
-  dressCode?: string
+  musicGenre?: string | null
+  dressCode?: string | null
   ageRestriction: number
-  imageUrl?: string
+  imageUrl?: string | null
   club: {
     id: string
     name: string
@@ -50,7 +50,7 @@ interface Event {
 interface EventsListingProps {
   events: Event[]
   preferences: any
-  searchParams: { category?: string; search?: string; location?: string }
+  searchParams?: { category?: string; search?: string; location?: string }
 }
 
 const eventCategories = [
@@ -65,7 +65,7 @@ const eventCategories = [
   { id: "couple-entry", name: "Couple Entry", icon: "💑" },
 ]
 
-export default function EventsListing({ events, preferences, searchParams }: EventsListingProps) {
+export default function EventsListing({ events, preferences, searchParams = {} }: EventsListingProps) {
   const router = useRouter()
   const [searchQuery, setSearchQuery] = useState(searchParams.search || "")
   const [selectedCategory, setSelectedCategory] = useState(searchParams.category || "all")
@@ -268,8 +268,10 @@ export default function EventsListing({ events, preferences, searchParams }: Eve
                   <div className="flex items-center gap-2 text-sm text-gray-400">
                     <Clock className="w-4 h-4" />
                     <span>
-                      {event.startTime}
-                      {event.endTime && ` - ${event.endTime}`}
+                      {event.startTime instanceof Date ? event.startTime.toLocaleTimeString() : event.startTime}
+                      {event.endTime && ` - ${
+                        event.endTime instanceof Date ? event.endTime.toLocaleTimeString() : event.endTime
+                      }`}
                     </span>
                   </div>
                   <div className="flex items-center gap-2 text-sm text-gray-400">

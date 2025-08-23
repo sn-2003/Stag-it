@@ -15,12 +15,38 @@ export default async function EventDetailsPage({ params }: { params: { id: strin
   const event = await prisma.event.findUnique({
     where: { id: params.id },
     include: {
-      club: true
+      club: {
+        select: {
+          id: true,
+          name: true,
+          logoUrl: true,
+          location: true,
+          phone: true,
+          description: true,
+          email: true,
+          isVerified: true,
+          musicGenres: true
+        }
+      }
     }
   })
 
   if (!event) {
     notFound()
+  }
+
+  // Convert Decimal values to numbers and ensure proper types
+  const safeEvent = {
+    ...event,
+    ticketPrice: event.ticketPrice ? Number(event.ticketPrice) : 0,
+    club: {
+      ...event.club,
+      logoUrl: event.club.logoUrl || undefined,
+      musicGenres: event.club.musicGenres || [],
+      phone: event.club.phone || undefined,
+      email: event.club.email || undefined,
+      description: event.club.description || undefined
+    }
   }
 
   // Check if user already has a ticket for this event
@@ -30,6 +56,17 @@ export default async function EventDetailsPage({ params }: { params: { id: strin
       eventId: event.id
     }
   })
+  
+  // Convert Decimal values in ticket if it exists and ensure proper types
+  const safeTicket = existingTicket ? {
+    ...existingTicket,
+    amountPaid: existingTicket.amountPaid ? Number(existingTicket.amountPaid) : 0,
+    paymentMethod: existingTicket.paymentMethod || 'UNKNOWN',
+    // Ensure all required fields are present
+    qrCodeData: existingTicket.qrCodeData || '',
+    ticketNumber: existingTicket.ticketNumber || '',
+    ticketStatus: existingTicket.ticketStatus || 'PENDING'
+  } : null
 
   // Get user profile for registration form
   const profile = await prisma.user.findUnique({
@@ -46,7 +83,7 @@ export default async function EventDetailsPage({ params }: { params: { id: strin
       </div>
 
       <div className="relative z-10">
-        <EventDetails event={event} existingTicket={existingTicket} userProfile={profile} />
+        <EventDetails event={safeEvent} existingTicket={safeTicket} userProfile={profile} />
       </div>
     </div>
   )

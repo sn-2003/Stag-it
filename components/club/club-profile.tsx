@@ -41,7 +41,7 @@ export function ClubProfile({ club }: ClubProfileProps) {
     phone: club.phone,
     email: club.email,
     websiteUrl: club.websiteUrl || "",
-    capacity: club.capacity.toString(),
+    capacity: club.capacity?.toString() || "",
   })
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -50,6 +50,9 @@ export function ClubProfile({ club }: ClubProfileProps) {
     setError("")
 
     try {
+      // Ensure capacity is a valid number, default to 0 if empty or invalid
+      const capacity = formData.capacity ? parseInt(formData.capacity) || 0 : 0
+      
       const response = await fetch(`/api/club/${club.id}`, {
         method: "PUT",
         headers: {
@@ -57,7 +60,7 @@ export function ClubProfile({ club }: ClubProfileProps) {
         },
         body: JSON.stringify({
           ...formData,
-          capacity: parseInt(formData.capacity),
+          capacity: capacity,
         }),
       })
 

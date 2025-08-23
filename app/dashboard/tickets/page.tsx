@@ -28,6 +28,19 @@ export default async function TicketsPage() {
     }
   })
 
+  // Convert Decimal to number for client-side compatibility
+  const serializedTickets = tickets.map(ticket => ({
+    ...ticket,
+    amountPaid: ticket.amountPaid?.toNumber() || 0,
+    // Convert other Decimal fields if they exist
+    ...(ticket.event?.ticketPrice && {
+      event: {
+        ...ticket.event,
+        ticketPrice: ticket.event.ticketPrice.toNumber()
+      }
+    })
+  }))
+
   return (
     <div className="min-h-screen bg-black text-white">
       {/* Background effects */}
@@ -38,7 +51,7 @@ export default async function TicketsPage() {
       </div>
 
       <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <TicketsView tickets={tickets} />
+        <TicketsView tickets={serializedTickets} />
       </div>
     </div>
   )

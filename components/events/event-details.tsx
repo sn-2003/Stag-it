@@ -21,17 +21,69 @@ import Image from "next/image"
 import Link from "next/link"
 import EventRegistration from "./event-registration"
 
+interface Club {
+  id: string
+  name: string
+  logoUrl?: string
+  location: string
+  phone?: string
+  musicGenres?: string[]
+  isVerified: boolean
+}
+
+interface Ticket {
+  id: string
+  userId: string
+  eventId: string
+  ticketNumber: string
+  qrCodeData: string
+  purchaseDate: Date | string
+  ticketStatus: string
+  entryTime: Date | string | null
+  amountPaid: number  // Already converted from Decimal
+  paymentMethod: string
+  usedAt: Date | string | null
+  createdAt: Date | string
+  updatedAt: Date | string
+}
+
+interface UserProfile {
+  id: string
+  name?: string | null
+  email?: string | null
+  phone?: string | null
+  // Add other profile fields as needed
+}
+
+interface Event {
+  id: string
+  title: string
+  description: string | null
+  eventDate: string | Date
+  startTime: string | Date
+  endTime?: string | Date | null
+  ticketPrice: number  // Already converted from Decimal
+  maxCapacity?: number | null
+  currentRegistrations: number
+  eventType: string
+  ageRestriction: number
+  imageUrl?: string | null
+  club: Club
+  // Add other event fields as needed
+}
+
 interface EventDetailsProps {
-  event: any
-  existingTicket: any
-  userProfile: any
+  event: Event
+  existingTicket: Ticket | null
+  userProfile: UserProfile | null
 }
 
 export default function EventDetails({ event, existingTicket, userProfile }: EventDetailsProps) {
   const [showRegistration, setShowRegistration] = useState(false)
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString("en-IN", {
+  const formatDate = (date: string | Date) => {
+    const dateObj = typeof date === 'string' ? new Date(date) : date;
+    return dateObj.toLocaleDateString("en-IN", {
       weekday: "long",
       day: "numeric",
       month: "long",
@@ -39,12 +91,25 @@ export default function EventDetails({ event, existingTicket, userProfile }: Eve
     })
   }
 
-  const formatTime = (timeString: string) => {
-    return new Date(`2000-01-01T${timeString}`).toLocaleTimeString("en-IN", {
+  const formatTime = (time: string | Date) => {
+    if (time instanceof Date) {
+      return time.toLocaleTimeString("en-IN", {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true,
+      });
+    }
+    
+    // Handle time strings (HH:MM:SS)
+    const [hours, minutes] = time.split(':');
+    const date = new Date();
+    date.setHours(parseInt(hours, 10), parseInt(minutes, 10), 0);
+    
+    return date.toLocaleTimeString("en-IN", {
       hour: "2-digit",
       minute: "2-digit",
       hour12: true,
-    })
+    });
   }
 
   const isEventPast = new Date(event.eventDate) < new Date()
@@ -176,20 +241,15 @@ export default function EventDetails({ event, existingTicket, userProfile }: Eve
                 </div>
               </div>
 
-              {event.musicGenre && (
+              {event.club.musicGenres && event.club.musicGenres.length > 0 && (
                 <div className="flex items-center gap-3">
                   <Music className="w-5 h-5 text-purple-400" />
                   <div>
-                    <p className="text-sm text-gray-400">Music Genre</p>
-                    <p className="text-white font-medium">{event.musicGenre}</p>
+                    <p className="text-sm text-gray-400">Music Genres</p>
+                    <p className="text-white font-medium">
+                      {event.club.musicGenres.join(', ')}
+                    </p>
                   </div>
-                </div>
-              )}
-
-              {event.dressCode && (
-                <div className="bg-purple-500/10 border border-purple-500/20 rounded-lg p-4">
-                  <h4 className="text-white font-medium mb-2">Dress Code</h4>
-                  <p className="text-gray-300">{event.dressCode}</p>
                 </div>
               )}
 
@@ -292,10 +352,13 @@ export default function EventDetails({ event, existingTicket, userProfile }: Eve
                   <span>{event.club.location}</span>
                 </div>
                 {event.club.phone && (
-                  <div className="flex items-center gap-2 text-gray-300">
+                  <a 
+                    href={`tel:${event.club.phone.replace(/\D/g, '')}`} 
+                    className="flex items-center gap-2 text-gray-300 hover:text-white"
+                  >
                     <span>📞</span>
                     <span>{event.club.phone}</span>
-                  </div>
+                  </a>
                 )}
               </div>
             </CardContent>
