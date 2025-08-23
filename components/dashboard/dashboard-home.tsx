@@ -33,6 +33,11 @@ interface Event {
   ticketPrice: number
   imageUrl?: string
   musicGenre?: string
+  ticketTypes?: Array<{
+    id: string
+    name: string
+    price: number
+  }>
   club: {
     id: string
     name: string

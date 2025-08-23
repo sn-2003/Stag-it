@@ -9,6 +9,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Plus, Trash2 } from "lucide-react"
 
 interface CreateEventModalProps {
   isOpen: boolean
@@ -17,6 +19,12 @@ interface CreateEventModalProps {
   onEventCreated: () => void
 }
 
+interface TicketType {
+  name: string
+  description: string
+  price: string
+  maxQuantity: string
+}
 const EVENT_CATEGORIES = [
   "Party",
   "Live Music",
@@ -36,17 +44,42 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: Cr
     description: "",
     date: "",
     time: "",
-    price: "",
     capacity: "",
     category: "",
     imageUrl: "",
   })
+  const [ticketTypes, setTicketTypes] = useState<TicketType[]>([
+    { name: "Stag", description: "Single entry", price: "", maxQuantity: "" },
+    { name: "Couple", description: "Entry for two", price: "", maxQuantity: "" },
+  ])
 
+  const addTicketType = () => {
+    setTicketTypes([...ticketTypes, { name: "", description: "", price: "", maxQuantity: "" }])
+  }
+
+  const removeTicketType = (index: number) => {
+    if (ticketTypes.length > 1) {
+      setTicketTypes(ticketTypes.filter((_, i) => i !== index))
+    }
+  }
+
+  const updateTicketType = (index: number, field: keyof TicketType, value: string) => {
+    const updated = [...ticketTypes]
+    updated[index] = { ...updated[index], [field]: value }
+    setTicketTypes(updated)
+  }
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
     setError("")
 
+    // Validate ticket types
+    const validTicketTypes = ticketTypes.filter(tt => tt.name && tt.price)
+    if (validTicketTypes.length === 0) {
+      setError("Please add at least one ticket type with name and price")
+      setLoading(false)
+      return
+    }
     try {
       const response = await fetch(`/api/club/${clubId}/events`, {
         method: "POST",
@@ -58,10 +91,15 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: Cr
           description: formData.description,
           eventDate: formData.date,
           startTime: formData.time,
-          ticketPrice: parseFloat(formData.price),
           maxCapacity: parseInt(formData.capacity),
           eventType: formData.category,
           imageUrl: formData.imageUrl,
+          ticketTypes: validTicketTypes.map(tt => ({
+            name: tt.name,
+            description: tt.description,
+            price: parseFloat(tt.price),
+            maxQuantity: tt.maxQuantity ? parseInt(tt.maxQuantity) : null,
+          })),
         }),
       })
 
@@ -73,11 +111,14 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: Cr
           description: "",
           date: "",
           time: "",
-          price: "",
           capacity: "",
           category: "",
           imageUrl: "",
         })
+        setTicketTypes([
+          { name: "Stag", description: "Single entry", price: "", maxQuantity: "" },
+          { name: "Couple", description: "Entry for two", price: "", maxQuantity: "" },
+        ])
       } else {
         const data = await response.json()
         throw new Error(data.error || "Failed to create event")
@@ -100,7 +141,7 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: Cr
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="bg-gray-900 border-gray-800 text-white max-w-2xl">
+      <DialogContent className="bg-gray-900 border-gray-800 text-white max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-2xl bg-gradient-to-r from-pink-500 to-purple-600 bg-clip-text text-transparent">
             Create New Event
@@ -186,37 +227,101 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: Cr
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="price">Ticket Price (₹) *</Label>
-              <Input
-                id="price"
-                name="price"
-                type="number"
-                min="0"
-                step="0.01"
-                value={formData.price}
-                onChange={handleChange}
-                required
-                className="bg-gray-800 border-gray-700"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="capacity">Capacity *</Label>
-              <Input
-                id="capacity"
-                name="capacity"
-                type="number"
-                min="1"
-                value={formData.capacity}
-                onChange={handleChange}
-                required
-                className="bg-gray-800 border-gray-700"
-              />
-            </div>
+          <div className="space-y-2">
+            <Label htmlFor="capacity">Total Capacity *</Label>
+            <Input
+              id="capacity"
+              name="capacity"
+              type="number"
+              min="1"
+              value={formData.capacity}
+              onChange={handleChange}
+              required
+              className="bg-gray-800 border-gray-700"
+            />
           </div>
 
-          <div className="space-y-2">
+          {/* Ticket Types Section */}
+          <Card className="bg-gray-800/50 border-gray-700">
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-lg text-white">Ticket Types *</CardTitle>
+                <Button
+                  type="button"
+                  onClick={addTicketType}
+                  size="sm"
+                  className="bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700"
+                >
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Type
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {ticketTypes.map((ticketType, index) => (
+                <div key={index} className="grid grid-cols-1 md:grid-cols-4 gap-4 p-4 bg-gray-900/50 rounded-lg">
+                  <div className="space-y-2">
+                    <Label>Type Name *</Label>
+                    <Input
+                      value={ticketType.name}
+                      onChange={(e) => updateTicketType(index, "name", e.target.value)}
+                      placeholder="e.g., Stag, Couple, Ladies"
+                      className="bg-gray-800 border-gray-700"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Description</Label>
+                    <Input
+                      value={ticketType.description}
+                      onChange={(e) => updateTicketType(index, "description", e.target.value)}
+                      placeholder="Brief description"
+                      className="bg-gray-800 border-gray-700"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Price (₹) *</Label>
+                    <Input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={ticketType.price}
+                      onChange={(e) => updateTicketType(index, "price", e.target.value)}
+                      placeholder="0"
+                      className="bg-gray-800 border-gray-700"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Max Quantity</Label>
+                    <div className="flex gap-2">
+                      <Input
+                        type="number"
+                        min="1"
+                        value={ticketType.maxQuantity}
+                        onChange={(e) => updateTicketType(index, "maxQuantity", e.target.value)}
+                        placeholder="Optional"
+                        className="bg-gray-800 border-gray-700"
+                      />
+                      {ticketTypes.length > 1 && (
+                        <Button
+                          type="button"
+                          onClick={() => removeTicketType(index)}
+                          size="sm"
+                          variant="outline"
+                          className="border-red-500/50 text-red-400 hover:bg-red-500/10 bg-transparent"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+            <div className="space-y-2 md:col-span-2">
             <Label htmlFor="imageUrl">Event Image URL (Optional)</Label>
             <Input
               id="imageUrl"
@@ -226,6 +331,7 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: Cr
               onChange={handleChange}
               className="bg-gray-800 border-gray-700"
             />
+          </div>
           </div>
 
           <div className="flex gap-4 pt-4">

@@ -6,7 +6,7 @@ import crypto from "crypto"
 
 export async function POST(request: NextRequest) {
   try {
-    const { amount, currency, eventId, userId } = await request.json()
+    const { amount, currency, eventId, userId, ticketTypeId, quantity = 1 } = await request.json()
 
     // Verify user authentication
     const session = await getServerSession(authOptions)
@@ -17,13 +17,29 @@ export async function POST(request: NextRequest) {
 
     // Get event details
     const event = await prisma.event.findUnique({
-      where: { id: eventId }
+      where: { id: eventId },
+      include: {
+        ticketTypes: true
+      }
     })
 
     if (!event) {
       return NextResponse.json({ error: "Event not found" }, { status: 404 })
     }
 
+    // Validate ticket type if provided
+    let ticketType = null
+    if (ticketTypeId) {
+      ticketType = event.ticketTypes.find(tt => tt.id === ticketTypeId)
+      if (!ticketType) {
+        return NextResponse.json({ error: "Invalid ticket type" }, { status: 400 })
+      }
+
+      // Check availability
+      if (ticketType.maxQuantity && ticketType.soldCount + quantity > ticketType.maxQuantity) {
+        return NextResponse.json({ error: "Not enough tickets available" }, { status: 400 })
+      }
+    }
     // Check if user already has a ticket
     const existingTicket = await prisma.ticket.findFirst({
       where: {
@@ -48,6 +64,8 @@ export async function POST(request: NextRequest) {
       status: "created",
       eventId,
       userId,
+      ticketTypeId,
+      quantity,
     }
 
     // Store order in database

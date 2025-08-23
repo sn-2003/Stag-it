@@ -68,6 +68,14 @@ interface Event {
   eventType: string
   ageRestriction: number
   imageUrl?: string | null
+  ticketTypes?: Array<{
+    id: string
+    name: string
+    description?: string | null
+    price: number
+    maxQuantity?: number | null
+    soldCount: number
+  }>
   club: Club
   // Add other event fields as needed
 }
@@ -171,7 +179,12 @@ export default function EventDetails({ event, existingTicket, userProfile }: Eve
               </div>
               <div className="flex items-center gap-2">
                 <DollarSign className="w-4 h-4" />
-                <span className="text-green-400 font-semibold">₹{event.ticketPrice}</span>
+                <span className="text-green-400 font-semibold">
+                  {event.ticketTypes && event.ticketTypes.length > 0 
+                    ? `From ₹${Math.min(...event.ticketTypes.map(tt => tt.price))}`
+                    : `₹${event.ticketPrice}`
+                  }
+                </span>
               </div>
             </div>
           </div>
@@ -274,10 +287,37 @@ export default function EventDetails({ event, existingTicket, userProfile }: Eve
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="text-center">
-                <p className="text-3xl font-bold text-green-400">₹{event.ticketPrice}</p>
-                <p className="text-gray-400">per person</p>
-              </div>
+              {event.ticketTypes && event.ticketTypes.length > 0 ? (
+                <div className="space-y-3">
+                  <h4 className="text-white font-medium">Ticket Types</h4>
+                  {event.ticketTypes.map((ticketType) => (
+                    <div key={ticketType.id} className="flex items-center justify-between p-3 bg-white/5 rounded-lg">
+                      <div>
+                        <p className="text-white font-medium">{ticketType.name}</p>
+                        {ticketType.description && (
+                          <p className="text-gray-400 text-sm">{ticketType.description}</p>
+                        )}
+                        {ticketType.maxQuantity && (
+                          <p className="text-gray-500 text-xs">
+                            {ticketType.soldCount}/{ticketType.maxQuantity} sold
+                          </p>
+                        )}
+                      </div>
+                      <div className="text-right">
+                        <p className="text-green-400 font-bold">₹{ticketType.price}</p>
+                        {ticketType.maxQuantity && ticketType.soldCount >= ticketType.maxQuantity && (
+                          <p className="text-red-400 text-xs">Sold Out</p>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center">
+                  <p className="text-3xl font-bold text-green-400">₹{event.ticketPrice}</p>
+                  <p className="text-gray-400">per person</p>
+                </div>
+              )}
 
               {existingTicket ? (
                 <div className="space-y-3">

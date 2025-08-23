@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { X, User, AlertCircle, CheckCircle } from "lucide-react"
 import { useRouter } from "next/navigation"
 import PaymentModal from "@/components/payments/payment-modal"
@@ -29,6 +30,8 @@ export default function EventRegistration({ event, userProfile, onClose }: Event
     date_of_birth: userProfile?.date_of_birth || "",
     emergency_contact: "",
     special_requirements: "",
+    selectedTicketType: "",
+    quantity: "1",
     agree_terms: false,
   })
 
@@ -46,7 +49,7 @@ export default function EventRegistration({ event, userProfile, onClose }: Event
     }
 
     // Validate required fields
-    if (!formData.full_name || !formData.email || !formData.phone || !formData.date_of_birth) {
+    if (!formData.full_name || !formData.email || !formData.phone || !formData.date_of_birth || !formData.selectedTicketType) {
       setError("Please fill in all required fields")
       return
     }
@@ -72,6 +75,13 @@ export default function EventRegistration({ event, userProfile, onClose }: Event
       router.push("/dashboard/tickets")
       onClose()
     }, 3000)
+  }
+  const selectedTicketType = event.ticketTypes?.find(tt => tt.id === formData.selectedTicketType)
+  const totalAmount = selectedTicketType ? selectedTicketType.price * parseInt(formData.quantity) : event.ticketPrice
+
+  const isTicketTypeAvailable = (ticketType: any) => {
+    if (!ticketType.maxQuantity) return true
+    return ticketType.soldCount + parseInt(formData.quantity) <= ticketType.maxQuantity
   }
 
   const renderRegistrationForm = () => (
@@ -266,7 +276,9 @@ export default function EventRegistration({ event, userProfile, onClose }: Event
         <PaymentModal
           event={event}
           userProfile={{ ...userProfile, ...formData }}
-          amount={event.ticket_price}
+          amount={totalAmount}
+          ticketTypeId={formData.selectedTicketType}
+          quantity={parseInt(formData.quantity)}
           onSuccess={handlePaymentSuccess}
           onClose={() => setCurrentStep("registration")}
         />

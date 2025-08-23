@@ -37,6 +37,13 @@ interface Event {
   dressCode?: string | null
   ageRestriction: number
   imageUrl?: string | null
+  ticketTypes?: Array<{
+    id: string
+    name: string
+    price: number
+    maxQuantity?: number | null
+    soldCount: number
+  }>
   club: {
     id: string
     name: string
@@ -226,7 +233,12 @@ export default function EventsListing({ events, preferences, searchParams = {} }
                   </div>
                 )}
                 <div className="absolute top-4 right-4 bg-black/50 backdrop-blur-sm rounded-full px-3 py-1">
-                  <span className="text-pink-400 font-semibold">₹{event.ticketPrice}</span>
+                  <span className="text-pink-400 font-semibold">
+                    {event.ticketTypes && event.ticketTypes.length > 0
+                      ? `From ₹${Math.min(...event.ticketTypes.map(tt => tt.price))}`
+                      : `₹${event.ticketPrice}`
+                    }
+                  </span>
                 </div>
                 <div className="absolute bottom-4 right-4">
                   <Button

@@ -112,7 +112,6 @@ model Event {
   eventDate            DateTime
   startTime            String
   endTime              String?
-  ticketPrice          Decimal     @db.Decimal(10, 2)
   maxCapacity          Int?
   currentRegistrations Int         @default(0)
   eventType            EventType   @default(REGULAR)
@@ -126,16 +125,35 @@ model Event {
   updatedAt            DateTime    @updatedAt
 
   club                 Club        @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  ticketTypes          TicketType[]
   tickets              Ticket[]
   payments             Payment[]
 
   @@map("events")
 }
 
+model TicketType {
+  id          String  @id @default(cuid())
+  eventId     String
+  name        String  // e.g., "Stag", "Couple", "Ladies"
+  description String?
+  price       Decimal @db.Decimal(10, 2)
+  maxQuantity Int?    // Maximum tickets available for this type
+  soldCount   Int     @default(0)
+  isActive    Boolean @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  event       Event   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  tickets     Ticket[]
+
+  @@map("ticket_types")
+}
 model Ticket {
   id             String       @id @default(cuid())
   userId         String
   eventId        String
+  ticketTypeId   String
   ticketNumber   String       @unique
   qrCodeData     String       @unique
   purchaseDate   DateTime     @default(now())
@@ -143,12 +161,14 @@ model Ticket {
   entryTime      DateTime?
   amountPaid     Decimal      @db.Decimal(10, 2)
   paymentMethod  String?
+  quantity       Int          @default(1)
   usedAt         DateTime?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
   user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   event          Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  ticketType     TicketType   @relation(fields: [ticketTypeId], references: [id], onDelete: Cascade)
   payments       Payment[]
 
   @@map("tickets")

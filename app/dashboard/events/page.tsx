@@ -58,12 +58,23 @@ export default async function EventsPage({
       eventDate: true,
       startTime: true,
       endTime: true,
-      ticketPrice: true,
       maxCapacity: true,
       currentRegistrations: true,
       eventType: true,
       ageRestriction: true,
       imageUrl: true,
+      ticketTypes: {
+        select: {
+          id: true,
+          name: true,
+          price: true,
+          maxQuantity: true,
+          soldCount: true
+        },
+        orderBy: {
+          price: 'asc'
+        }
+      },
       club: {
         select: {
           id: true,
@@ -100,10 +111,13 @@ export default async function EventsPage({
     };
 
     // Convert Decimal to number for ticketPrice
-    const ticketPrice = event.ticketPrice ? 
-      (typeof event.ticketPrice === 'object' && 'toNumber' in event.ticketPrice 
-        ? event.ticketPrice.toNumber() 
-        : Number(event.ticketPrice)) 
+    // Get the minimum ticket price from ticket types
+    const ticketPrice = event.ticketTypes && event.ticketTypes.length > 0
+      ? Math.min(...event.ticketTypes.map(tt => 
+          typeof tt.price === 'object' && 'toNumber' in tt.price 
+            ? tt.price.toNumber() 
+            : Number(tt.price)
+        ))
       : 0;
 
     // Map to the expected Event type
@@ -120,6 +134,15 @@ export default async function EventsPage({
       eventType: event.eventType || 'OTHER',
       ageRestriction: event.ageRestriction || 18, // Default to 18+ if not specified
       imageUrl: event.imageUrl || undefined,
+      ticketTypes: event.ticketTypes.map(tt => ({
+        id: tt.id,
+        name: tt.name,
+        price: typeof tt.price === 'object' && 'toNumber' in tt.price 
+          ? tt.price.toNumber() 
+          : Number(tt.price),
+        maxQuantity: tt.maxQuantity,
+        soldCount: tt.soldCount
+      })),
       club: {
         id: event.club.id,
         name: event.club.name,

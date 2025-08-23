@@ -13,11 +13,20 @@ interface Event {
   description: string
   eventDate: string
   startTime: string
-  ticketPrice: number
   maxCapacity: number
   category: string
   imageUrl?: string
   currentRegistrations: number
+  ticketTypes?: Array<{
+    id: string
+    name: string
+    price: number
+    maxQuantity?: number
+    soldCount: number
+  }>
+  _count?: {
+    tickets: number
+  }
 }
 
 interface EventManagementProps {
@@ -145,9 +154,22 @@ export function EventManagement({ clubId }: EventManagementProps) {
                   </div>
 
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1 text-green-400">
-                      <DollarSign className="h-4 w-4" />
-                      <span className="font-semibold">₹{event.ticketPrice}</span>
+                    <div className="space-y-1">
+                      {event.ticketTypes && event.ticketTypes.length > 0 ? (
+                        <div className="text-xs text-gray-400">
+                          {event.ticketTypes.map((tt, index) => (
+                            <div key={tt.id} className="flex items-center gap-1">
+                              <span>{tt.name}:</span>
+                              <span className="text-green-400 font-semibold">₹{tt.price}</span>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-1 text-green-400">
+                          <DollarSign className="h-4 w-4" />
+                          <span className="font-semibold">Free</span>
+                        </div>
+                      )}
                     </div>
                     <Badge variant="outline" className="text-xs">
                       {event.category}
@@ -159,11 +181,13 @@ export function EventManagement({ clubId }: EventManagementProps) {
                     <div className="w-full bg-gray-800 rounded-full h-2">
                       <div
                         className="bg-gradient-to-r from-pink-500 to-purple-600 h-2 rounded-full transition-all"
-                        style={{ width: `${Math.min((event.currentRegistrations / event.maxCapacity) * 100, 100)}%` }}
+                        style={{ 
+                          width: `${Math.min(((event._count?.tickets || event.currentRegistrations || 0) / (event.maxCapacity || 1)) * 100, 100)}%` 
+                        }}
                       />
                     </div>
                     <div className="text-xs text-gray-500 mt-1">
-                      {Math.round((event.currentRegistrations / event.maxCapacity) * 100)}% sold
+                      {Math.round(((event._count?.tickets || event.currentRegistrations || 0) / (event.maxCapacity || 1)) * 100)}% sold
                     </div>
                   </div>
                 </CardContent>

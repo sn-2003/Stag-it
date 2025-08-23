@@ -15,6 +15,11 @@ export default async function EventDetailsPage({ params }: { params: { id: strin
   const event = await prisma.event.findUnique({
     where: { id: params.id },
     include: {
+      ticketTypes: {
+        orderBy: {
+          price: 'asc'
+        }
+      },
       club: {
         select: {
           id: true,
@@ -38,7 +43,13 @@ export default async function EventDetailsPage({ params }: { params: { id: strin
   // Convert Decimal values to numbers and ensure proper types
   const safeEvent = {
     ...event,
-    ticketPrice: event.ticketPrice ? Number(event.ticketPrice) : 0,
+    ticketPrice: event.ticketTypes && event.ticketTypes.length > 0
+      ? Math.min(...event.ticketTypes.map(tt => Number(tt.price)))
+      : 0,
+    ticketTypes: event.ticketTypes?.map(tt => ({
+      ...tt,
+      price: Number(tt.price)
+    })) || [],
     club: {
       ...event.club,
       logoUrl: event.club.logoUrl || undefined,

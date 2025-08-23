@@ -42,7 +42,7 @@ export const loadRazorpayScript = (): Promise<boolean> => {
   })
 }
 
-export const createRazorpayOrder = async (amount: number, eventId: string, userId: string) => {
+export const createRazorpayOrder = async (amount: number, eventId: string, userId: string, ticketTypeId?: string, quantity?: number) => {
   const response = await fetch("/api/payments/create-order", {
     method: "POST",
     headers: {
@@ -53,6 +53,8 @@ export const createRazorpayOrder = async (amount: number, eventId: string, userI
       currency: "INR",
       eventId,
       userId,
+      ticketTypeId,
+      quantity,
     }),
   })
 

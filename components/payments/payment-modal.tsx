@@ -166,8 +166,12 @@ export default function PaymentModal({ event, userProfile, amount, onSuccess, on
               <h3 className="text-white font-semibold mb-3">Payment Summary</h3>
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between text-gray-300">
-                  <span>{event.title}</span>
-                  <span>₹{amount}</span>
+                  <span>
+                    {event.title}
+                    {ticketType && ` (${ticketType.name})`}
+                    {quantity > 1 && ` × ${quantity}`}
+                  </span>
+                  <span>₹{finalAmount}</span>
                 </div>
                 <div className="flex justify-between text-gray-300">
                   <span>Processing Fee</span>
@@ -176,7 +180,7 @@ export default function PaymentModal({ event, userProfile, amount, onSuccess, on
                 <div className="border-t border-purple-500/20 pt-2 mt-2">
                   <div className="flex justify-between text-white font-semibold text-base">
                     <span>Total Amount</span>
-                    <span>₹{amount}</span>
+                    <span>₹{finalAmount}</span>
                   </div>
                 </div>
               </div>

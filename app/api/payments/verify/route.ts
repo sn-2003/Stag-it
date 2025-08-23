@@ -5,7 +5,7 @@ import { authOptions } from "@/lib/auth"
 
 export async function POST(request: NextRequest) {
   try {
-    const { razorpay_payment_id, razorpay_order_id, razorpay_signature, orderId } = await request.json()
+    const { razorpay_payment_id, razorpay_order_id, razorpay_signature, orderId, ticketTypeId, quantity = 1 } = await request.json()
 
     // Verify user authentication
     const session = await getServerSession(authOptions)
@@ -27,6 +27,13 @@ export async function POST(request: NextRequest) {
       where: {
         razorpayOrderId: orderId,
         userId: session.user.id
+      },
+      include: {
+        event: {
+          include: {
+            ticketTypes: true
+          }
+        }
       }
     })
 
@@ -34,6 +41,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Payment record not found" }, { status: 404 })
     }
 
+    // Get ticket type if specified
+    let ticketType = null
+    if (ticketTypeId) {
+      ticketType = payment.event?.ticketTypes.find(tt => tt.id === ticketTypeId)
+      if (!ticketType) {
+        return NextResponse.json({ error: "Invalid ticket type" }, { status: 400 })
+      }
+    }
     // Update payment and create ticket in a transaction
     const result = await prisma.$transaction(async (tx) => {
       // Update payment status
@@ -56,14 +71,27 @@ export async function POST(request: NextRequest) {
         data: {
           userId: session.user.id,
           eventId: payment.eventId!,
+          ticketTypeId: ticketTypeId || (ticketType?.id || payment.event?.ticketTypes[0]?.id),
           ticketNumber,
           qrCodeData,
           amountPaid: payment.amount,
           paymentMethod: "razorpay",
           ticketStatus: "ACTIVE",
+          quantity,
         }
       })
 
+      // Update ticket type sold count if applicable
+      if (ticketType) {
+        await tx.ticketType.update({
+          where: { id: ticketType.id },
+          data: {
+            soldCount: {
+              increment: quantity
+            }
+          }
+        })
+      }
       // Update payment with ticket ID
       await tx.payment.update({
         where: { id: payment.id },
