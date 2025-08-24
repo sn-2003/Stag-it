@@ -30,7 +30,8 @@ export default async function EventDetailsPage({ params }: { params: { id: strin
           description: true,
           email: true,
           isVerified: true,
-          musicGenres: true
+          musicGenres: true,
+          ownerId: true
         }
       }
     }
@@ -52,6 +53,7 @@ export default async function EventDetailsPage({ params }: { params: { id: strin
     })) || [],
     club: {
       ...event.club,
+      ownerId: event.club.ownerId || '', // Add default empty string if ownerId is not available
       logoUrl: event.club.logoUrl || undefined,
       musicGenres: event.club.musicGenres || [],
       phone: event.club.phone || undefined,

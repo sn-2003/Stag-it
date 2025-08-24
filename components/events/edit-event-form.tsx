@@ -42,6 +42,8 @@ interface Event {
     soldCount: number
   }>
   club: Club
+  // Add isAcceptingResponses field
+  isAcceptingResponses?: boolean
 }
 
 interface EditEventFormProps {
@@ -98,6 +100,8 @@ export default function EditEventForm({ event, onCancel, onSuccess }: EditEventF
         },
         body: JSON.stringify({
           ...formData,
+          eventDate: new Date(formData.eventDate).toISOString(),
+          startTime: formData.startTime,
           ticketPrice: parseFloat(formData.ticketPrice),
           maxCapacity: formData.maxCapacity ? parseInt(formData.maxCapacity) : null,
           ageRestriction: parseInt(formData.ageRestriction),
@@ -112,8 +116,14 @@ export default function EditEventForm({ event, onCancel, onSuccess }: EditEventF
       }
 
       const updatedEvent = await response.json()
+      // Ensure eventDate is properly typed as string | Date
+      const normalizedEvent = {
+        ...updatedEvent,
+        eventDate: new Date(updatedEvent.eventDate)
+      }
+      
       toast.success('Event updated successfully')
-      onSuccess(updatedEvent)
+      onSuccess(normalizedEvent as Event)
       router.refresh()
     } catch (error: any) {
       console.error('Error updating event:', error)

@@ -49,7 +49,7 @@ export default async function TicketsPage() {
       title: ticket.event.title,
       eventDate: ticket.event.eventDate.toISOString(),
       startTime: ticket.event.startTime,
-      ticketPrice: ticket.event.ticketPrice?.toNumber() || 0,
+      ticketPrice: ticket.ticketType.price.toNumber(),
       club: {
         id: ticket.event.club.id,
         name: ticket.event.club.name,

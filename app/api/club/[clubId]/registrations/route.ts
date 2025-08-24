@@ -33,7 +33,16 @@ export async function GET(
           clubId: params.clubId
         }
       },
-      include: {
+      select: {
+        id: true,
+        ticketNumber: true,
+        ticketStatus: true,
+        purchaseDate: true,
+        usedAt: true,
+        amountPaid: true,
+        paymentMethod: true,
+        qrCodeData: true,
+        entryTime: true,
         user: {
           select: {
             id: true,
@@ -47,7 +56,13 @@ export async function GET(
             id: true,
             title: true,
             eventDate: true,
-            ticketPrice: true
+            // ticketPrice is not a field in the Event model, using ticketTypes instead
+            ticketTypes: {
+              select: {
+                price: true
+              },
+              take: 1
+            }
           }
         },
         ticketType: {
@@ -77,31 +92,39 @@ export async function GET(
     })
 
     // Transform the data to match the expected format
-    const formattedRegistrations = registrations.map(ticket => ({
-      id: ticket.id,
-      user: ticket.user,
-      event: ticket.event,
-      ticketType: ticket.ticketType,
-      ticket: {
+    const formattedRegistrations = registrations.map(ticket => {
+      // Get the first ticket type price as the event price
+      const eventPrice = ticket.event.ticketTypes[0]?.price || 0;
+      
+      return {
         id: ticket.id,
-        ticketNumber: ticket.ticketNumber,
-        ticketStatus: ticket.ticketStatus,
-        purchaseDate: ticket.purchaseDate,
-        usedAt: ticket.usedAt,
-        amountPaid: ticket.amountPaid,
-        paymentMethod: ticket.paymentMethod,
-        qrCodeData: ticket.qrCodeData,
-        entryTime: ticket.entryTime
-      },
-      payment: ticket.payments[0] || {
-        id: '',
-        amount: ticket.amountPaid,
-        paymentStatus: 'COMPLETED',
-        paymentMethod: ticket.paymentMethod || 'unknown'
-      }
-    }))
+        user: ticket.user,
+        event: {
+          ...ticket.event,
+          ticketPrice: eventPrice
+        },
+        ticketType: ticket.ticketType,
+        ticket: {
+          id: ticket.id,
+          ticketNumber: ticket.ticketNumber,
+          ticketStatus: ticket.ticketStatus,
+          purchaseDate: ticket.purchaseDate,
+          usedAt: ticket.usedAt,
+          amountPaid: ticket.amountPaid,
+          paymentMethod: ticket.paymentMethod,
+          qrCodeData: ticket.qrCodeData,
+          entryTime: ticket.entryTime
+        },
+        payment: ticket.payments[0] || {
+          id: '',
+          amount: ticket.amountPaid,
+          paymentStatus: 'COMPLETED',
+          paymentMethod: ticket.paymentMethod || 'unknown'
+        }
+      };
+    });
 
-    return NextResponse.json(formattedRegistrations)
+    return NextResponse.json(formattedRegistrations);
   } catch (error) {
     console.error("Error fetching registrations:", error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })

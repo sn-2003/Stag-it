@@ -39,7 +39,6 @@ export async function PUT(
         eventDate: new Date(data.eventDate),
         startTime: data.startTime,
         endTime: data.endTime,
-        ticketPrice: parseFloat(data.ticketPrice),
         maxCapacity: data.maxCapacity ? parseInt(data.maxCapacity) : null,
         eventType: data.eventType,
         ageRestriction: parseInt(data.ageRestriction),

@@ -46,37 +46,73 @@ export default async function EventPage({ params }: { params: { id: string } }) 
   }
 
   // Check if the current user already has a ticket
-  let existingTicket = null
+  let existingTicket: {
+    id: string;
+    userId: string;
+    eventId: string;
+    ticketTypeId: string;
+    ticketNumber: string;
+    qrCodeData: string;
+    purchaseDate: Date;
+    ticketStatus: string;
+    entryTime: Date | null;
+    amountPaid: number;
+    paymentMethod: string; // Now strictly string, not null
+    quantity: number;
+    usedAt: Date | null;
+    createdAt: Date;
+    updatedAt: Date;
+    attendeeName?: string | null;
+    attendeeEmail?: string | null;
+    ticketType?: {
+      id: string;
+      name: string;
+      price: number | { toNumber: () => number };
+      description?: string | null;
+    };
+  } | null = null
   if (session?.user) {
     const ticket = await prisma.ticket.findFirst({
       where: {
         eventId: event.id,
         userId: session.user.id
       },
-      select: {
-        id: true,
-        ticketStatus: true,
-        createdAt: true,
-        amountPaid: true,
-        ticketNumber: true,
-        qrCodeData: true,
-        purchaseDate: true,
-        eventId: true,
-        ticketTypeId: true,
-        userId: true,
-        updatedAt: true,
-        entryTime: true,
-        usedAt: true,
-        paymentMethod: true,
-        attendeeName: true,
-        attendeeEmail: true
+      include: {
+        user: {
+          select: {
+            name: true,
+            email: true
+          }
+        },
+        ticketType: true
       }
     })
     
     if (ticket) {
       existingTicket = {
-        ...ticket,
-        amountPaid: typeof ticket.amountPaid === 'number' ? ticket.amountPaid : ticket.amountPaid.toNumber()
+        id: ticket.id,
+        userId: ticket.userId,
+        eventId: ticket.eventId,
+        ticketTypeId: ticket.ticketTypeId,
+        ticketNumber: ticket.ticketNumber,
+        qrCodeData: ticket.qrCodeData,
+        purchaseDate: ticket.purchaseDate,
+        ticketStatus: ticket.ticketStatus,
+        entryTime: ticket.entryTime,
+        amountPaid: typeof ticket.amountPaid === 'number' ? ticket.amountPaid : ticket.amountPaid.toNumber(),
+        paymentMethod: ticket.paymentMethod || 'unknown', // Ensure paymentMethod is always a string
+        quantity: 1, // Default to 1 if quantity is not available
+        usedAt: ticket.usedAt,
+        createdAt: ticket.createdAt,
+        updatedAt: ticket.updatedAt,
+        attendeeName: ticket.user?.name || null,
+        attendeeEmail: ticket.user?.email || null,
+        ticketType: ticket.ticketType ? {
+          id: ticket.ticketType.id,
+          name: ticket.ticketType.name,
+          price: ticket.ticketType.price,
+          description: ticket.ticketType.description || null
+        } : undefined
       }
     }
   }

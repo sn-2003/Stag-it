@@ -83,6 +83,7 @@ interface Ticket {
   id: string
   userId: string
   eventId: string
+  ticketTypeId: string
   ticketNumber: string
   qrCodeData: string
   purchaseDate: Date | string
@@ -90,9 +91,18 @@ interface Ticket {
   entryTime: Date | string | null
   amountPaid: number
   paymentMethod: string
+  quantity: number
   usedAt: Date | string | null
   createdAt: Date | string
   updatedAt: Date | string
+  attendeeName?: string | null
+  attendeeEmail?: string | null
+  ticketType?: {
+    id: string
+    name: string
+    price: number | { toNumber: () => number }
+    description?: string | null
+  }
 }
 
 interface UserProfile {
