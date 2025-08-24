@@ -6,15 +6,23 @@ import DashboardHome, { Event } from "@/components/dashboard/dashboard-home"
 
 export default async function DashboardPage() {
   const session = await getServerSession(authOptions) as any
-
-  if (!session?.user) {
-    redirect("/auth/login")
+  let profile = null
+  
+  // Only fetch profile if user is authenticated
+  if (session?.user) {
+    profile = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        image: true,
+        isClubOwner: true,
+        createdAt: true,
+        updatedAt: true
+      }
+    })
   }
-
-  // Get user profile
-  const profile = await prisma.user.findUnique({
-    where: { id: session.user.id }
-  })
 
   // Get upcoming events with all required fields
   const rawEvents = await prisma.$queryRaw<Array<{

@@ -169,10 +169,13 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
 
             {/* Navigation - Desktop */}
             <nav className="hidden lg:flex items-center gap-6">
-              <Link href="/" className="text-pink-400 hover:text-pink-300 transition-colors duration-300">
+              <Link 
+                href="/dashboard" 
+                className={`${!user ? 'text-pink-400' : 'text-gray-300'} hover:text-white transition-colors duration-300`}
+              >
                 Home
               </Link>
-              {user && (
+              {user ? (
                 <>
                   <Link
                     href="/dashboard/tickets"
@@ -187,6 +190,13 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
                     Profile
                   </Link>
                 </>
+              ) : (
+                <Link
+                  href="/auth/login"
+                  className="text-gray-300 hover:text-white transition-colors duration-300"
+                >
+                  Sign In
+                </Link>
               )}
             </nav>
 
@@ -195,24 +205,38 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
               <div className="absolute top-16 left-0 w-full bg-black/50 backdrop-blur-sm border-b border-purple-500/20">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                   <div className="flex flex-col gap-4 py-4">
-                    <Link href="/" className="text-pink-400 hover:text-pink-300 transition-colors duration-300">
+                    <Link 
+                      href="/dashboard" 
+                      className={`${!user ? 'text-pink-400' : 'text-gray-300'} hover:text-white transition-colors duration-300`}
+                      onClick={() => setIsMenuOpen(false)}
+                    >
                       Home
                     </Link>
-                    {user && (
+                    {user ? (
                       <>
                         <Link
                           href="/dashboard/tickets"
                           className="text-gray-300 hover:text-white transition-colors duration-300"
+                          onClick={() => setIsMenuOpen(false)}
                         >
                           My Tickets
                         </Link>
                         <Link
                           href="/dashboard/profile"
                           className="text-gray-300 hover:text-white transition-colors duration-300"
+                          onClick={() => setIsMenuOpen(false)}
                         >
                           Profile
                         </Link>
                       </>
+                    ) : (
+                      <Link
+                        href="/auth/login"
+                        className="text-gray-300 hover:text-white transition-colors duration-300"
+                        onClick={() => setIsMenuOpen(false)}
+                      >
+                        Sign In
+                      </Link>
                     )}
                   </div>
                 </div>
