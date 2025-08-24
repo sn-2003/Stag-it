@@ -1,0 +1,542 @@
+"use client"
+
+import { useState } from "react"
+import { useRouter } from "next/navigation"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { 
+  Calendar, 
+  Clock, 
+  MapPin, 
+  Users, 
+  DollarSign, 
+  Music, 
+  Star,
+  Share2,
+  Heart,
+  ArrowLeft,
+  Ticket,
+  Pencil,
+  Trash2
+} from "lucide-react"
+import Image from "next/image"
+import Link from "next/link"
+import { useSession } from "next-auth/react"
+import dynamic from "next/dynamic"
+import EditEventForm from "./edit-event-form"
+import { toast } from "sonner"
+
+// Define the Ticket interface for TypeScript
+declare global {
+  interface Window {
+    Razorpay: any;
+  }
+}
+
+interface Ticket {
+  id: string;
+  userId: string;
+  eventId: string;
+  ticketTypeId: string;
+  ticketNumber: string;
+  qrCodeData: string;
+  purchaseDate: string | Date;
+  ticketStatus: string;
+  entryTime: string | Date | null;
+  amountPaid: number;
+  paymentMethod: string;
+  usedAt: string | Date | null;
+  attendeeName?: string | null;
+  attendeeEmail?: string | null;
+  createdAt: string | Date;
+  updatedAt: string | Date;
+}
+
+// Dynamically import the EventRegistration component to avoid SSR issues with browser APIs
+const EventRegistration = dynamic<{
+  event: Event;
+  userProfile: {
+    full_name: string;
+    email: string;
+    phone?: string;
+    date_of_birth: string;
+  };
+  onClose: () => void;
+}>(
+  () => import("./event-registration") as any,
+  { ssr: false }
+)
+
+interface Club {
+  id: string
+  name: string
+  logoUrl?: string
+  location: string
+  phone?: string
+  musicGenres?: string[]
+  isVerified: boolean
+  ownerId: string
+}
+
+interface Ticket {
+  id: string
+  userId: string
+  eventId: string
+  ticketNumber: string
+  qrCodeData: string
+  purchaseDate: Date | string
+  ticketStatus: string
+  entryTime: Date | string | null
+  amountPaid: number
+  paymentMethod: string
+  usedAt: Date | string | null
+  createdAt: Date | string
+  updatedAt: Date | string
+}
+
+interface UserProfile {
+  id: string
+  name?: string | null
+  email?: string | null
+  phone?: string | null
+}
+
+interface Event {
+  id: string;
+  title: string;
+  description: string | null;
+  eventDate: string | Date;
+  startTime: string | Date;
+  endTime?: string | Date | null;
+  ticketPrice: number;
+  maxCapacity?: number | null;
+  currentRegistrations: number;
+  eventType: string;
+  ageRestriction: number;
+  imageUrl?: string | null;
+  status?: string;
+  dressCode?: string | null;
+  musicGenre?: string | null;
+  ticketTypes?: Array<{
+    id: string;
+    name: string;
+    description?: string | null;
+    price: number;
+    maxQuantity?: number | null;
+    soldCount: number;
+    quantity?: number | null;
+    sold?: number;
+    isActive?: boolean;
+    validFrom?: Date | null;
+    validUntil?: Date | null;
+  }>;
+  club: Club;
+  _count?: {
+    tickets: number;
+  };
+}
+
+interface EventDetailsProps {
+  event: Event
+  existingTicket: Ticket | null
+  userProfile: UserProfile | null
+}
+
+export default function EventDetails({ event: initialEvent, existingTicket, userProfile }: EventDetailsProps) {
+  const [showRegistration, setShowRegistration] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [event, setEvent] = useState<Event>(initialEvent as Event);
+  const { data: session } = useSession()
+  const router = useRouter()
+
+  const isOwner = session?.user?.id === event.club.ownerId
+
+  const handleUpdateEvent = (updatedEvent: Event) => {
+    setEvent(updatedEvent)
+    setIsEditing(false)
+    toast.success('Event updated successfully')
+  }
+
+  const handleDeleteEvent = async () => {
+    if (!confirm('Are you sure you want to delete this event? This action cannot be undone.')) {
+      return
+    }
+
+    try {
+      const response = await fetch(`/api/events/${event.id}`, {
+        method: 'DELETE',
+      })
+
+      if (!response.ok) {
+        throw new Error('Failed to delete event')
+      }
+
+      toast.success('Event deleted successfully')
+      router.push('/dashboard/events')
+    } catch (error) {
+      console.error('Error deleting event:', error)
+      toast.error('Failed to delete event. Please try again.')
+    }
+  }
+
+  const formatDate = (date: string | Date) => {
+    const dateObj = typeof date === 'string' ? new Date(date) : date;
+    return dateObj.toLocaleDateString("en-IN", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    })
+  }
+
+  const formatTime = (time: string | Date) => {
+    const timeObj = typeof time === 'string' ? new Date(`1970-01-01T${time}`) : time;
+    return timeObj.toLocaleTimeString("en-IN", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    })
+  }
+
+  const isEventPast = new Date(event.eventDate) < new Date()
+  const isEventToday = new Date(event.eventDate).toDateString() === new Date().toDateString()
+
+  if (isEditing) {
+    return (
+      <div className="max-w-4xl mx-auto px-4 py-8">
+        <div className="flex justify-between items-center mb-6">
+          <Button 
+            variant="ghost" 
+            onClick={() => setIsEditing(false)}
+            className="flex items-center gap-1"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Back to Event
+          </Button>
+        </div>
+        
+        <Card className="p-6 bg-white/5 border-purple-500/20 backdrop-blur-sm mb-8">
+          <EditEventForm 
+            event={event}
+            onCancel={() => setIsEditing(false)}
+            onSuccess={handleUpdateEvent}
+          />
+        </Card>
+      </div>
+    )
+  }
+
+  return (
+    <div className="max-w-4xl mx-auto px-4 py-8">
+      <div className="flex justify-between items-center mb-6">
+        <Link href="/dashboard/events" className="flex items-center text-sm text-muted-foreground hover:text-foreground transition-colors">
+          <ArrowLeft className="w-4 h-4 mr-1" />
+          Back to Events
+        </Link>
+        
+        {isOwner && (
+          <div className="flex space-x-2">
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={() => setIsEditing(true)}
+              className="flex items-center gap-1"
+            >
+              <Pencil className="w-4 h-4" />
+              Edit
+            </Button>
+            <Button 
+              variant="destructive" 
+              size="sm" 
+              onClick={handleDeleteEvent}
+              className="flex items-center gap-1"
+            >
+              <Trash2 className="w-4 h-4" />
+              Delete
+            </Button>
+          </div>
+        )}
+      </div>
+
+      {/* Event Header */}
+      <Card className="bg-white/5 border-purple-500/20 backdrop-blur-sm mb-8 overflow-hidden">
+        <div className="relative h-64 md:h-80">
+          {event.imageUrl && (
+            <Image
+              src={event.imageUrl}
+              alt={event.title}
+              fill
+              className="object-cover"
+            />
+          )}
+          
+          {/* Event Info Overlay */}
+          <div className="absolute bottom-0 left-0 right-0 p-6 bg-gradient-to-t from-black/90 to-transparent">
+            <div className="flex items-center gap-2 mb-2">
+              {event.club.logoUrl && (
+                <Image
+                  src={event.club.logoUrl}
+                  alt={event.club.name}
+                  width={32}
+                  height={32}
+                  className="rounded-full"
+                />
+              )}
+              <span className="text-purple-400 font-medium">{event.club.name}</span>
+              {event.club.isVerified && <Star className="w-4 h-4 text-yellow-400" />}
+            </div>
+            <h1 className="text-3xl md:text-4xl font-bold text-white mb-2">{event.title}</h1>
+            <div className="flex flex-wrap items-center gap-4 text-gray-300">
+              <div className="flex items-center gap-2">
+                <Calendar className="w-4 h-4" />
+                <span>{formatDate(event.eventDate)}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Clock className="w-4 h-4" />
+                <span>{formatTime(event.startTime)}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <DollarSign className="w-4 h-4" />
+                <span className="text-green-400 font-semibold">
+                  {event.ticketTypes && event.ticketTypes.length > 0 
+                    ? `From ₹${Math.min(...event.ticketTypes.map(tt => tt.price))}`
+                    : `₹${event.ticketPrice}`
+                  }
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <CardContent className="p-6">
+          <div className="grid md:grid-cols-3 gap-8">
+            {/* Main Content */}
+            <div className="md:col-span-2 space-y-6">
+              {/* Description */}
+              <div>
+                <h2 className="text-xl font-semibold text-white mb-3">About This Event</h2>
+                <p className="text-gray-300 leading-relaxed">
+                  {event.description || 'No description provided.'}
+                </p>
+              </div>
+
+              {/* Event Details */}
+              <div>
+                <h2 className="text-xl font-semibold text-white mb-3">Event Details</h2>
+                <div className="grid md:grid-cols-2 gap-4">
+                  <div className="flex items-start gap-3">
+                    <div className="p-2 bg-purple-500/10 rounded-lg">
+                      <Calendar className="w-5 h-5 text-purple-400" />
+                    </div>
+                    <div>
+                      <p className="text-sm text-gray-400">Date</p>
+                      <p className="text-white font-medium">{formatDate(event.eventDate)}</p>
+                    </div>
+                  </div>
+                  
+                  <div className="flex items-start gap-3">
+                    <div className="p-2 bg-purple-500/10 rounded-lg">
+                      <Clock className="w-5 h-5 text-purple-400" />
+                    </div>
+                    <div>
+                      <p className="text-sm text-gray-400">Time</p>
+                      <p className="text-white font-medium">
+                        {formatTime(event.startTime)}
+                        {event.endTime && ` - ${formatTime(event.endTime)}`}
+                      </p>
+                    </div>
+                  </div>
+                  
+                  <div className="flex items-start gap-3">
+                    <div className="p-2 bg-purple-500/10 rounded-lg">
+                      <MapPin className="w-5 h-5 text-purple-400" />
+                    </div>
+                    <div>
+                      <p className="text-sm text-gray-400">Venue</p>
+                      <p className="text-white font-medium">{event.club.name}</p>
+                      <p className="text-sm text-gray-400">{event.club.location}</p>
+                    </div>
+                  </div>
+                  
+                  <div className="flex items-start gap-3">
+                    <div className="p-2 bg-purple-500/10 rounded-lg">
+                      <Users className="w-5 h-5 text-purple-400" />
+                    </div>
+                    <div>
+                      <p className="text-sm text-gray-400">Capacity</p>
+                      <p className="text-white font-medium">
+                        {event.currentRegistrations || 0} / {event.maxCapacity || "Unlimited"}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {event.club.musicGenres && event.club.musicGenres.length > 0 && (
+                  <div className="mt-4 flex items-start gap-3">
+                    <div className="p-2 bg-purple-500/10 rounded-lg">
+                      <Music className="w-5 h-5 text-purple-400" />
+                    </div>
+                    <div>
+                      <p className="text-sm text-gray-400">Music Genres</p>
+                      <p className="text-white font-medium">
+                        {event.club.musicGenres.join(', ')}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {event.ageRestriction > 0 && (
+                  <div className="mt-4 p-4 bg-yellow-500/10 border border-yellow-500/20 rounded-lg">
+                    <h4 className="text-white font-medium mb-1">Age Restriction</h4>
+                    <p className="text-yellow-300 text-sm">{event.ageRestriction}+ only</p>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Sidebar - Ticket Info */}
+            <div className="space-y-6">
+              <Card className="bg-white/5 border-purple-500/20 backdrop-blur-sm">
+                <CardHeader>
+                  <CardTitle className="text-white flex items-center gap-2">
+                    <Ticket className="w-5 h-5 text-purple-400" />
+                    Ticket Information
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {event.ticketTypes && event.ticketTypes.length > 0 ? (
+                    <div className="space-y-3">
+                      <h4 className="text-white font-medium">Ticket Types</h4>
+                      {event.ticketTypes.map((ticketType) => (
+                        <div key={ticketType.id} className="p-3 bg-white/5 rounded-lg">
+                          <div className="flex justify-between items-start">
+                            <div>
+                              <p className="text-white font-medium">{ticketType.name}</p>
+                              {ticketType.description && (
+                                <p className="text-gray-400 text-sm mt-1">{ticketType.description}</p>
+                              )}
+                              {ticketType.maxQuantity && (
+                                <p className="text-gray-500 text-xs mt-1">
+                                  {ticketType.soldCount}/{ticketType.maxQuantity} sold
+                                </p>
+                              )}
+                            </div>
+                            <div className="text-right">
+                              <p className="text-green-400 font-bold">₹{ticketType.price}</p>
+                              {ticketType.maxQuantity && ticketType.soldCount >= ticketType.maxQuantity && (
+                                <p className="text-red-400 text-xs">Sold Out</p>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-center py-4">
+                      <p className="text-3xl font-bold text-green-400">₹{event.ticketPrice}</p>
+                      <p className="text-gray-400">per person</p>
+                    </div>
+                  )}
+
+                  {existingTicket ? (
+                    <div className="space-y-3">
+                      <Badge className="w-full justify-center bg-green-500/20 text-green-400 border-green-500/30 py-2">
+                        ✓ You have a ticket
+                      </Badge>
+                      <Link href="/dashboard/tickets" className="block">
+                        <Button className="w-full bg-gradient-to-r from-purple-500 to-pink-600 hover:from-purple-600 hover:to-pink-700">
+                          View My Ticket
+                        </Button>
+                      </Link>
+                    </div>
+                  ) : isEventPast ? (
+                    <Badge className="w-full justify-center bg-gray-500/20 text-gray-400 border-gray-500/30 py-2">
+                      Event has ended
+                    </Badge>
+                  ) : (
+                    <div className="space-y-3">
+                      {isEventToday && (
+                        <Badge className="w-full justify-center bg-red-500/20 text-red-400 border-red-500/30 py-2">
+                          Event is today!
+                        </Badge>
+                      )}
+                      {session?.user ? (
+                        <Button
+                          onClick={() => setShowRegistration(true)}
+                          className="w-full bg-gradient-to-r from-purple-500 to-pink-600 hover:from-purple-600 hover:to-pink-700 text-white transition-all duration-300 transform hover:scale-105"
+                        >
+                          <Ticket className="w-4 h-4 mr-2" />
+                          Get Ticket
+                        </Button>
+                      ) : (
+                        <Link href="/auth/login" className="block">
+                          <Button className="w-full bg-gradient-to-r from-purple-500 to-pink-600 hover:from-purple-600 hover:to-pink-700 text-white">
+                            Sign in to Register
+                          </Button>
+                        </Link>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="text-xs text-gray-400 space-y-1 pt-2">
+                    <p>• Tickets are non-refundable</p>
+                    <p>• Valid ID required at entry</p>
+                    <p>• No outside food or drinks</p>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Share Buttons */}
+              <Card className="bg-white/5 border-purple-500/20 backdrop-blur-sm">
+                <CardHeader>
+                  <CardTitle className="text-white text-lg">Share This Event</CardTitle>
+                </CardHeader>
+                <CardContent className="flex justify-center gap-4">
+                  <Button variant="outline" size="icon" className="rounded-full">
+                    <Share2 className="w-4 h-4" />
+                  </Button>
+                  <Button variant="outline" size="icon" className="rounded-full">
+                    <Heart className="w-4 h-4" />
+                  </Button>
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Registration Modal */}
+      {showRegistration && session?.user && (
+        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
+          <div className="bg-gray-900 rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="p-6">
+              <div className="flex justify-between items-center mb-4">
+                <h2 className="text-xl font-bold">Register for {event.title}</h2>
+                <button 
+                  onClick={() => setShowRegistration(false)}
+                  className="text-gray-400 hover:text-white"
+                >
+                  ✕
+                </button>
+              </div>
+              <EventRegistration 
+                event={event} 
+                userProfile={{
+                  full_name: session.user.name || '',
+                  email: session.user.email || '',
+                  phone: (session.user as any).phone || '',
+                  date_of_birth: ''
+                }}
+                onClose={() => {
+                  setShowRegistration(false)
+                  router.refresh()
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

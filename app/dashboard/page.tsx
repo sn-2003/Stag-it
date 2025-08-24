@@ -114,9 +114,11 @@ export default async function DashboardPage() {
     FROM "events" e
     JOIN "clubs" c ON e."clubId" = c.id
     WHERE e.status = 'PUBLISHED' 
-    AND e."eventDate" >= NOW()
+    AND (e."eventDate" > CURRENT_DATE OR 
+         (e."eventDate" = CURRENT_DATE AND 
+          (e."startTime" IS NULL OR e."startTime" >= TO_CHAR(CURRENT_TIMESTAMP, 'HH24:MI:SS'))))
     GROUP BY e.id, c.id
-    ORDER BY e."eventDate" ASC
+    ORDER BY e."eventDate" ASC, e."startTime" ASC
     LIMIT 6
   `
 

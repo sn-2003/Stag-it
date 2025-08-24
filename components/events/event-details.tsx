@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { useRouter } from "next/navigation"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -15,11 +16,16 @@ import {
   Share2,
   Heart,
   ArrowLeft,
-  Ticket
+  Ticket,
+  Pencil,
+  Trash2
 } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
 import EventRegistration from "./event-registration"
+import EditEventForm from "./edit-event-form"
+import { toast } from "sonner"
+import { useSession } from "next-auth/react"
 
 interface Club {
   id: string
@@ -29,6 +35,7 @@ interface Club {
   phone?: string
   musicGenres?: string[]
   isVerified: boolean
+  ownerId: string;
 }
 
 interface Ticket {
@@ -59,9 +66,9 @@ interface Event {
   id: string
   title: string
   description: string | null
-  eventDate: string | Date
-  startTime: string | Date
-  endTime?: string | Date | null
+  eventDate: string
+  startTime: string
+  endTime?: string | null
   ticketPrice: number  // Already converted from Decimal
   maxCapacity?: number | null
   currentRegistrations: number
@@ -80,14 +87,59 @@ interface Event {
   // Add other event fields as needed
 }
 
+interface ClubWithOwner extends Omit<Club, 'ownerId'> {
+  ownerId: string;
+}
+
+interface EventWithClub extends Omit<Event, 'club' | 'eventDate'> {
+  club: ClubWithOwner;
+  eventDate: string | Date;
+}
+
 interface EventDetailsProps {
   event: Event
   existingTicket: Ticket | null
   userProfile: UserProfile | null
 }
 
-export default function EventDetails({ event, existingTicket, userProfile }: EventDetailsProps) {
+export default function EventDetails({ event: initialEvent, existingTicket, userProfile }: EventDetailsProps) {
   const [showRegistration, setShowRegistration] = useState(false)
+  const [isEditing, setIsEditing] = useState(false)
+  const [event, setEvent] = useState<EventWithClub>(initialEvent as EventWithClub)
+  const { data: session } = useSession()
+  const router = useRouter()
+
+  const isOwner = session?.user?.id === event.club.ownerId
+
+  const handleUpdateEvent = (updatedEvent: Event) => {
+    setEvent(prev => ({
+      ...prev,
+      ...updatedEvent
+    }))
+    setIsEditing(false)
+  }
+
+  const handleDeleteEvent = async () => {
+    if (!confirm('Are you sure you want to delete this event? This action cannot be undone.')) {
+      return
+    }
+
+    try {
+      const response = await fetch(`/api/events/${event.id}`, {
+        method: 'DELETE',
+      })
+
+      if (!response.ok) {
+        throw new Error('Failed to delete event')
+      }
+
+      toast.success('Event deleted successfully')
+      router.push('/dashboard/events')
+    } catch (error) {
+      console.error('Error deleting event:', error)
+      toast.error('Failed to delete event. Please try again.')
+    }
+  }
 
   const formatDate = (date: string | Date) => {
     const dateObj = typeof date === 'string' ? new Date(date) : date;
@@ -124,34 +176,56 @@ export default function EventDetails({ event, existingTicket, userProfile }: Eve
   const isEventToday = new Date(event.eventDate).toDateString() === new Date().toDateString()
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      {/* Back Button */}
-      <div className="mb-6">
-        <Link href="/dashboard/events">
-          <Button variant="ghost" className="text-gray-300 hover:text-white hover:bg-white/10">
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Back to Events
-          </Button>
+    <div className="max-w-4xl mx-auto px-4 py-8">
+      <div className="flex justify-between items-center mb-6">
+        <Link href="/dashboard/events" className="flex items-center text-sm text-muted-foreground hover:text-foreground transition-colors">
+          <ArrowLeft className="w-4 h-4 mr-1" />
+          Back to Events
         </Link>
+        
+        {isOwner && !isEditing && (
+          <div className="flex space-x-2">
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={() => setIsEditing(true)}
+              className="flex items-center gap-1"
+            >
+              <Pencil className="w-4 h-4" />
+              Edit
+            </Button>
+            <Button 
+              variant="destructive" 
+              size="sm" 
+              onClick={handleDeleteEvent}
+              className="flex items-center gap-1"
+            >
+              <Trash2 className="w-4 h-4" />
+              Delete
+            </Button>
+          </div>
+        )}
       </div>
 
-      {/* Event Header */}
-      <Card className="bg-white/5 border-purple-500/20 backdrop-blur-sm mb-8 overflow-hidden">
-        <div className="relative h-64 md:h-80">
-          {event.imageUrl ? (
-            <Image
-              src={event.imageUrl}
-              alt={event.title}
-              fill
-              className="object-cover"
-            />
-          ) : (
-            <div className="flex items-center justify-center h-full bg-gradient-to-br from-purple-500/20 to-pink-500/20">
-              <Music className="w-24 h-24 text-purple-400/50" />
-            </div>
-          )}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-          
+      {isEditing ? (
+        <Card className="p-6 bg-white/5 border-purple-500/20 backdrop-blur-sm mb-8">
+          <EditEventForm 
+            event={{
+              ...event,
+              eventDate: event.eventDate instanceof Date ? event.eventDate.toISOString() : event.eventDate,
+              startTime: event.startTime instanceof Date ? event.startTime.toISOString() : event.startTime,
+              endTime: event.endTime ? (event.endTime instanceof Date ? event.endTime.toISOString() : event.endTime) : null
+            }}
+            onCancel={() => setIsEditing(false)} 
+            onSuccess={(updatedEvent) => handleUpdateEvent(updatedEvent as EventWithClub)}
+          />
+        </Card>
+      ) : (
+        <>
+          {/* Event Header */}
+          <Card className="bg-white/5 border-purple-500/20 backdrop-blur-sm mb-8 overflow-hidden">
+            <div className="relative h-64 md:h-80">
+              {event.imageUrl && (
           {/* Event Info Overlay */}
           <div className="absolute bottom-0 left-0 right-0 p-6">
             <div className="flex items-center gap-2 mb-2">

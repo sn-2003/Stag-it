@@ -13,27 +13,92 @@ export default async function HomePage() {
     })
   }
 
-  // Fetch events with related data
-  const eventData = await prisma.event.findMany({
-    where: {
-      status: "PUBLISHED",
-      eventDate: {
-        gte: new Date()
-      }
-    },
-    include: {
-      ticketTypes: {
-        orderBy: {
-          price: 'asc'
-        }
-      },
-      club: true
-    },
-    orderBy: {
-      eventDate: 'asc'
-    },
-    take: 6
-  })
+  // Fetch events with related data using raw SQL for consistent filtering
+  const eventData = await prisma.$queryRaw<Array<{
+    id: string
+    title: string
+    description: string | null
+    eventDate: Date
+    startTime: string
+    endTime: string | null
+    status: string
+    eventType: string
+    maxCapacity: number | null
+    currentRegistrations: number
+    ageRestriction: number
+    dressCode: string | null
+    musicGenre: string | null
+    imageUrl: string | null
+    createdAt: Date
+    updatedAt: Date
+    clubId: string
+    club: any
+    ticketTypes: Array<{
+      id: string
+      name: string
+      description: string | null
+      price: number | { toNumber: () => number }
+      maxQuantity: number | null
+      soldCount: number
+      isActive: boolean
+      eventId: string
+      createdAt: Date
+      updatedAt: Date
+    }>
+  }>>`
+    SELECT 
+      e.*,
+      COALESCE(
+        (
+          SELECT json_agg(
+            json_build_object(
+              'id', tt.id,
+              'name', tt.name,
+              'description', tt.description,
+              'price', tt.price,
+              'maxQuantity', tt."maxQuantity",
+              'soldCount', tt."soldCount",
+              'isActive', tt."isActive",
+              'eventId', tt."eventId",
+              'createdAt', tt."createdAt",
+              'updatedAt', tt."updatedAt"
+            ) ORDER BY tt.price ASC
+          )
+          FROM "ticket_types" tt 
+          WHERE tt."eventId" = e.id
+        ),
+        '[]'::json
+      ) as "ticketTypes",
+      json_build_object(
+        'id', c.id,
+        'name', c.name,
+        'description', c.description,
+        'location', c.location,
+        'address', c.address,
+        'phone', c.phone,
+        'email', c.email,
+        'websiteUrl', c."websiteUrl",
+        'instagramHandle', c."instagramHandle",
+        'logoUrl', c."logoUrl",
+        'coverImageUrl', c."coverImageUrl",
+        'musicGenres', c."musicGenres",
+        'isVerified', c."isVerified",
+        'licenseNumber', c."licenseNumber",
+        'ownerId', c."ownerId",
+        'verificationStatus', c."verificationStatus",
+        'createdAt', c."createdAt",
+        'updatedAt', c."updatedAt"
+      ) as club
+    FROM "events" e
+    JOIN "clubs" c ON e."clubId" = c.id
+    WHERE e.status = 'PUBLISHED' 
+    AND (e."eventDate" > CURRENT_DATE OR 
+         (e."eventDate" = CURRENT_DATE AND 
+          (e."startTime" IS NULL OR e."startTime" >= TO_CHAR(CURRENT_TIMESTAMP, 'HH24:MI:SS'))))
+    GROUP BY e.id, c.id
+    ORDER BY e."eventDate" ASC, e."startTime" ASC
+    LIMIT 6
+  `
 
   // Transform events to match the expected type
   const events: Event[] = eventData.map(event => ({
@@ -68,12 +133,12 @@ export default async function HomePage() {
       name: ticketType.name,
       description: ticketType.description || null,
       price: typeof ticketType.price === 'number' ? ticketType.price : ticketType.price.toNumber(),
-      maxQuantity: ticketType.quantity, // Map quantity to maxQuantity
-      soldCount: ticketType.sold || 0, // Map sold to soldCount
+      maxQuantity: ticketType.maxQuantity,
+      soldCount: ticketType.soldCount,
       isActive: ticketType.isActive,
-      eventId: event.id,
-      createdAt: new Date(),
-      updatedAt: new Date()
+      eventId: ticketType.eventId,
+      createdAt: new Date(ticketType.createdAt),
+      updatedAt: new Date(ticketType.updatedAt)
     }))
   }))
 
