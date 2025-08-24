@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
+import { FileUpload } from "@/components/ui/file-upload"
 import { 
   Upload, 
   FileText, 
@@ -57,14 +58,37 @@ export function MenuUpload({ clubId }: MenuUploadProps) {
     description: "",
     price: "",
     category: "",
-    imageUrl: ""
   })
   const [showAddItem, setShowAddItem] = useState(false)
   const [menuPdf, setMenuPdf] = useState<File | null>(null)
+  const [menuPdfUrl, setMenuPdfUrl] = useState<string>("")
   const [loading, setLoading] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const pdfInputRef = useRef<HTMLInputElement>(null)
 
+  const handleMenuPdfUpload = async (file: File) => {
+    try {
+      const formData = new FormData()
+      formData.append('file', file)
+      formData.append('clubId', clubId)
+
+      const response = await fetch('/api/upload/menu-pdf', {
+        method: 'POST',
+        body: formData
+      })
+
+      const result = await response.json()
+
+      if (result.success) {
+        setMenuPdfUrl(result.pdfUrl)
+        return { success: true, url: result.pdfUrl }
+      } else {
+        return { success: false, error: result.error }
+      }
+    } catch (error) {
+      return { success: false, error: 'Upload failed' }
+    }
+  }
   const handleAddCategory = () => {
     if (newCategory.trim()) {
       const category: MenuCategory = {
@@ -85,7 +109,6 @@ export function MenuUpload({ clubId }: MenuUploadProps) {
         description: newItem.description,
         price: parseFloat(newItem.price),
         category: newItem.category,
-        imageUrl: newItem.imageUrl,
         isAvailable: true
       }
 
@@ -102,7 +125,6 @@ export function MenuUpload({ clubId }: MenuUploadProps) {
         description: "",
         price: "",
         category: "",
-        imageUrl: ""
       })
       setShowAddItem(false)
     }
@@ -135,18 +157,12 @@ export function MenuUpload({ clubId }: MenuUploadProps) {
     )
   }
 
-  const handlePdfUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0]
-    if (file && file.type === "application/pdf") {
-      setMenuPdf(file)
-    }
-  }
 
   const handleSaveMenu = async () => {
     setLoading(true)
     try {
       // In a real implementation, you would upload the menu data to your API
-      console.log("Saving menu:", { menuCategories, menuPdf })
+      console.log("Saving menu:", { menuCategories, menuPdfUrl })
       
       // Simulate API call
       await new Promise(resolve => setTimeout(resolve, 2000))
@@ -183,42 +199,13 @@ export function MenuUpload({ clubId }: MenuUploadProps) {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="space-y-4">
-            <div>
-              <Label className="text-gray-300">Upload Menu PDF</Label>
-              <div className="mt-2">
-                <input
-                  ref={pdfInputRef}
-                  type="file"
-                  accept=".pdf"
-                  onChange={handlePdfUpload}
-                  className="hidden"
-                />
-                <Button
-                  onClick={() => pdfInputRef.current?.click()}
-                  variant="outline"
-                  className="border-blue-500/50 text-blue-400 hover:bg-blue-500/10 bg-transparent"
-                >
-                  <Upload className="h-4 w-4 mr-2" />
-                  Choose PDF File
-                </Button>
-              </div>
-              {menuPdf && (
-                <div className="mt-2 flex items-center gap-2">
-                  <FileText className="h-4 w-4 text-blue-500" />
-                  <span className="text-sm text-gray-300">{menuPdf.name}</span>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => setMenuPdf(null)}
-                    className="text-red-400 hover:text-red-300"
-                  >
-                    <X className="h-3 w-3" />
-                  </Button>
-                </div>
-              )}
-            </div>
-          </div>
+          <FileUpload
+            onUpload={handleMenuPdfUpload}
+            currentImageUrl={menuPdfUrl}
+            accept=".pdf,application/pdf"
+            placeholder="Upload menu PDF"
+            maxSize={10 * 1024 * 1024} // 10MB for PDFs
+          />
         </CardContent>
       </Card>
 
@@ -359,14 +346,6 @@ export function MenuUpload({ clubId }: MenuUploadProps) {
                     onChange={(e) => setNewItem({ ...newItem, description: e.target.value })}
                     className="bg-white/10 border-blue-500/50 text-white"
                     rows={2}
-                  />
-                </div>
-                <div>
-                  <Label className="text-gray-300">Image URL (Optional)</Label>
-                  <Input
-                    value={newItem.imageUrl}
-                    onChange={(e) => setNewItem({ ...newItem, imageUrl: e.target.value })}
-                    className="bg-white/10 border-blue-500/50 text-white"
                   />
                 </div>
                 <div className="flex gap-2">

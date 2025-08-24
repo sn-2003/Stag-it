@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
+import { FileUpload } from "@/components/ui/file-upload"
 import { Settings, Upload, MapPin, Phone, Mail, Globe } from "lucide-react"
 
 interface Club {
@@ -23,6 +24,8 @@ interface Club {
   capacity: number
   verificationStatus: string
   licenseNumber: string
+  logoUrl?: string
+  coverImageUrl?: string
 }
 
 interface ClubProfileProps {
@@ -33,6 +36,8 @@ export function ClubProfile({ club }: ClubProfileProps) {
   const [editing, setEditing] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
+  const [logoUrl, setLogoUrl] = useState(club.logoUrl)
+  const [coverImageUrl, setCoverImageUrl] = useState(club.coverImageUrl)
   const [formData, setFormData] = useState({
     name: club.name,
     description: club.description,
@@ -44,6 +49,51 @@ export function ClubProfile({ club }: ClubProfileProps) {
     capacity: club.capacity?.toString() || "",
   })
 
+  const handleLogoUpload = async (file: File) => {
+    try {
+      const formData = new FormData()
+      formData.append('file', file)
+
+      const response = await fetch('/api/upload/club-logo', {
+        method: 'POST',
+        body: formData
+      })
+
+      const result = await response.json()
+
+      if (result.success) {
+        setLogoUrl(result.logoUrl)
+        return { success: true, url: result.logoUrl }
+      } else {
+        return { success: false, error: result.error }
+      }
+    } catch (error) {
+      return { success: false, error: 'Upload failed' }
+    }
+  }
+
+  const handleCoverUpload = async (file: File) => {
+    try {
+      const formData = new FormData()
+      formData.append('file', file)
+
+      const response = await fetch('/api/upload/club-cover', {
+        method: 'POST',
+        body: formData
+      })
+
+      const result = await response.json()
+
+      if (result.success) {
+        setCoverImageUrl(result.coverImageUrl)
+        return { success: true, url: result.coverImageUrl }
+      } else {
+        return { success: false, error: result.error }
+      }
+    } catch (error) {
+      return { success: false, error: 'Upload failed' }
+    }
+  }
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
@@ -118,6 +168,36 @@ export function ClubProfile({ club }: ClubProfileProps) {
         </Button>
       </div>
 
+      {/* Image Uploads */}
+      <div className="grid md:grid-cols-2 gap-6">
+        <Card className="bg-gray-900/50 border-gray-800">
+          <CardHeader>
+            <CardTitle className="text-white">Club Logo</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <FileUpload
+              onUpload={handleLogoUpload}
+              currentImageUrl={logoUrl}
+              placeholder="Upload club logo"
+              aspectRatio="square"
+            />
+          </CardContent>
+        </Card>
+
+        <Card className="bg-gray-900/50 border-gray-800">
+          <CardHeader>
+            <CardTitle className="text-white">Cover Image</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <FileUpload
+              onUpload={handleCoverUpload}
+              currentImageUrl={coverImageUrl}
+              placeholder="Upload cover image"
+              aspectRatio="video"
+            />
+          </CardContent>
+        </Card>
+      </div>
       <Card className="bg-gray-900/50 border-gray-800">
         <CardHeader>
           <div className="flex items-center justify-between">
@@ -306,28 +386,6 @@ export function ClubProfile({ club }: ClubProfileProps) {
         </CardContent>
       </Card>
 
-      {/* Menu Upload Section */}
-      <Card className="bg-gray-900/50 border-gray-800">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Upload className="h-5 w-5 text-purple-500" />
-            Menu & Images
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="text-center py-8">
-            <Upload className="h-16 w-16 text-gray-600 mx-auto mb-4" />
-            <h3 className="text-lg font-semibold mb-2">Upload Club Menu & Images</h3>
-            <p className="text-gray-400 mb-4">
-              Share your menu, drink prices, and club photos with potential customers
-            </p>
-            <Button className="bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700">
-              <Upload className="h-4 w-4 mr-2" />
-              Upload Files
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
     </div>
   )
 }

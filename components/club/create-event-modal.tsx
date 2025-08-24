@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { FileUpload } from "@/components/ui/file-upload"
 import { Plus, Trash2 } from "lucide-react"
 
 interface CreateEventModalProps {
@@ -39,6 +40,7 @@ const EVENT_CATEGORIES = [
 export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: CreateEventModalProps) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
+  const [eventImageUrl, setEventImageUrl] = useState<string>("")
   const [formData, setFormData] = useState({
     title: "",
     description: "",
@@ -46,13 +48,35 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: Cr
     time: "",
     capacity: "",
     category: "",
-    imageUrl: "",
   })
   const [ticketTypes, setTicketTypes] = useState<TicketType[]>([
     { name: "Stag", description: "Single entry", price: "", maxQuantity: "" },
     { name: "Couple", description: "Entry for two", price: "", maxQuantity: "" },
   ])
 
+  const handleImageUpload = async (file: File) => {
+    try {
+      const formData = new FormData()
+      formData.append('file', file)
+      formData.append('eventId', 'temp') // We'll update this after event creation
+
+      const response = await fetch('/api/upload/event-image', {
+        method: 'POST',
+        body: formData
+      })
+
+      const result = await response.json()
+
+      if (result.success) {
+        setEventImageUrl(result.imageUrl)
+        return { success: true, url: result.imageUrl }
+      } else {
+        return { success: false, error: result.error }
+      }
+    } catch (error) {
+      return { success: false, error: 'Upload failed' }
+    }
+  }
   const addTicketType = () => {
     setTicketTypes([...ticketTypes, { name: "", description: "", price: "", maxQuantity: "" }])
   }
@@ -93,7 +117,7 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: Cr
           startTime: formData.time,
           maxCapacity: parseInt(formData.capacity),
           eventType: formData.category,
-          imageUrl: formData.imageUrl,
+          imageUrl: eventImageUrl,
           ticketTypes: validTicketTypes.map(tt => ({
             name: tt.name,
             description: tt.description,
@@ -113,8 +137,8 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: Cr
           time: "",
           capacity: "",
           category: "",
-          imageUrl: "",
         })
+        setEventImageUrl("")
         setTicketTypes([
           { name: "Stag", description: "Single entry", price: "", maxQuantity: "" },
           { name: "Couple", description: "Entry for two", price: "", maxQuantity: "" },
@@ -241,6 +265,16 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: Cr
             />
           </div>
 
+          {/* Event Image Upload */}
+          <div className="space-y-2">
+            <Label>Event Image</Label>
+            <FileUpload
+              onUpload={handleImageUpload}
+              currentImageUrl={eventImageUrl}
+              placeholder="Upload event cover image"
+              aspectRatio="video"
+            />
+          </div>
           {/* Ticket Types Section */}
           <Card className="bg-gray-800/50 border-gray-700">
             <CardHeader>
@@ -319,20 +353,6 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: Cr
             </CardContent>
           </Card>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-
-            <div className="space-y-2 md:col-span-2">
-            <Label htmlFor="imageUrl">Event Image URL (Optional)</Label>
-            <Input
-              id="imageUrl"
-              name="imageUrl"
-              type="url"
-              value={formData.imageUrl}
-              onChange={handleChange}
-              className="bg-gray-800 border-gray-700"
-            />
-          </div>
-          </div>
 
           <div className="flex gap-4 pt-4">
             <Button

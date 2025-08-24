@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
+import { FileUpload } from "@/components/ui/file-upload"
 import { toast } from "sonner"
 import { Loader2 } from "lucide-react"
 
@@ -55,6 +56,8 @@ interface EditEventFormProps {
 export default function EditEventForm({ event, onCancel, onSuccess }: EditEventFormProps) {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
+  const [eventImageUrl, setEventImageUrl] = useState(event.imageUrl || "")
+
   const formatDateForInput = (date: string | Date) => {
     if (!date) return ''
     const d = new Date(date)
@@ -77,9 +80,31 @@ export default function EditEventForm({ event, onCancel, onSuccess }: EditEventF
     maxCapacity: event.maxCapacity?.toString() || '',
     eventType: event.eventType,
     ageRestriction: event.ageRestriction.toString(),
-    imageUrl: event.imageUrl || ''
   })
 
+  const handleImageUpload = async (file: File) => {
+    try {
+      const formData = new FormData()
+      formData.append('file', file)
+      formData.append('eventId', event.id)
+
+      const response = await fetch('/api/upload/event-image', {
+        method: 'POST',
+        body: formData
+      })
+
+      const result = await response.json()
+
+      if (result.success) {
+        setEventImageUrl(result.imageUrl)
+        return { success: true, url: result.imageUrl }
+      } else {
+        return { success: false, error: result.error }
+      }
+    } catch (error) {
+      return { success: false, error: 'Upload failed' }
+    }
+  }
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target
     setFormData(prev => ({
@@ -106,7 +131,7 @@ export default function EditEventForm({ event, onCancel, onSuccess }: EditEventF
           maxCapacity: formData.maxCapacity ? parseInt(formData.maxCapacity) : null,
           ageRestriction: parseInt(formData.ageRestriction),
           endTime: formData.endTime || null,
-          imageUrl: formData.imageUrl || null
+          imageUrl: eventImageUrl || null
         }),
       })
 
@@ -239,17 +264,6 @@ export default function EditEventForm({ event, onCancel, onSuccess }: EditEventF
           />
         </div>
 
-        <div className="space-y-2 md:col-span-2">
-          <Label htmlFor="imageUrl">Image URL (Optional)</Label>
-          <Input
-            id="imageUrl"
-            name="imageUrl"
-            type="url"
-            value={formData.imageUrl}
-            onChange={handleChange}
-            placeholder="https://example.com/image.jpg"
-          />
-        </div>
 
         <div className="space-y-2 md:col-span-2">
           <Label htmlFor="description">Description</Label>
@@ -259,6 +273,16 @@ export default function EditEventForm({ event, onCancel, onSuccess }: EditEventF
             value={formData.description}
             onChange={handleChange}
             rows={4}
+          />
+        </div>
+
+        <div className="space-y-2 md:col-span-2">
+          <Label>Event Image</Label>
+          <FileUpload
+            onUpload={handleImageUpload}
+            currentImageUrl={eventImageUrl}
+            placeholder="Upload event cover image"
+            aspectRatio="video"
           />
         </div>
       </div>
