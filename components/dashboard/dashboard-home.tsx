@@ -147,30 +147,33 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
       <header className="relative z-20 bg-black/80 backdrop-blur-xl border-b border-white/10 shadow-2xl">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
-            {/* Enhanced Logo */}
-            <Link href="/" className="flex items-center gap-3 group">
+            {/* Logo with Glow Effect */}
+            <Link href="/" className="flex items-center group">
               <div className="relative">
-                <div className="absolute inset-0 bg-gradient-to-r from-purple-600 to-pink-600 rounded-lg blur-lg opacity-50 group-hover:opacity-75 transition-opacity duration-300" />
-                <div className="relative bg-gradient-to-r from-purple-600 to-pink-600 p-2 rounded-lg">
-                  <Sparkles className="w-6 h-6 text-white" />
+                <div className="absolute -inset-1 bg-gradient-to-r from-purple-600 to-pink-600 rounded-full blur opacity-75 group-hover:opacity-100 transition-all duration-300 group-hover:animate-pulse-glow" />
+                <div className="relative">
+                  <img
+                    className="h-20 w-auto transform transition-all duration-300 group-hover:scale-105"
+                    src="/stag-it-logo-transparent.png"
+                    alt="Stag It Logo"
+                  />
                 </div>
               </div>
-              <span className="text-xl font-bold bg-gradient-to-r from-white to-gray-300 bg-clip-text text-transparent">
-                Stag-It
-              </span>
             </Link>
 
-            {/* Mobile Menu Toggle */}
-            <div className="lg:hidden">
-              <Button
-                variant="ghost"
-                size="sm"
-                className="text-gray-300 hover:text-white hover:bg-white/10 backdrop-blur-sm"
-                onClick={() => setIsMenuOpen(!isMenuOpen)}
-              >
-                <Menu className="w-5 h-5" />
-              </Button>
-            </div>
+            {/* Mobile Menu Toggle - Only for authenticated users */}
+            {user && (
+              <div className="lg:hidden">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-gray-300 hover:text-white hover:bg-white/10 backdrop-blur-sm"
+                  onClick={() => setIsMenuOpen(!isMenuOpen)}
+                >
+                  <Menu className="w-5 h-5" />
+                </Button>
+              </div>
+            )}
 
             {/* Enhanced Navigation */}
             <nav className="hidden lg:flex items-center gap-8">
@@ -238,30 +241,18 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
                   </form>
                 </>
               ) : (
-                <>
-                  <Link href="/auth/login">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="text-gray-300 hover:text-white hover:bg-white/10 backdrop-blur-sm px-4 py-2 rounded-xl transition-all duration-300 hover:scale-105"
-                    >
-                      <LogIn className="w-4 h-4 mr-2" />
-                      Sign In
-                    </Button>
-                  </Link>
-                  <Link href="/auth/signup">
-                    <Button className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white px-6 py-2 rounded-xl font-medium transition-all duration-300 hover:scale-105 shadow-lg hover:shadow-purple-500/25">
-                      Get Started
-                    </Button>
-                  </Link>
-                </>
+                <Link href="/auth/login">
+                  <Button className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white px-6 py-2 rounded-xl font-medium transition-all duration-300 hover:scale-105 shadow-lg hover:shadow-purple-500/25">
+                    Sign In
+                  </Button>
+                </Link>
               )}
             </div>
           </div>
         </div>
 
-        {/* Enhanced Mobile Menu */}
-        {isMenuOpen && (
+        {/* Enhanced Mobile Menu - Only for authenticated users */}
+        {user && isMenuOpen && (
           <div className="lg:hidden absolute top-16 left-0 w-full bg-black/95 backdrop-blur-xl border-b border-white/10 shadow-2xl">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
               <div className="flex flex-col gap-4 py-6">
@@ -309,7 +300,7 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
         
         {/* Hero Section */}
         <div className="mb-12 text-center">
-          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold mb-4">
+          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold mb-4">
             <span className="bg-gradient-to-r from-white via-purple-200 to-pink-200 bg-clip-text text-transparent">
               Discover Amazing
             </span>
