@@ -127,9 +127,9 @@ export function ClubRegistrationForm() {
   }
 
   return (
-    <Card className="bg-white/10 border-purple-500/30 backdrop-blur-md max-w-2xl mx-auto">
+    <Card className="bg-white/10 border-blue-500/30 backdrop-blur-md max-w-2xl mx-auto">
       <CardHeader className="text-center">
-        <CardTitle className="text-2xl bg-gradient-to-r from-pink-500 to-purple-600 bg-clip-text text-transparent">
+        <CardTitle className="text-2xl bg-gradient-to-r from-blue-400 to-cyan-400 bg-clip-text text-transparent">
           Register Your Club
         </CardTitle>
         <p className="text-gray-400">Step {step} of 2</p>
@@ -161,7 +161,7 @@ export function ClubRegistrationForm() {
                       type="email"
                       value={formData.email}
                       onChange={(e) => handleInputChange("email", e.target.value)}
-                      className="pl-10 bg-white/10 border-purple-500/50 text-white"
+                      className="pl-10 bg-white/10 border-blue-500/50 text-white focus:ring-blue-500 focus:border-blue-500"
                       placeholder="club@example.com"
                       required
                     />
@@ -175,7 +175,7 @@ export function ClubRegistrationForm() {
                     type="password"
                     value={formData.password}
                     onChange={(e) => handleInputChange("password", e.target.value)}
-                    className="bg-white/10 border-purple-500/50 text-white"
+                    className="bg-white/10 border-blue-500/50 text-white focus:ring-blue-500 focus:border-blue-500"
                     placeholder="••••••••"
                     required
                   />
@@ -188,7 +188,7 @@ export function ClubRegistrationForm() {
                     type="password"
                     value={formData.confirmPassword}
                     onChange={(e) => handleInputChange("confirmPassword", e.target.value)}
-                    className="bg-white/10 border-purple-500/50 text-white"
+                    className="bg-white/10 border-blue-500/50 text-white focus:ring-blue-500 focus:border-blue-500"
                     placeholder="••••••••"
                     required
                   />
@@ -198,7 +198,7 @@ export function ClubRegistrationForm() {
               <Button
                 type="button"
                 onClick={handleNext}
-                className="w-full bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700"
+                className="w-full bg-gradient-to-r from-blue-500 to-cyan-600 hover:from-blue-600 hover:to-cyan-700"
               >
                 Next Step
               </Button>
@@ -220,7 +220,7 @@ export function ClubRegistrationForm() {
                       id="name"
                       value={formData.name}
                       onChange={(e) => handleInputChange("name", e.target.value)}
-                      className="pl-10 bg-white/10 border-purple-500/50 text-white"
+                      className="pl-10 bg-white/10 border-blue-500/50 text-white focus:ring-blue-500 focus:border-blue-500"
                       placeholder="Your Club Name"
                       required
                     />
@@ -235,7 +235,7 @@ export function ClubRegistrationForm() {
                       id="phone"
                       value={formData.phone}
                       onChange={(e) => handleInputChange("phone", e.target.value)}
-                      className="pl-10 bg-white/10 border-purple-500/50 text-white"
+                      className="pl-10 bg-white/10 border-blue-500/50 text-white focus:ring-blue-500 focus:border-blue-500"
                       placeholder="+91 9876543210"
                       required
                     />
@@ -250,7 +250,7 @@ export function ClubRegistrationForm() {
                       id="location"
                       value={formData.location}
                       onChange={(e) => handleInputChange("location", e.target.value)}
-                      className="pl-10 bg-white/10 border-purple-500/50 text-white"
+                      className="pl-10 bg-white/10 border-blue-500/50 text-white focus:ring-blue-500 focus:border-blue-500"
                       placeholder="Mumbai, Delhi, etc."
                       required
                     />
@@ -264,7 +264,7 @@ export function ClubRegistrationForm() {
                     type="number"
                     value={formData.capacity}
                     onChange={(e) => handleInputChange("capacity", e.target.value)}
-                    className="bg-white/10 border-purple-500/50 text-white"
+                    className="bg-white/10 border-blue-500/50 text-white focus:ring-blue-500 focus:border-blue-500"
                     placeholder="500"
                   />
                 </div>
@@ -276,7 +276,7 @@ export function ClubRegistrationForm() {
                   id="address"
                   value={formData.address}
                   onChange={(e) => handleInputChange("address", e.target.value)}
-                  className="bg-white/10 border-purple-500/50 text-white"
+                  className="bg-white/10 border-blue-500/50 text-white focus:ring-blue-500 focus:border-blue-500"
                   placeholder="Complete address with landmarks"
                   rows={2}
                   required
@@ -289,7 +289,7 @@ export function ClubRegistrationForm() {
                   id="description"
                   value={formData.description}
                   onChange={(e) => handleInputChange("description", e.target.value)}
-                  className="bg-white/10 border-purple-500/50 text-white"
+                  className="bg-white/10 border-blue-500/50 text-white focus:ring-blue-500 focus:border-blue-500"
                   placeholder="Describe your club, atmosphere, music style, etc."
                   rows={3}
                 />
@@ -302,7 +302,7 @@ export function ClubRegistrationForm() {
                     id="websiteUrl"
                     value={formData.websiteUrl}
                     onChange={(e) => handleInputChange("websiteUrl", e.target.value)}
-                    className="bg-white/10 border-purple-500/50 text-white"
+                    className="bg-white/10 border-blue-500/50 text-white focus:ring-blue-500 focus:border-blue-500"
                     placeholder="https://yourclub.com"
                   />
                 </div>
@@ -313,7 +313,7 @@ export function ClubRegistrationForm() {
                     id="instagramHandle"
                     value={formData.instagramHandle}
                     onChange={(e) => handleInputChange("instagramHandle", e.target.value)}
-                    className="bg-white/10 border-purple-500/50 text-white"
+                    className="bg-white/10 border-blue-500/50 text-white focus:ring-blue-500 focus:border-blue-500"
                     placeholder="@yourclub"
                   />
                 </div>
@@ -327,7 +327,7 @@ export function ClubRegistrationForm() {
                     id="licenseNumber"
                     value={formData.licenseNumber}
                     onChange={(e) => handleInputChange("licenseNumber", e.target.value)}
-                    className="pl-10 bg-white/10 border-purple-500/50 text-white"
+                    className="pl-10 bg-white/10 border-blue-500/50 text-white focus:ring-blue-500 focus:border-blue-500"
                     placeholder="Business/Liquor License Number"
                   />
                 </div>
@@ -343,7 +343,7 @@ export function ClubRegistrationForm() {
                     className="mt-1"
                   />
                   <Label htmlFor="agreeTerms" className="text-gray-300 text-sm">
-                    I agree to the <a href="#" className="text-pink-400 hover:underline">Terms of Service</a> and understand that my club will be reviewed before approval.
+                    I agree to the <a href="#" className="text-blue-400 hover:text-blue-300 hover:underline">Terms of Service</a> and understand that my club will be reviewed before approval.
                   </Label>
                 </div>
 
@@ -355,7 +355,7 @@ export function ClubRegistrationForm() {
                     className="mt-1"
                   />
                   <Label htmlFor="agreePrivacy" className="text-gray-300 text-sm">
-                    I agree to the <a href="#" className="text-pink-400 hover:underline">Privacy Policy</a> and consent to data processing.
+                    I agree to the <a href="#" className="text-blue-400 hover:text-blue-300 hover:underline">Privacy Policy</a> and consent to data processing.
                   </Label>
                 </div>
               </div>
@@ -372,7 +372,7 @@ export function ClubRegistrationForm() {
                 <Button
                   type="submit"
                   disabled={isLoading}
-                  className="flex-1 bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700"
+                  className="flex-1 bg-gradient-to-r from-blue-500 to-cyan-600 hover:from-blue-600 hover:to-cyan-700"
                 >
                   {isLoading ? (
                     <>

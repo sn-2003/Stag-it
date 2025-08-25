@@ -1,9 +1,10 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
 import {
   Calendar,
   MapPin,
@@ -17,6 +18,11 @@ import {
   Users,
   Heart,
   Share2,
+  TrendingUp,
+  Sparkles,
+  SlidersHorizontal,
+  Grid3X3,
+  List
 } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
@@ -26,9 +32,9 @@ interface Event {
   id: string
   title: string
   description: string | null
-  eventDate: string | Date  // Can be either string or Date
-  startTime: string | Date  // Can be either string or Date
-  endTime?: string | Date | null  // Can be either string, Date, or null
+  eventDate: string | Date
+  startTime: string | Date
+  endTime?: string | Date | null
   ticketPrice: number
   maxCapacity?: number | null
   currentRegistrations: number
@@ -61,15 +67,27 @@ interface EventsListingProps {
 }
 
 const eventCategories = [
-  { id: "all", name: "All Events", icon: "🎉" },
-  { id: "party", name: "Party", icon: "🎊" },
-  { id: "live-music", name: "Live Music", icon: "🎵" },
-  { id: "theme-night", name: "Theme Night", icon: "🎭" },
-  { id: "college-fest", name: "College Fest", icon: "🎓" },
-  { id: "rooftop", name: "Rooftop", icon: "🏢" },
-  { id: "pool-party", name: "Pool Party", icon: "🏊" },
-  { id: "ladies-night", name: "Ladies Night", icon: "💃" },
-  { id: "couple-entry", name: "Couple Entry", icon: "💑" },
+  { id: "all", name: "All Events", icon: "🎉", color: "from-purple-500 to-pink-500" },
+  { id: "party", name: "Party", icon: "🎊", color: "from-pink-500 to-rose-500" },
+  { id: "live-music", name: "Live Music", icon: "🎵", color: "from-blue-500 to-cyan-500" },
+  { id: "theme-night", name: "Theme Night", icon: "🎭", color: "from-purple-500 to-violet-500" },
+  { id: "college-fest", name: "College Fest", icon: "🎓", color: "from-green-500 to-emerald-500" },
+  { id: "rooftop", name: "Rooftop", icon: "🏢", color: "from-orange-500 to-amber-500" },
+  { id: "pool-party", name: "Pool Party", icon: "🏊", color: "from-cyan-500 to-blue-500" },
+  { id: "ladies-night", name: "Ladies Night", icon: "💃", color: "from-pink-500 to-purple-500" },
+  { id: "couple-entry", name: "Couple Entry", icon: "💑", color: "from-red-500 to-pink-500" },
+]
+
+const musicGenres = [
+  "Electronic", "Hip Hop", "Bollywood", "Rock", "Pop", "Jazz", "Classical", "Reggae"
+]
+
+const priceRanges = [
+  { label: "Free", min: 0, max: 0 },
+  { label: "Under ₹500", min: 0, max: 500 },
+  { label: "₹500 - ₹1000", min: 500, max: 1000 },
+  { label: "₹1000 - ₹2000", min: 1000, max: 2000 },
+  { label: "Above ₹2000", min: 2000, max: Infinity },
 ]
 
 export default function EventsListing({ events, preferences, searchParams = {} }: EventsListingProps) {
@@ -77,6 +95,88 @@ export default function EventsListing({ events, preferences, searchParams = {} }
   const [searchQuery, setSearchQuery] = useState(searchParams.search || "")
   const [selectedCategory, setSelectedCategory] = useState(searchParams.category || "all")
   const [showFilters, setShowFilters] = useState(false)
+  const [selectedGenres, setSelectedGenres] = useState<string[]>([])
+  const [selectedPriceRange, setSelectedPriceRange] = useState<string>("")
+  const [dateFilter, setDateFilter] = useState<string>("all")
+  const [sortBy, setSortBy] = useState<string>("date")
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid")
+
+  const applyFilters = () => {
+    return events.filter(event => {
+      // Search filter
+      const matchesSearch = !searchQuery || 
+        event.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        event.club.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        event.description?.toLowerCase().includes(searchQuery.toLowerCase())
+
+      // Category filter
+      const matchesCategory = selectedCategory === "all" || 
+        event.eventType.toLowerCase() === selectedCategory.toLowerCase()
+
+      // Genre filter
+      const matchesGenre = selectedGenres.length === 0 || 
+        selectedGenres.some(genre => 
+          event.musicGenre?.toLowerCase().includes(genre.toLowerCase()) ||
+          event.club.musicGenres?.some(clubGenre => 
+            clubGenre.toLowerCase().includes(genre.toLowerCase())
+          )
+        )
+
+      // Price filter
+      const eventPrice = event.ticketTypes && event.ticketTypes.length > 0 
+        ? Math.min(...event.ticketTypes.map(tt => tt.price))
+        : event.ticketPrice
+      
+      let matchesPrice = true
+      if (selectedPriceRange) {
+        const range = priceRanges.find(r => r.label === selectedPriceRange)
+        if (range) {
+          matchesPrice = eventPrice >= range.min && eventPrice <= range.max
+        }
+      }
+
+      // Date filter
+      const eventDate = new Date(event.eventDate)
+      const now = new Date()
+      let matchesDate = true
+      
+      if (dateFilter === "today") {
+        matchesDate = eventDate.toDateString() === now.toDateString()
+      } else if (dateFilter === "thisWeek") {
+        const weekFromNow = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000)
+        matchesDate = eventDate >= now && eventDate <= weekFromNow
+      } else if (dateFilter === "thisMonth") {
+        const monthFromNow = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000)
+        matchesDate = eventDate >= now && eventDate <= monthFromNow
+      }
+
+      return matchesSearch && matchesCategory && matchesGenre && matchesPrice && matchesDate
+    })
+  }
+
+  const sortEvents = (filteredEvents: Event[]) => {
+    return [...filteredEvents].sort((a, b) => {
+      switch (sortBy) {
+        case "price":
+          const priceA = a.ticketTypes && a.ticketTypes.length > 0 
+            ? Math.min(...a.ticketTypes.map(tt => tt.price))
+            : a.ticketPrice
+          const priceB = b.ticketTypes && b.ticketTypes.length > 0 
+            ? Math.min(...b.ticketTypes.map(tt => tt.price))
+            : b.ticketPrice
+          return priceA - priceB
+        case "popularity":
+          return b.currentRegistrations - a.currentRegistrations
+        case "name":
+          return a.title.localeCompare(b.title)
+        case "date":
+        default:
+          return new Date(a.eventDate).getTime() - new Date(b.eventDate).getTime()
+      }
+    })
+  }
+
+  const filteredAndSortedEvents = sortEvents(applyFilters())
 
   const handleSearch = () => {
     const params = new URLSearchParams()
@@ -91,6 +191,16 @@ export default function EventsListing({ events, preferences, searchParams = {} }
     if (searchQuery) params.set("search", searchQuery)
     if (category !== "all") params.set("category", category)
     router.push(`/dashboard/events?${params.toString()}`)
+  }
+
+  const clearAllFilters = () => {
+    setSearchQuery("")
+    setSelectedCategory("all")
+    setSelectedGenres([])
+    setSelectedPriceRange("")
+    setDateFilter("all")
+    setSortBy("date")
+    router.push("/dashboard/events")
   }
 
   const getAvailabilityColor = (current: number, max?: number) => {
@@ -108,217 +218,366 @@ export default function EventsListing({ events, preferences, searchParams = {} }
     return matchesGenre || matchesPrice
   }
 
+  const getMinPrice = (event: Event) => {
+    if (event.ticketTypes && event.ticketTypes.length > 0) {
+      return Math.min(...event.ticketTypes.map(tt => tt.price))
+    }
+    return event.ticketPrice
+  }
+
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      {/* Header */}
-      <div className="flex items-center gap-4 mb-8">
-        <Link href="/dashboard">
-          <Button variant="ghost" size="sm" className="text-gray-300 hover:text-white hover:bg-white/10">
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Back to Dashboard
-          </Button>
-        </Link>
-        <div>
-          <h1 className="text-3xl font-bold bg-gradient-to-r from-pink-400 to-purple-400 bg-clip-text text-transparent">
-            Discover Events
-          </h1>
-          <p className="text-gray-400">Find your next party experience</p>
-        </div>
+    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-black to-slate-900 text-white">
+      {/* Advanced Background Effects */}
+      <div className="fixed inset-0 z-0">
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-purple-900/20 via-black to-black" />
+        <div className="absolute top-0 left-1/4 w-96 h-96 bg-purple-600/10 rounded-full mix-blend-multiply filter blur-3xl animate-blob animation-delay-2000" />
+        <div className="absolute top-0 right-1/4 w-96 h-96 bg-pink-600/10 rounded-full mix-blend-multiply filter blur-3xl animate-blob" />
+        <div className="absolute bottom-1/4 left-1/3 w-96 h-96 bg-blue-600/10 rounded-full mix-blend-multiply filter blur-3xl animate-blob animation-delay-4000" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
       </div>
 
-      {/* Search and Filters */}
-      <div className="mb-8 space-y-4">
-        <div className="flex flex-col sm:flex-row gap-4">
-          <div className="relative flex-1 max-w-md">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
-            <Input
-              type="text"
-              placeholder="Search events..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onKeyPress={(e) => e.key === "Enter" && handleSearch()}
-              className="pl-10 bg-white/10 border-purple-500/50 text-white placeholder:text-gray-400 h-12 rounded-lg backdrop-blur-sm focus:border-pink-400 focus:ring-2 focus:ring-pink-400/20"
-            />
+      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Enhanced Header */}
+        <div className="mb-8">
+          {/* Back Button */}
+          <div className="mb-4">
+            <Link href="/dashboard">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-gray-300 hover:text-white hover:bg-white/10 backdrop-blur-sm rounded-xl px-4 py-2 transition-all duration-300 hover:scale-105"
+              >
+                <ArrowLeft className="w-4 h-4 mr-2" />
+                Back to Dashboard
+              </Button>
+            </Link>
           </div>
-          <Button
-            onClick={handleSearch}
-            className="bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white px-6"
-          >
-            <Search className="w-4 h-4 mr-2" />
-            Search
-          </Button>
-          <Button
-            onClick={() => setShowFilters(!showFilters)}
-            variant="outline"
-            className="border-purple-500/50 text-purple-400 hover:bg-purple-500/10 hover:border-purple-400 bg-transparent"
-          >
-            <Filter className="w-4 h-4 mr-2" />
-            Filters
-          </Button>
-        </div>
 
-        {/* Category filters */}
-        <div className="flex flex-wrap gap-2">
-          {eventCategories.map((category) => (
-            <button
-              key={category.id}
-              onClick={() => handleCategoryChange(category.id)}
-              className={`px-4 py-2 rounded-full text-sm font-medium transition-all duration-300 flex items-center gap-2 ${
-                selectedCategory === category.id
-                  ? "bg-gradient-to-r from-pink-500 to-purple-600 text-white shadow-lg"
-                  : "bg-white/10 text-gray-300 hover:bg-white/20 hover:text-white"
-              }`}
-            >
-              <span>{category.icon}</span>
-              {category.name}
-            </button>
-          ))}
-        </div>
-      </div>
+          {/* Page Title */}
+          <div className="flex items-center gap-3 mb-6">
+            <div className="p-3 rounded-xl bg-gradient-to-br from-purple-500/20 to-pink-500/20 border border-white/10">
+              <Sparkles className="w-6 h-6 text-purple-400" />
+            </div>
+            <div>
+              <h1 className="text-3xl font-bold">
+                <span className="bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent">
+                  Discover Events
+                </span>
+              </h1>
+              <p className="text-gray-400">Find your next amazing experience</p>
+            </div>
+          </div>
 
-      {/* Results count */}
-      <div className="mb-6">
-        <p className="text-gray-400">
-          Found {events.length} event{events.length !== 1 ? "s" : ""}
-          {selectedCategory !== "all" && ` in ${eventCategories.find((c) => c.id === selectedCategory)?.name}`}
-        </p>
-      </div>
-
-      {/* Events grid */}
-      {events.length === 0 ? (
-        <Card className="bg-white/5 border-purple-500/20 backdrop-blur-sm">
-          <CardContent className="p-12 text-center">
-            <Calendar className="w-16 h-16 text-gray-400 mx-auto mb-4" />
-            <h3 className="text-xl font-semibold text-white mb-2">No events found</h3>
-            <p className="text-gray-400 mb-6">Try adjusting your search criteria or check back later</p>
-            <Button
-              onClick={() => {
-                setSearchQuery("")
-                setSelectedCategory("all")
-                router.push("/dashboard/events")
-              }}
-              variant="outline"
-              className="border-purple-500/50 text-purple-400 hover:bg-purple-500/10"
-            >
-              Clear Filters
-            </Button>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {events.map((event) => (
-            <Card
-              key={event.id}
-              className="bg-white/5 border-purple-500/20 backdrop-blur-sm hover:bg-white/10 transition-all duration-300 group overflow-hidden relative"
-            >
-              {/* Recommended badge */}
-              {isRecommended(event) && (
-                <div className="absolute top-4 left-4 z-10 bg-gradient-to-r from-pink-500 to-purple-600 text-white px-2 py-1 rounded-full text-xs font-medium flex items-center gap-1">
-                  <Heart className="w-3 h-3" />
-                  Recommended
-                </div>
-              )}
-
-              <div className="relative h-48 bg-gradient-to-br from-purple-500/20 to-pink-500/20">
-                {event.imageUrl ? (
-                  <Image
-                    src={event.imageUrl || "/placeholder.svg"}
-                    alt={event.title}
-                    fill
-                    className="object-cover group-hover:scale-105 transition-transform duration-300"
-                  />
-                ) : (
-                  <div className="flex items-center justify-center h-full">
-                    <Music className="w-16 h-16 text-purple-400/50" />
-                  </div>
-                )}
-                <div className="absolute top-4 right-4 bg-black/50 backdrop-blur-sm rounded-full px-3 py-1">
-                  <span className="text-pink-400 font-semibold">
-                    {event.ticketTypes && event.ticketTypes.length > 0
-                      ? `From ₹${Math.min(...event.ticketTypes.map(tt => tt.price))}`
-                      : `₹${event.ticketPrice}`
-                    }
-                  </span>
-                </div>
-                <div className="absolute bottom-4 right-4">
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="bg-black/50 backdrop-blur-sm hover:bg-black/70 text-white p-2 h-auto"
-                  >
-                    <Share2 className="w-4 h-4" />
-                  </Button>
-                </div>
+          {/* Enhanced Search */}
+          <div className="mb-6">
+            <div className="relative max-w-2xl mx-auto">
+              <div className="absolute inset-0 bg-gradient-to-r from-purple-600/20 to-pink-600/20 rounded-2xl blur-lg opacity-0 hover:opacity-100 transition-all duration-300" />
+              <div className="relative flex items-center bg-black/40 backdrop-blur-xl border border-white/20 rounded-2xl p-2">
+                <Search className="absolute left-6 text-gray-400 w-5 h-5" />
+                <Input
+                  type="text"
+                  placeholder="Search events, clubs, or genres..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onKeyPress={(e) => e.key === "Enter" && handleSearch()}
+                  className="pl-14 pr-4 py-4 bg-transparent border-none text-white placeholder:text-gray-400 text-lg focus:ring-0 focus:outline-none"
+                />
+                <Button
+                  onClick={handleSearch}
+                  className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white px-6 py-3 rounded-xl transition-all duration-300 hover:scale-105"
+                >
+                  Search
+                </Button>
               </div>
+            </div>
+          </div>
 
+          {/* Category Filters */}
+          <div className="flex flex-wrap justify-center gap-3 mb-6">
+            {eventCategories.map((category) => (
+              <button
+                key={category.id}
+                onClick={() => handleCategoryChange(category.id)}
+                className={`px-6 py-3 rounded-2xl text-sm font-medium transition-all duration-300 flex items-center gap-2 backdrop-blur-sm ${
+                  selectedCategory === category.id
+                    ? `bg-gradient-to-r ${category.color} text-white shadow-lg scale-105`
+                    : "bg-black/40 text-gray-300 hover:bg-white/20 hover:text-white border border-white/10"
+                }`}
+              >
+                <span className="text-lg">{category.icon}</span>
+                {category.name}
+              </button>
+            ))}
+          </div>
+
+          {/* Filters and View Controls */}
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6">
+            <div className="flex items-center gap-4">
+              <Button
+                onClick={() => setShowFilters(!showFilters)}
+                variant="outline"
+                className="border-white/20 text-white hover:bg-white/10 backdrop-blur-sm rounded-xl px-4 py-2 transition-all duration-300 hover:scale-105"
+              >
+                <SlidersHorizontal className="w-4 h-4 mr-2" />
+                Advanced Filters
+              </Button>
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+                className="bg-black/40 backdrop-blur-xl border border-white/20 rounded-xl px-4 py-2 text-white focus:outline-none focus:border-purple-400"
+              >
+                <option value="date">Sort by Date</option>
+                <option value="price">Sort by Price</option>
+                <option value="popularity">Sort by Popularity</option>
+                <option value="name">Sort by Name</option>
+              </select>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="text-gray-400 text-sm">
+                {filteredAndSortedEvents.length} event{filteredAndSortedEvents.length !== 1 ? "s" : ""} found
+              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  onClick={() => setViewMode("grid")}
+                  variant={viewMode === "grid" ? "default" : "outline"}
+                  size="sm"
+                  className="p-2 rounded-lg transition-all duration-300"
+                >
+                  <Grid3X3 className="w-4 h-4" />
+                </Button>
+                <Button
+                  onClick={() => setViewMode("list")}
+                  variant={viewMode === "list" ? "default" : "outline"}
+                  size="sm"
+                  className="p-2 rounded-lg transition-all duration-300"
+                >
+                  <List className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          {/* Advanced Filters Panel */}
+          {showFilters && (
+            <Card className="bg-black/40 border-white/10 backdrop-blur-xl rounded-2xl overflow-hidden mb-6 animate-slide-up">
               <CardContent className="p-6">
-                <div className="flex items-center gap-2 mb-2">
-                  {event.club.logoUrl && (
-                    <Image
-                      src={event.club.logoUrl || "/placeholder.svg"}
-                      alt={event.club.name}
-                      width={24}
-                      height={24}
-                      className="rounded-full"
-                    />
-                  )}
-                  <span className="text-sm text-purple-400 font-medium">{event.club.name}</span>
-                  {event.club.isVerified && <Star className="w-4 h-4 text-yellow-400" />}
-                </div>
-
-                <h3 className="text-lg font-semibold text-white mb-2 group-hover:text-pink-300 transition-colors duration-300">
-                  {event.title}
-                </h3>
-
-                <p className="text-gray-400 text-sm mb-4 line-clamp-2">{event.description}</p>
-
-                <div className="space-y-2 mb-4">
-                  <div className="flex items-center gap-2 text-sm text-gray-400">
-                    <Calendar className="w-4 h-4" />
-                    <span>{new Date(event.eventDate).toLocaleDateString()}</span>
-                  </div>
-                  <div className="flex items-center gap-2 text-sm text-gray-400">
-                    <Clock className="w-4 h-4" />
-                    <span>
-                      {event.startTime instanceof Date ? event.startTime.toLocaleTimeString() : event.startTime}
-                      {event.endTime && ` - ${
-                        event.endTime instanceof Date ? event.endTime.toLocaleTimeString() : event.endTime
-                      }`}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2 text-sm text-gray-400">
-                    <MapPin className="w-4 h-4" />
-                    <span>{event.club.location}</span>
-                  </div>
-                  {event.musicGenre && (
-                    <div className="flex items-center gap-2 text-sm text-gray-400">
-                      <Music className="w-4 h-4" />
-                      <span>{event.musicGenre}</span>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                  {/* Genre Filter */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-300 mb-2">Music Genre</label>
+                    <div className="space-y-2 max-h-32 overflow-y-auto custom-scrollbar">
+                      {musicGenres.map((genre) => (
+                        <label key={genre} className="flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={selectedGenres.includes(genre)}
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                setSelectedGenres([...selectedGenres, genre])
+                              } else {
+                                setSelectedGenres(selectedGenres.filter(g => g !== genre))
+                              }
+                            }}
+                            className="rounded border-gray-600 text-purple-600 focus:ring-purple-600 focus:ring-offset-0"
+                          />
+                          <span className="text-sm text-gray-300">{genre}</span>
+                        </label>
+                      ))}
                     </div>
-                  )}
-                  {event.maxCapacity && (
-                    <div className="flex items-center gap-2 text-sm">
-                      <Users className="w-4 h-4 text-gray-400" />
-                      <span className={getAvailabilityColor(event.currentRegistrations, event.maxCapacity)}>
-                        {event.currentRegistrations}/{event.maxCapacity} registered
-                      </span>
-                    </div>
-                  )}
-                </div>
+                  </div>
 
-                <div className="flex gap-2">
-                  <Link href={`/dashboard/events/${event.id}`} className="flex-1">
-                    <Button className="w-full bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white transition-all duration-300 transform hover:scale-105">
-                      <Ticket className="w-4 h-4 mr-2" />
-                      View Details
+                  {/* Price Filter */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-300 mb-2">Price Range</label>
+                    <select
+                      value={selectedPriceRange}
+                      onChange={(e) => setSelectedPriceRange(e.target.value)}
+                      className="w-full bg-black/40 border border-white/20 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-purple-400"
+                    >
+                      <option value="">All Prices</option>
+                      {priceRanges.map((range) => (
+                        <option key={range.label} value={range.label}>
+                          {range.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Date Filter */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-300 mb-2">Date</label>
+                    <select
+                      value={dateFilter}
+                      onChange={(e) => setDateFilter(e.target.value)}
+                      className="w-full bg-black/40 border border-white/20 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-purple-400"
+                    >
+                      <option value="all">All Dates</option>
+                      <option value="today">Today</option>
+                      <option value="thisWeek">This Week</option>
+                      <option value="thisMonth">This Month</option>
+                    </select>
+                  </div>
+
+                  {/* Clear Filters */}
+                  <div className="flex items-end">
+                    <Button
+                      onClick={clearAllFilters}
+                      variant="outline"
+                      className="w-full border-white/20 text-white hover:bg-white/10 rounded-lg transition-all duration-300"
+                    >
+                      Clear All Filters
                     </Button>
-                  </Link>
+                  </div>
                 </div>
               </CardContent>
             </Card>
-          ))}
+          )}
         </div>
-      )}
+
+        {/* Events Display */}
+        {filteredAndSortedEvents.length === 0 ? (
+          <Card className="bg-black/40 border-white/10 backdrop-blur-xl rounded-3xl overflow-hidden">
+            <CardContent className="p-12 text-center">
+              <div className="w-24 h-24 bg-gradient-to-r from-purple-600/20 to-pink-600/20 rounded-full flex items-center justify-center mx-auto mb-6">
+                <Calendar className="w-12 h-12 text-purple-400" />
+              </div>
+              <h3 className="text-2xl font-semibold text-white mb-3">No events found</h3>
+              <p className="text-gray-400 text-lg mb-8">Try adjusting your search criteria or check back later for new events</p>
+              <Button
+                onClick={clearAllFilters}
+                className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white px-8 py-3 rounded-xl font-medium transition-all duration-300 hover:scale-105 shadow-lg hover:shadow-purple-500/25"
+              >
+                <Filter className="w-4 h-4 mr-2" />
+                Clear All Filters
+              </Button>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className={viewMode === "grid" 
+            ? "grid md:grid-cols-2 lg:grid-cols-3 gap-6" 
+            : "space-y-4"
+          }>
+            {filteredAndSortedEvents.map((event) => (
+              <Card
+                key={event.id}
+                className={`group bg-black/40 border-white/10 backdrop-blur-xl rounded-3xl overflow-hidden hover:bg-black/60 transition-all duration-500 hover:scale-105 hover:shadow-2xl hover:shadow-purple-500/25 ${
+                  viewMode === "list" ? "flex flex-row" : ""
+                }`}
+              >
+                {/* Recommended badge */}
+                {isRecommended(event) && (
+                  <div className="absolute top-4 left-4 z-10 bg-gradient-to-r from-pink-500 to-purple-600 text-white px-3 py-1 rounded-full text-xs font-medium flex items-center gap-1 backdrop-blur-sm">
+                    <Heart className="w-3 h-3" />
+                    Recommended
+                  </div>
+                )}
+
+                <div className={`relative bg-gradient-to-br from-purple-500/20 to-pink-500/20 overflow-hidden ${
+                  viewMode === "list" ? "w-48 h-32" : "h-48"
+                }`}>
+                  {event.imageUrl ? (
+                    <Image
+                      src={event.imageUrl || "/placeholder.svg"}
+                      alt={event.title}
+                      fill
+                      className="object-cover group-hover:scale-110 transition-transform duration-700"
+                    />
+                  ) : (
+                    <div className="flex items-center justify-center h-full">
+                      <Music className="w-16 h-16 text-purple-400/50" />
+                    </div>
+                  )}
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+                  
+                  <div className="absolute top-4 right-4 bg-black/50 backdrop-blur-sm rounded-full px-3 py-1">
+                    <span className="text-pink-400 font-semibold text-sm">
+                      From ₹{getMinPrice(event)}
+                    </span>
+                  </div>
+
+                  <div className="absolute bottom-4 right-4">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="bg-black/50 backdrop-blur-sm hover:bg-black/70 text-white p-2 h-auto rounded-lg transition-all duration-300"
+                    >
+                      <Share2 className="w-4 h-4" />
+                    </Button>
+                  </div>
+
+                  <div className="absolute bottom-4 left-4 flex items-center gap-2">
+                    {event.club.logoUrl ? (
+                      <Image
+                        src={event.club.logoUrl || "/placeholder.svg"}
+                        alt={event.club.name}
+                        width={24}
+                        height={24}
+                        className="rounded-full border border-white/20"
+                      />
+                    ) : (
+                      <div className="w-6 h-6 rounded-full bg-purple-500/20 border border-white/20 flex items-center justify-center">
+                        <Star className="w-3 h-3 text-white" />
+                      </div>
+                    )}
+                    <span className="text-white text-sm font-medium">{event.club.name}</span>
+                    {event.club.isVerified && <Star className="w-4 h-4 text-yellow-400 fill-current" />}
+                  </div>
+                </div>
+
+                <CardContent className="p-6 flex-1">
+                  <h3 className={`font-semibold text-white mb-2 group-hover:text-purple-300 transition-colors duration-300 line-clamp-2 ${
+                    viewMode === "list" ? "text-lg" : "text-xl"
+                  }`}>
+                    {event.title}
+                  </h3>
+
+                  <p className="text-gray-400 text-sm mb-4 line-clamp-2">{event.description}</p>
+
+                  <div className={`space-y-2 mb-4 ${viewMode === "list" ? "grid grid-cols-2 gap-2" : ""}`}>
+                    <div className="flex items-center gap-2 text-sm text-gray-400">
+                      <Calendar className="w-4 h-4" />
+                      <span>{new Date(event.eventDate).toLocaleDateString()}</span>
+                    </div>
+                    <div className="flex items-center gap-2 text-sm text-gray-400">
+                      <Clock className="w-4 h-4" />
+                      <span>
+                        {typeof event.startTime === 'string' ? event.startTime : event.startTime.toLocaleTimeString()}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 text-sm text-gray-400">
+                      <MapPin className="w-4 h-4" />
+                      <span className="truncate">{event.club.location}</span>
+                    </div>
+                    {event.musicGenre && (
+                      <div className="flex items-center gap-2 text-sm text-gray-400">
+                        <Music className="w-4 h-4" />
+                        <span>{event.musicGenre}</span>
+                      </div>
+                    )}
+                    {event.maxCapacity && (
+                      <div className="flex items-center gap-2 text-sm">
+                        <Users className="w-4 h-4 text-gray-400" />
+                        <span className={getAvailabilityColor(event.currentRegistrations, event.maxCapacity)}>
+                          {event.currentRegistrations}/{event.maxCapacity} registered
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex gap-2">
+                    <Link href={`/dashboard/events/${event.id}`} className="flex-1">
+                      <Button className="w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white rounded-xl transition-all duration-300 hover:scale-105 shadow-lg hover:shadow-purple-500/25">
+                        <Ticket className="w-4 h-4 mr-2" />
+                        View Details
+                      </Button>
+                    </Link>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   )
 }

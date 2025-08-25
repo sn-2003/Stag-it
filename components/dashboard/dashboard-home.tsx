@@ -4,6 +4,7 @@ import { useState } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
 import {
   Calendar,
   MapPin,
@@ -19,6 +20,11 @@ import {
   Bell,
   LogIn,
   Menu,
+  ArrowRight,
+  TrendingUp,
+  Sparkles,
+  Heart,
+  MapPinIcon
 } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
@@ -106,14 +112,10 @@ export interface DashboardHomeProps {
 }
 
 export default function DashboardHome({ user, profile, events, clubs }: DashboardHomeProps) {
-  const [activeTab, setActiveTab] = useState<"events" | "clubs">("clubs")
+  const [activeTab, setActiveTab] = useState<"events" | "clubs">("events")
   const [searchQuery, setSearchQuery] = useState("")
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   
-  // Debug: Log clubs data
-  console.log('All clubs:', clubs)
-  console.log('Number of clubs:', clubs?.length)
-
   const filteredEvents = events.filter(
     (event) =>
       event.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -131,127 +133,91 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
   )
 
   return (
-    <div className="min-h-screen bg-black text-white">
-      {/* Background effects */}
+    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-black to-slate-900 text-white overflow-hidden">
+      {/* Advanced Background Effects */}
       <div className="fixed inset-0 z-0">
-        <div className="absolute inset-0 bg-gradient-to-br from-purple-900/20 via-black to-pink-900/20" />
-        <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-purple-500/10 rounded-full blur-3xl animate-pulse" />
-        <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-pink-500/10 rounded-full blur-3xl animate-pulse" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-violet-900/20 via-black to-black" />
+        <div className="absolute top-0 left-1/4 w-72 h-72 bg-purple-600/10 rounded-full mix-blend-multiply filter blur-xl animate-blob animation-delay-2000" />
+        <div className="absolute top-0 right-1/4 w-72 h-72 bg-pink-600/10 rounded-full mix-blend-multiply filter blur-xl animate-blob" />
+        <div className="absolute bottom-1/4 left-1/3 w-72 h-72 bg-blue-600/10 rounded-full mix-blend-multiply filter blur-xl animate-blob animation-delay-4000" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
       </div>
 
-      {/* Header */}
-      <header className="relative z-10 bg-black/50 backdrop-blur-sm border-b border-purple-500/20">
+      {/* Enhanced Header */}
+      <header className="relative z-20 bg-black/80 backdrop-blur-xl border-b border-white/10 shadow-2xl">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
-            {/* Logo */}
-            <Link href="/" className="flex items-center gap-3">
-              <Image
-                src="/stag-it-logo-transparent.png"
-                alt="Stag-It"
-                width={120}
-                height={60}
-                priority
-                className="opacity-90 hover:opacity-100 transition-opacity duration-300 w-20 sm:w-24 md:w-[120px]"
-              />
+            {/* Enhanced Logo */}
+            <Link href="/" className="flex items-center gap-3 group">
+              <div className="relative">
+                <div className="absolute inset-0 bg-gradient-to-r from-purple-600 to-pink-600 rounded-lg blur-lg opacity-50 group-hover:opacity-75 transition-opacity duration-300" />
+                <div className="relative bg-gradient-to-r from-purple-600 to-pink-600 p-2 rounded-lg">
+                  <Sparkles className="w-6 h-6 text-white" />
+                </div>
+              </div>
+              <span className="text-xl font-bold bg-gradient-to-r from-white to-gray-300 bg-clip-text text-transparent">
+                Stag-It
+              </span>
             </Link>
 
-            {/* Navigation - Mobile */}
+            {/* Mobile Menu Toggle */}
             <div className="lg:hidden">
               <Button
                 variant="ghost"
                 size="sm"
-                className="text-gray-300 hover:text-white hover:bg-white/10"
+                className="text-gray-300 hover:text-white hover:bg-white/10 backdrop-blur-sm"
                 onClick={() => setIsMenuOpen(!isMenuOpen)}
               >
                 <Menu className="w-5 h-5" />
               </Button>
             </div>
 
-            {/* Navigation - Desktop */}
-            <nav className="hidden lg:flex items-center gap-6">
+            {/* Enhanced Navigation */}
+            <nav className="hidden lg:flex items-center gap-8">
               <Link 
                 href="/dashboard" 
-                className={`${!user ? 'text-pink-400' : 'text-gray-300'} hover:text-white transition-colors duration-300`}
+                className="text-white font-medium hover:text-purple-400 transition-colors duration-300 relative group"
               >
                 Home
+                <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gradient-to-r from-purple-600 to-pink-600 group-hover:w-full transition-all duration-300" />
               </Link>
               {user ? (
                 <>
                   <Link
                     href="/dashboard/tickets"
-                    className="text-gray-300 hover:text-white transition-colors duration-300"
+                    className="text-gray-300 hover:text-white transition-colors duration-300 relative group"
                   >
                     My Tickets
+                    <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gradient-to-r from-purple-600 to-pink-600 group-hover:w-full transition-all duration-300" />
                   </Link>
                   <Link
                     href="/dashboard/profile"
-                    className="text-gray-300 hover:text-white transition-colors duration-300"
+                    className="text-gray-300 hover:text-white transition-colors duration-300 relative group"
                   >
                     Profile
+                    <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gradient-to-r from-purple-600 to-pink-600 group-hover:w-full transition-all duration-300" />
                   </Link>
                 </>
               ) : (
                 <Link
                   href="/auth/login"
-                  className="text-gray-300 hover:text-white transition-colors duration-300"
+                  className="text-gray-300 hover:text-white transition-colors duration-300 relative group"
                 >
                   Sign In
+                  <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gradient-to-r from-purple-600 to-pink-600 group-hover:w-full transition-all duration-300" />
                 </Link>
               )}
             </nav>
 
-            {/* Mobile Menu */}
-            {isMenuOpen && (
-              <div className="absolute top-16 left-0 w-full bg-black/50 backdrop-blur-sm border-b border-purple-500/20">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                  <div className="flex flex-col gap-4 py-4">
-                    <Link 
-                      href="/dashboard" 
-                      className={`${!user ? 'text-pink-400' : 'text-gray-300'} hover:text-white transition-colors duration-300`}
-                      onClick={() => setIsMenuOpen(false)}
-                    >
-                      Home
-                    </Link>
-                    {user ? (
-                      <>
-                        <Link
-                          href="/dashboard/tickets"
-                          className="text-gray-300 hover:text-white transition-colors duration-300"
-                          onClick={() => setIsMenuOpen(false)}
-                        >
-                          My Tickets
-                        </Link>
-                        <Link
-                          href="/dashboard/profile"
-                          className="text-gray-300 hover:text-white transition-colors duration-300"
-                          onClick={() => setIsMenuOpen(false)}
-                        >
-                          Profile
-                        </Link>
-                      </>
-                    ) : (
-                      <Link
-                        href="/auth/login"
-                        className="text-gray-300 hover:text-white transition-colors duration-300"
-                        onClick={() => setIsMenuOpen(false)}
-                      >
-                        Sign In
-                      </Link>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* User menu */}
-            <div className="flex items-center gap-2 sm:gap-4">
+            {/* Enhanced User Menu */}
+            <div className="flex items-center gap-3">
               {user ? (
                 <>
-                  <Button variant="ghost" size="sm" className="text-gray-300 hover:text-white hover:bg-white/10 p-2">
+                  <Button variant="ghost" size="sm" className="text-gray-300 hover:text-white hover:bg-white/10 backdrop-blur-sm p-2 rounded-xl transition-all duration-300 hover:scale-105">
                     <Bell className="w-4 h-4 sm:w-5 sm:h-5" />
                   </Button>
                   <Link href="/dashboard/profile">
-                    <Button variant="ghost" size="sm" className="text-gray-300 hover:text-white hover:bg-white/10 p-2">
+                    <Button variant="ghost" size="sm" className="text-gray-300 hover:text-white hover:bg-white/10 backdrop-blur-sm p-2 rounded-xl transition-all duration-300 hover:scale-105">
                       <User className="w-4 h-4 sm:w-5 sm:h-5" />
                     </Button>
                   </Link>
@@ -265,7 +231,7 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
                       type="submit"
                       variant="ghost"
                       size="sm"
-                      className="text-gray-300 hover:text-red-400 hover:bg-red-500/10 p-2"
+                      className="text-gray-300 hover:text-red-400 hover:bg-red-500/10 backdrop-blur-sm p-2 rounded-xl transition-all duration-300 hover:scale-105"
                     >
                       <LogOut className="w-4 h-4 sm:w-5 sm:h-5" />
                     </Button>
@@ -277,16 +243,15 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="text-gray-300 hover:text-white hover:bg-white/10 text-xs sm:text-sm px-2 sm:px-3"
+                      className="text-gray-300 hover:text-white hover:bg-white/10 backdrop-blur-sm px-4 py-2 rounded-xl transition-all duration-300 hover:scale-105"
                     >
-                      <LogIn className="w-3 h-3 sm:w-4 sm:h-4 mr-1 sm:mr-2" />
-                      <span className="hidden sm:inline">Sign In</span>
+                      <LogIn className="w-4 h-4 mr-2" />
+                      Sign In
                     </Button>
                   </Link>
                   <Link href="/auth/signup">
-                    <Button className="bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white text-xs sm:text-sm px-2 sm:px-4">
-                      <span className="hidden sm:inline">Get Started</span>
-                      <span className="sm:hidden">Join</span>
+                    <Button className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white px-6 py-2 rounded-xl font-medium transition-all duration-300 hover:scale-105 shadow-lg hover:shadow-purple-500/25">
+                      Get Started
                     </Button>
                   </Link>
                 </>
@@ -294,114 +259,188 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
             </div>
           </div>
         </div>
+
+        {/* Enhanced Mobile Menu */}
+        {isMenuOpen && (
+          <div className="lg:hidden absolute top-16 left-0 w-full bg-black/95 backdrop-blur-xl border-b border-white/10 shadow-2xl">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+              <div className="flex flex-col gap-4 py-6">
+                <Link 
+                  href="/dashboard" 
+                  className="text-white font-medium hover:text-purple-400 transition-colors duration-300 p-2"
+                  onClick={() => setIsMenuOpen(false)}
+                >
+                  Home
+                </Link>
+                {user ? (
+                  <>
+                    <Link
+                      href="/dashboard/tickets"
+                      className="text-gray-300 hover:text-white transition-colors duration-300 p-2"
+                      onClick={() => setIsMenuOpen(false)}
+                    >
+                      My Tickets
+                    </Link>
+                    <Link
+                      href="/dashboard/profile"
+                      className="text-gray-300 hover:text-white transition-colors duration-300 p-2"
+                      onClick={() => setIsMenuOpen(false)}
+                    >
+                      Profile
+                    </Link>
+                  </>
+                ) : (
+                  <Link
+                    href="/auth/login"
+                    className="text-gray-300 hover:text-white transition-colors duration-300 p-2"
+                    onClick={() => setIsMenuOpen(false)}
+                  >
+                    Sign In
+                  </Link>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
       </header>
 
-      {/* Main content */}
-      <main className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8">
+      {/* Enhanced Main Content */}
+      <main className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         
-        {/* Search and filters */}
-        <div className="mb-6 sm:mb-8">
-          <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 items-stretch sm:items-center">
-            <div className="relative flex-1 max-w-full sm:max-w-md">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4 sm:w-5 sm:h-5" />
-              <Input
-                type="text"
-                placeholder="Search events or clubs..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-8 sm:pl-10 bg-white/10 border-purple-500/50 text-white placeholder:text-gray-400 h-10 sm:h-12 rounded-lg backdrop-blur-sm focus:border-pink-400 focus:ring-2 focus:ring-pink-400/20 text-sm sm:text-base"
-              />
-            </div>
-            <Button
-              variant="outline"
-              className="border-purple-500/50 text-purple-400 hover:bg-purple-500/10 hover:border-purple-400 bg-transparent h-10 sm:h-12 text-sm sm:text-base"
-            >
-              <Filter className="w-3 h-3 sm:w-4 sm:h-4 mr-2" />
-              Filters
-            </Button>
-          </div>
-        </div>
-
-        {/* Tab navigation */}
-        <div className="mb-6 sm:mb-8">
-          {/* Tab navigation - Desktop only */}
-          <div className="hidden md:block">
-            <div className="flex gap-1 bg-white/5 rounded-lg p-1 w-full sm:w-fit overflow-x-auto">
-              <button
-                onClick={() => setActiveTab("events")}
-                className={`px-4 sm:px-6 py-2 sm:py-3 rounded-md font-medium transition-all duration-300 flex-1 sm:flex-none whitespace-nowrap text-sm sm:text-base ${
-                  activeTab === "events"
-                    ? "bg-gradient-to-r from-pink-500 to-purple-600 text-white shadow-lg"
-                    : "text-gray-400 hover:text-white hover:bg-white/10"
-                }`}
-              >
-                <Calendar className="w-3 h-3 sm:w-4 sm:h-4 mr-1 sm:mr-2 inline" />
-                Events ({filteredEvents.length})
-              </button>
-              <button
-                onClick={() => setActiveTab("clubs")}
-                className={`px-4 sm:px-6 py-2 sm:py-3 rounded-md font-medium transition-all duration-300 flex-1 sm:flex-none whitespace-nowrap text-sm sm:text-base ${
-                  activeTab === "clubs"
-                    ? "bg-gradient-to-r from-pink-500 to-purple-600 text-white shadow-lg"
-                    : "text-gray-400 hover:text-white hover:bg-white/10"
-                }`}
-              >
-                <Users className="w-3 h-3 sm:w-4 sm:h-4 mr-1 sm:mr-2 inline" />
-                Clubs ({filteredClubs.length})
-              </button>
+        {/* Hero Section */}
+        <div className="mb-12 text-center">
+          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold mb-4">
+            <span className="bg-gradient-to-r from-white via-purple-200 to-pink-200 bg-clip-text text-transparent">
+              Discover Amazing
+            </span>
+            <br />
+            <span className="bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent">
+              Club Experiences
+            </span>
+          </h1>
+          <p className="text-xl text-gray-300 mb-8 max-w-2xl mx-auto">
+            Find the hottest events, connect with exclusive clubs, and create unforgettable nights
+          </p>
+          
+          {/* Enhanced Search */}
+          <div className="max-w-2xl mx-auto mb-8">
+            <div className="relative group">
+              <div className="absolute inset-0 bg-gradient-to-r from-purple-600/50 to-pink-600/50 rounded-2xl blur-lg group-hover:blur-xl transition-all duration-300" />
+              <div className="relative flex items-center bg-black/40 backdrop-blur-xl border border-white/20 rounded-2xl p-2">
+                <Search className="absolute left-6 text-gray-400 w-5 h-5" />
+                <Input
+                  type="text"
+                  placeholder="Search events, clubs, or music genres..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-14 pr-4 py-4 bg-transparent border-none text-white placeholder:text-gray-400 text-lg focus:ring-0 focus:outline-none"
+                />
+                <Button className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white px-6 py-3 rounded-xl transition-all duration-300 hover:scale-105">
+                  <Filter className="w-4 h-4 mr-2" />
+                  Filter
+                </Button>
+              </div>
             </div>
           </div>
         </div>
 
-        {/* Content based on active tab */}
+        {/* Enhanced Tab Navigation */}
+        <div className="mb-8">
+          <div className="flex justify-center">
+            <div className="relative bg-black/40 backdrop-blur-xl border border-white/20 rounded-2xl p-2">
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setActiveTab("events")}
+                  className={`relative px-8 py-4 rounded-xl font-medium transition-all duration-300 ${
+                    activeTab === "events"
+                      ? "text-white"
+                      : "text-gray-400 hover:text-white"
+                  }`}
+                >
+                  {activeTab === "events" && (
+                    <div className="absolute inset-0 bg-gradient-to-r from-purple-600 to-pink-600 rounded-xl" />
+                  )}
+                  <span className="relative flex items-center">
+                    <Calendar className="w-4 h-4 mr-2" />
+                    Events ({filteredEvents.length})
+                  </span>
+                </button>
+                <button
+                  onClick={() => setActiveTab("clubs")}
+                  className={`relative px-8 py-4 rounded-xl font-medium transition-all duration-300 ${
+                    activeTab === "clubs"
+                      ? "text-white"
+                      : "text-gray-400 hover:text-white"
+                  }`}
+                >
+                  {activeTab === "clubs" && (
+                    <div className="absolute inset-0 bg-gradient-to-r from-purple-600 to-pink-600 rounded-xl" />
+                  )}
+                  <span className="relative flex items-center">
+                    <Users className="w-4 h-4 mr-2" />
+                    Clubs ({filteredClubs.length})
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Enhanced Content */}
         {activeTab === "events" ? (
-          <div className="space-y-6">
+          <div className="space-y-8">
             <div className="flex items-center justify-between">
-              <h2 className="text-2xl font-bold text-white">Upcoming Events</h2>
+              <h2 className="text-3xl font-bold bg-gradient-to-r from-white to-gray-300 bg-clip-text text-transparent">
+                Trending Events
+              </h2>
               {user && (
                 <Link href="/dashboard/events">
                   <Button
                     variant="outline"
-                    className="border-pink-500/50 text-pink-400 hover:bg-pink-500/10 hover:border-pink-400 bg-transparent"
+                    className="border-purple-500/50 text-purple-400 hover:bg-purple-500/10 hover:border-purple-400 bg-transparent rounded-xl px-6 py-3 transition-all duration-300 hover:scale-105"
                   >
                     View All Events
+                    <ArrowRight className="w-4 h-4 ml-2" />
                   </Button>
                 </Link>
               )}
             </div>
 
             {filteredEvents.length === 0 ? (
-              <Card className="bg-white/5 border-purple-500/20 backdrop-blur-sm">
-                <CardContent className="p-6 sm:p-12 text-center">
-                  <Calendar className="w-12 h-12 sm:w-16 sm:h-16 text-gray-400 mx-auto mb-4" />
-                  <h3 className="text-lg sm:text-xl font-semibold text-white mb-2">No events found</h3>
-                  <p className="text-gray-400 text-sm sm:text-base">
-                    {searchQuery ? "Try adjusting your search terms" : "Check back later for new events"}
+              <Card className="bg-black/40 border-white/10 backdrop-blur-xl rounded-3xl overflow-hidden">
+                <CardContent className="p-12 text-center">
+                  <div className="w-24 h-24 bg-gradient-to-r from-purple-600/20 to-pink-600/20 rounded-full flex items-center justify-center mx-auto mb-6">
+                    <Calendar className="w-12 h-12 text-purple-400" />
+                  </div>
+                  <h3 className="text-2xl font-semibold text-white mb-3">No events found</h3>
+                  <p className="text-gray-400 text-lg">
+                    {searchQuery ? "Try adjusting your search terms" : "Check back later for exciting new events"}
                   </p>
                 </CardContent>
               </Card>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                 {filteredEvents.map((event) => (
                   <Card
                     key={event.id}
-                    className="bg-white/5 border-purple-500/20 backdrop-blur-sm hover:bg-white/10 transition-all duration-300 group overflow-hidden"
+                    className="group bg-black/40 border-white/10 backdrop-blur-xl rounded-3xl overflow-hidden hover:bg-black/60 transition-all duration-500 hover:scale-105 hover:shadow-2xl hover:shadow-purple-500/25"
                   >
-                    <div className="relative h-48 bg-gradient-to-br from-purple-500/20 to-pink-500/20">
+                    <div className="relative h-64 overflow-hidden">
                       {event.imageUrl ? (
                         <Image
                           src={event.imageUrl || "/placeholder.svg"}
                           alt={event.title}
                           fill
-                          className="object-cover group-hover:scale-105 transition-transform duration-300"
+                          className="object-cover group-hover:scale-110 transition-transform duration-700"
                         />
                       ) : (
-                        <div className="flex items-center justify-center h-full">
-                          <Music className="w-16 h-16 text-purple-400/50" />
+                        <div className="flex items-center justify-center h-full bg-gradient-to-br from-purple-600/30 to-pink-600/30">
+                          <Music className="w-20 h-20 text-white/50" />
                         </div>
                       )}
-                      <div className="absolute top-4 right-4 bg-black/50 backdrop-blur-sm rounded-full px-3 py-1">
-                        <span className="text-pink-400 font-semibold">
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+                      <div className="absolute top-4 right-4">
+                        <Badge className="bg-gradient-to-r from-purple-600 to-pink-600 text-white border-none px-3 py-1 rounded-full font-medium">
                           {event.ticketTypes && event.ticketTypes.length > 0
                             ? `From ₹${Math.min(
                                 ...event.ticketTypes
@@ -410,59 +449,71 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
                               )}`
                             : 'Free'
                           }
-                        </span>
+                        </Badge>
                       </div>
-                    </div>
-                    <CardContent className="p-4 sm:p-6">
-                      <div className="flex items-center gap-2 mb-2">
+                      <div className="absolute bottom-4 left-4 flex items-center gap-2">
                         {event.club.logoUrl && (
                           <Image
                             src={event.club.logoUrl || "/placeholder.svg"}
                             alt={event.club.name}
-                            width={20}
-                            height={20}
-                            className="rounded-full sm:w-6 sm:h-6"
+                            width={32}
+                            height={32}
+                            className="rounded-full border-2 border-white/20"
                           />
                         )}
-                        <span className="text-xs sm:text-sm text-purple-400 font-medium">{event.club.name}</span>
+                        <span className="text-white font-medium">{event.club.name}</span>
                       </div>
-                      <h3 className="text-base sm:text-lg font-semibold text-white mb-2 group-hover:text-pink-300 transition-colors duration-300">
+                    </div>
+                    <CardContent className="p-6">
+                      <h3 className="text-xl font-bold text-white mb-3 group-hover:text-purple-300 transition-colors duration-300">
                         {event.title}
                       </h3>
-                      <div className="space-y-1 sm:space-y-2 mb-3 sm:mb-4">
-                        <div className="flex items-center gap-2 text-xs sm:text-sm text-gray-400">
-                          <Calendar className="w-3 h-3 sm:w-4 sm:h-4" />
+                      <div className="space-y-2 mb-4">
+                        <div className="flex items-center gap-2 text-gray-400">
+                          <Calendar className="w-4 h-4" />
                           <span>{new Date(event.eventDate).toLocaleDateString()}</span>
                         </div>
-                        <div className="flex items-center gap-2 text-xs sm:text-sm text-gray-400">
-                          <Clock className="w-3 h-3 sm:w-4 sm:h-4" />
+                        <div className="flex items-center gap-2 text-gray-400">
+                          <Clock className="w-4 h-4" />
                           <span>{event.startTime}</span>
                         </div>
-                        <div className="flex items-center gap-2 text-xs sm:text-sm text-gray-400">
-                          <MapPin className="w-3 h-3 sm:w-4 sm:h-4" />
+                        <div className="flex items-center gap-2 text-gray-400">
+                          <MapPinIcon className="w-4 h-4" />
                           <span className="truncate">{event.location || event.club.location}</span>
                         </div>
-                        {event.club.musicGenres && event.club.musicGenres.length > 0 && (
-                          <div className="flex items-center gap-2 text-xs sm:text-sm text-gray-400">
-                            <Music className="w-3 h-3 sm:w-4 sm:h-4" />
-                            <span>{event.club.musicGenres[0]}</span>
-                            {event.club.musicGenres.length > 1 && (
-                              <span className="text-xs">+{event.club.musicGenres.length - 1} more</span>
-                            )}
-                          </div>
-                        )}
                       </div>
+                      {event.club.musicGenres && event.club.musicGenres.length > 0 && (
+                        <div className="flex flex-wrap gap-2 mb-4">
+                          {event.club.musicGenres.slice(0, 2).map((genre) => (
+                            <Badge
+                              key={genre}
+                              variant="secondary"
+                              className="bg-purple-600/20 text-purple-300 border-purple-500/30 rounded-full text-xs"
+                            >
+                              {genre}
+                            </Badge>
+                          ))}
+                          {event.club.musicGenres.length > 2 && (
+                            <Badge
+                              variant="secondary"
+                              className="bg-gray-600/20 text-gray-400 border-gray-500/30 rounded-full text-xs"
+                            >
+                              +{event.club.musicGenres.length - 2}
+                            </Badge>
+                          )}
+                        </div>
+                      )}
                       {user ? (
                         <Link href={`/dashboard/events/${event.id}`}>
-                          <Button className="w-full bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white transition-all duration-300 transform hover:scale-105 text-sm sm:text-base h-9 sm:h-10">
-                            <Ticket className="w-3 h-3 sm:w-4 sm:h-4 mr-2" />
+                          <Button className="w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white rounded-xl py-3 font-medium transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-purple-500/25">
+                            <Ticket className="w-4 h-4 mr-2" />
                             View Details
                           </Button>
                         </Link>
                       ) : (
                         <Link href="/auth/signup">
-                          <Button className="w-full bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white transition-all duration-300 transform hover:scale-105 text-sm sm:text-base h-9 sm:h-10">
-                            <LogIn className="w-3 h-3 sm:w-4 sm:h-4 mr-2" />
+                          <Button className="w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white rounded-xl py-3 font-medium transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-purple-500/25">
+                            <LogIn className="w-4 h-4 mr-2" />
                             Sign Up to Book
                           </Button>
                         </Link>
@@ -474,105 +525,128 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
             )}
           </div>
         ) : (
-          <div className="space-y-6">
+          <div className="space-y-8">
             <div className="flex items-center justify-between">
-              <h2 className="text-2xl font-bold text-white">Partner Clubs</h2>
+              <h2 className="text-3xl font-bold bg-gradient-to-r from-white to-gray-300 bg-clip-text text-transparent">
+                Featured Clubs
+              </h2>
               {user && (
                 <Link href="/dashboard/clubs">
                   <Button
                     variant="outline"
-                    className="border-pink-500/50 text-pink-400 hover:bg-pink-500/10 hover:border-pink-400 bg-transparent"
+                    className="border-purple-500/50 text-purple-400 hover:bg-purple-500/10 hover:border-purple-400 bg-transparent rounded-xl px-6 py-3 transition-all duration-300 hover:scale-105"
                   >
                     View All Clubs
+                    <ArrowRight className="w-4 h-4 ml-2" />
                   </Button>
                 </Link>
               )}
             </div>
 
             {filteredClubs.length === 0 ? (
-              <Card className="bg-white/5 border-purple-500/20 backdrop-blur-sm">
-                <CardContent className="p-6 sm:p-12 text-center">
-                  <Users className="w-12 h-12 sm:w-16 sm:h-16 text-gray-400 mx-auto mb-4" />
-                  <h3 className="text-lg sm:text-xl font-semibold text-white mb-2">No clubs found</h3>
-                  <p className="text-gray-400 text-sm sm:text-base">
-                    {searchQuery ? "Try adjusting your search terms" : "Check back later for new clubs"}
+              <Card className="bg-black/40 border-white/10 backdrop-blur-xl rounded-3xl overflow-hidden">
+                <CardContent className="p-12 text-center">
+                  <div className="w-24 h-24 bg-gradient-to-r from-purple-600/20 to-pink-600/20 rounded-full flex items-center justify-center mx-auto mb-6">
+                    <Users className="w-12 h-12 text-purple-400" />
+                  </div>
+                  <h3 className="text-2xl font-semibold text-white mb-3">No clubs found</h3>
+                  <p className="text-gray-400 text-lg">
+                    {searchQuery ? "Try adjusting your search terms" : "Discover amazing clubs coming soon"}
                   </p>
                 </CardContent>
               </Card>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
                 {filteredClubs.map((club) => (
                   <Card
                     key={club.id}
-                    className="bg-white/5 border-purple-500/20 backdrop-blur-sm hover:bg-white/10 transition-all duration-300 group overflow-hidden"
+                    className="group bg-black/40 border-white/10 backdrop-blur-xl rounded-3xl overflow-hidden hover:bg-black/60 transition-all duration-500 hover:scale-105 hover:shadow-2xl hover:shadow-purple-500/25"
                   >
-                    <div className="relative h-32 bg-gradient-to-br from-purple-500/20 to-pink-500/20">
+                    <div className="relative h-48 overflow-hidden">
                       {club.coverImageUrl ? (
                         <Image
                           src={club.coverImageUrl || "/placeholder.svg"}
                           alt={club.name}
                           fill
-                          className="object-cover group-hover:scale-105 transition-transform duration-300"
+                          className="object-cover group-hover:scale-110 transition-transform duration-700"
                         />
                       ) : (
-                        <div className="flex items-center justify-center h-full">
-                          <Users className="w-12 h-12 text-purple-400/50" />
+                        <div className="flex items-center justify-center h-full bg-gradient-to-br from-purple-600/30 to-pink-600/30">
+                          <Users className="w-16 h-16 text-white/50" />
                         </div>
                       )}
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
                       {club.isVerified && (
-                        <div className="absolute top-2 right-2 bg-green-500 rounded-full p-1">
-                          <Star className="w-3 h-3 text-white" />
+                        <div className="absolute top-4 right-4">
+                          <div className="bg-green-500 rounded-full p-2 shadow-lg">
+                            <Star className="w-4 h-4 text-white" />
+                          </div>
                         </div>
                       )}
-                    </div>
-                    <CardContent className="p-3 sm:p-4">
-                      <div className="flex items-center gap-2 mb-2">
+                      <div className="absolute bottom-4 left-4 flex items-center gap-2">
                         {club.logoUrl && (
                           <Image
                             src={club.logoUrl || "/placeholder.svg"}
                             alt={club.name}
-                            width={20}
-                            height={20}
-                            className="rounded-full sm:w-6 sm:h-6"
+                            width={32}
+                            height={32}
+                            className="rounded-full border-2 border-white/20"
                           />
                         )}
-                        <h3 className="text-base sm:text-lg font-semibold text-white group-hover:text-pink-300 transition-colors duration-300 truncate">
-                          {club.name}
-                        </h3>
                       </div>
-                      <div className="flex items-center gap-2 text-xs sm:text-sm text-gray-400 mb-3">
-                        <MapPin className="w-3 h-3 sm:w-4 sm:h-4 flex-shrink-0" />
-                        <span className="truncate">{club.location}</span>
+                    </div>
+                    <CardContent className="p-6">
+                      <h3 className="text-lg font-bold text-white mb-2 group-hover:text-purple-300 transition-colors duration-300">
+                        {club.name}
+                      </h3>
+                      <div className="flex items-center gap-2 text-gray-400 mb-3">
+                        <MapPin className="w-4 h-4 flex-shrink-0" />
+                        <span className="truncate text-sm">{club.location}</span>
                       </div>
+                      {club.description && (
+                        <p className="text-gray-400 text-sm mb-3 line-clamp-2">
+                          {club.description}
+                        </p>
+                      )}
                       {club.musicGenres && club.musicGenres.length > 0 && (
-                        <div className="flex flex-wrap gap-1 mb-3">
+                        <div className="flex flex-wrap gap-1 mb-4">
                           {club.musicGenres.slice(0, 2).map((genre) => (
-                            <span
+                            <Badge
                               key={genre}
-                              className="px-2 py-1 bg-purple-500/20 text-purple-300 text-xs rounded-full"
+                              variant="secondary"
+                              className="bg-purple-600/20 text-purple-300 border-purple-500/30 rounded-full text-xs"
                             >
                               {genre}
-                            </span>
+                            </Badge>
                           ))}
+                          {club.musicGenres.length > 2 && (
+                            <Badge
+                              variant="secondary"
+                              className="bg-gray-600/20 text-gray-400 border-gray-500/30 rounded-full text-xs"
+                            >
+                              +{club.musicGenres.length - 2}
+                            </Badge>
+                          )}
                         </div>
                       )}
                       {user ? (
                         <Link href={`/dashboard/clubs/${club.id}`}>
                           <Button
                             variant="outline"
-                            className="w-full border-purple-500/50 text-purple-400 hover:bg-purple-500/10 hover:border-purple-400 bg-transparent text-sm h-8 sm:h-9"
+                            className="w-full border-purple-500/50 text-purple-400 hover:bg-purple-500/10 hover:border-purple-400 bg-transparent rounded-xl py-2 transition-all duration-300 hover:scale-105"
                           >
-                            View Club
+                            <Heart className="w-4 h-4 mr-2" />
+                            Explore Club
                           </Button>
                         </Link>
                       ) : (
                         <Link href="/auth/signup">
                           <Button
                             variant="outline"
-                            className="w-full border-purple-500/50 text-purple-400 hover:bg-purple-500/10 hover:border-purple-400 bg-transparent text-sm h-8 sm:h-9"
+                            className="w-full border-purple-500/50 text-purple-400 hover:bg-purple-500/10 hover:border-purple-400 bg-transparent rounded-xl py-2 transition-all duration-300 hover:scale-105"
                           >
-                            <LogIn className="w-3 h-3 mr-1" />
-                            Sign Up
+                            <LogIn className="w-4 h-4 mr-2" />
+                            Join Now
                           </Button>
                         </Link>
                       )}
@@ -585,36 +659,40 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
         )}
       </main>
 
-      <div className="fixed bottom-0 left-0 right-0 bg-black/90 backdrop-blur-sm border-t border-purple-500/20 md:hidden z-20">
-        <div className="flex">
-          <button
-            onClick={() => setActiveTab("events")}
-            className={`flex-1 py-4 px-6 flex flex-col items-center gap-1 transition-all duration-300 ${
-              activeTab === "events"
-                ? "text-pink-400 bg-gradient-to-t from-pink-500/10 to-transparent"
-                : "text-gray-400 hover:text-white"
-            }`}
-          >
-            <Calendar className="w-5 h-5" />
-            <span className="text-xs font-medium">Events</span>
-            <span className="text-xs opacity-75">({filteredEvents.length})</span>
-          </button>
-          <button
-            onClick={() => setActiveTab("clubs")}
-            className={`flex-1 py-4 px-6 flex flex-col items-center gap-1 transition-all duration-300 ${
-              activeTab === "clubs"
-                ? "text-pink-400 bg-gradient-to-t from-pink-500/10 to-transparent"
-                : "text-gray-400 hover:text-white"
-            }`}
-          >
-            <Users className="w-5 h-5" />
-            <span className="text-xs font-medium">Clubs</span>
-            <span className="text-xs opacity-75">({filteredClubs.length})</span>
-          </button>
+      {/* Enhanced Mobile Bottom Navigation */}
+      <div className="fixed bottom-0 left-0 right-0 lg:hidden z-30">
+        <div className="bg-black/90 backdrop-blur-xl border-t border-white/10">
+          <div className="flex">
+            <button
+              onClick={() => setActiveTab("events")}
+              className={`flex-1 py-4 px-6 flex flex-col items-center gap-1 transition-all duration-300 ${
+                activeTab === "events"
+                  ? "text-purple-400 bg-gradient-to-t from-purple-500/10 to-transparent"
+                  : "text-gray-400 hover:text-white"
+              }`}
+            >
+              <Calendar className="w-5 h-5" />
+              <span className="text-xs font-medium">Events</span>
+              <span className="text-xs opacity-75">({filteredEvents.length})</span>
+            </button>
+            <button
+              onClick={() => setActiveTab("clubs")}
+              className={`flex-1 py-4 px-6 flex flex-col items-center gap-1 transition-all duration-300 ${
+                activeTab === "clubs"
+                  ? "text-purple-400 bg-gradient-to-t from-purple-500/10 to-transparent"
+                  : "text-gray-400 hover:text-white"
+              }`}
+            >
+              <Users className="w-5 h-5" />
+              <span className="text-xs font-medium">Clubs</span>
+              <span className="text-xs opacity-75">({filteredClubs.length})</span>
+            </button>
+          </div>
         </div>
       </div>
 
-      <div className="h-20 md:hidden" />
+      {/* Spacer for mobile navigation */}
+      <div className="h-20 lg:hidden" />
     </div>
   )
 }

@@ -4,15 +4,32 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Loader2, UserPlus } from "lucide-react"
+import { Label } from "@/components/ui/label"
+import { Card, CardContent } from "@/components/ui/card"
+import { Separator } from "@/components/ui/separator"
+import { 
+  Loader2, 
+  UserPlus, 
+  User, 
+  Mail, 
+  Lock, 
+  Eye, 
+  EyeOff,
+  Sparkles,
+  CheckCircle,
+  ArrowRight,
+  Chrome
+} from "lucide-react"
 import Link from "next/link"
-import Image from "next/image"
+import { signIn } from "next-auth/react"
 
 export default function SignUpForm() {
   const router = useRouter()
   const [isLoading, setIsLoading] = useState(false)
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false)
   const [error, setError] = useState("")
   const [success, setSuccess] = useState("")
+  const [showPassword, setShowPassword] = useState(false)
   const [formData, setFormData] = useState({
     fullName: "",
     email: "",
@@ -37,7 +54,7 @@ export default function SignUpForm() {
       const data = await response.json()
 
       if (response.ok) {
-        setSuccess("Account created successfully! You can now sign in.")
+        setSuccess("Account created successfully! Redirecting to sign in...")
         setTimeout(() => {
           router.push("/auth/login")
         }, 2000)
@@ -51,6 +68,17 @@ export default function SignUpForm() {
     }
   }
 
+  const handleGoogleSignIn = async () => {
+    setIsGoogleLoading(true);
+    try {
+      await signIn('google', { callbackUrl: '/dashboard' });
+    } catch (error) {
+      setError('Google sign in failed. Please try again.');
+    } finally {
+      setIsGoogleLoading(false);
+    }
+  };
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData(prev => ({
       ...prev,
@@ -58,113 +86,235 @@ export default function SignUpForm() {
     }))
   }
 
+  const getPasswordStrength = (password: string) => {
+    let strength = 0
+    if (password.length >= 8) strength++
+    if (/[A-Z]/.test(password)) strength++
+    if (/[a-z]/.test(password)) strength++
+    if (/[0-9]/.test(password)) strength++
+    if (/[^A-Za-z0-9]/.test(password)) strength++
+    return strength
+  }
+
+  const passwordStrength = getPasswordStrength(formData.password)
+  const strengthLabels = ['Very Weak', 'Weak', 'Fair', 'Good', 'Strong']
+  const strengthColors = ['bg-red-500', 'bg-orange-500', 'bg-yellow-500', 'bg-blue-500', 'bg-green-500']
+
   return (
     <div className="w-full max-w-md space-y-8">
-      {/* Logo */}
-      <div className="text-center">
-        <div className="relative group mb-6">
-          <div className="absolute inset-0 bg-gradient-to-r from-pink-500 to-purple-500 rounded-full blur-xl opacity-30 group-hover:opacity-50 transition-opacity duration-300" />
-          <Image
-            src="/stag-it-logo-transparent.png"
-            alt="Stag-It Logo"
-            width={200}
-            height={120}
-            className="mx-auto hover:scale-110 transition-all duration-500 relative z-10 drop-shadow-2xl"
-            priority
-          />
+      {/* Enhanced Header */}
+      <div className="text-center space-y-4">
+       
+        <div className="space-y-2">
+          
+          <p className="text-gray-400 text-lg">
+            Create your account and start exploring amazing clubs
+          </p>
         </div>
-        <h1 className="text-4xl font-semibold tracking-tight text-white mb-2">Join Stag-It</h1>
-        <p className="text-lg text-gray-400">Create your account and start partying</p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-6">
-        {error && (
-          <div className="bg-red-500/10 border border-red-500/50 text-red-400 px-4 py-3 rounded-lg animate-bounce-in">
-            {error}
-          </div>
-        )}
+      {/* Enhanced Form */}
+      <Card className="bg-black/40 border-white/10 backdrop-blur-xl rounded-3xl overflow-hidden shadow-2xl">
+        <CardContent className="p-8">
+          <form onSubmit={handleSubmit} className="space-y-6">
+            {error && (
+              <div className="bg-red-500/10 border border-red-500/20 text-red-400 px-4 py-3 rounded-xl animate-slide-up backdrop-blur-sm">
+                <div className="flex items-center gap-2">
+                  <div className="w-2 h-2 bg-red-400 rounded-full animate-pulse" />
+                  {error}
+                </div>
+              </div>
+            )}
 
-        {success && (
-          <div className="bg-green-500/10 border border-green-500/50 text-green-400 px-4 py-3 rounded-lg animate-bounce-in">
-            {success}
-          </div>
-        )}
+            {success && (
+              <div className="bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 px-4 py-3 rounded-xl animate-slide-up backdrop-blur-sm">
+                <div className="flex items-center gap-2">
+                  <CheckCircle className="w-4 h-4" />
+                  {success}
+                </div>
+              </div>
+            )}
 
-        <div className="space-y-4">
-          <div className="space-y-2">
-            <label htmlFor="fullName" className="block text-sm font-medium text-gray-300">
-              Full Name
-            </label>
-            <Input
-              id="fullName"
-              name="fullName"
-              type="text"
-              value={formData.fullName}
-              onChange={handleChange}
-              placeholder="Your full name"
-              required
-              className="bg-white/10 border-purple-500/50 text-white placeholder:text-gray-400 h-12 rounded-lg backdrop-blur-sm focus:border-pink-400 focus:ring-2 focus:ring-pink-400/20 transition-all duration-300 hover:bg-white/15"
-            />
-          </div>
-          <div className="space-y-2">
-            <label htmlFor="email" className="block text-sm font-medium text-gray-300">
-              Email
-            </label>
-            <Input
-              id="email"
-              name="email"
-              type="email"
-              value={formData.email}
-              onChange={handleChange}
-              placeholder="you@example.com"
-              required
-              className="bg-white/10 border-purple-500/50 text-white placeholder:text-gray-400 h-12 rounded-lg backdrop-blur-sm focus:border-pink-400 focus:ring-2 focus:ring-pink-400/20 transition-all duration-300 hover:bg-white/15"
-            />
-          </div>
-          <div className="space-y-2">
-            <label htmlFor="password" className="block text-sm font-medium text-gray-300">
-              Password
-            </label>
-            <Input
-              id="password"
-              name="password"
-              type="password"
-              value={formData.password}
-              onChange={handleChange}
-              required
-              className="bg-white/10 border-purple-500/50 text-white h-12 rounded-lg backdrop-blur-sm focus:border-pink-400 focus:ring-2 focus:ring-pink-400/20 transition-all duration-300 hover:bg-white/15"
-            />
-          </div>
-        </div>
+            <div className="space-y-5">
+              {/* Full Name Field */}
+              <div className="space-y-2">
+                <Label htmlFor="fullName" className="text-gray-300 font-medium flex items-center gap-2">
+                  <User className="w-4 h-4" />
+                  Full Name
+                </Label>
+                <div className="relative group">
+                  <div className="absolute inset-0 bg-gradient-to-r from-purple-600/20 to-pink-600/20 rounded-xl blur-lg group-hover:blur-xl transition-all duration-300 opacity-0 group-hover:opacity-100" />
+                  <Input
+                    id="fullName"
+                    name="fullName"
+                    type="text"
+                    value={formData.fullName}
+                    onChange={handleChange}
+                    placeholder="Your full name"
+                    required
+                    disabled={isLoading}
+                    className="relative bg-white/5 border-white/20 text-white placeholder:text-gray-400 h-14 rounded-xl backdrop-blur-sm focus:border-purple-400 focus:ring-2 focus:ring-purple-400/20 transition-all duration-300 hover:bg-white/10 text-lg px-4"
+                  />
+                </div>
+              </div>
 
-        <Button
-          type="submit"
-          disabled={isLoading}
-          className="w-full bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white py-6 text-lg font-medium rounded-full h-[60px] transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-pink-500/50"
-        >
-          {isLoading ? (
-            <>
-              <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-              Creating account...
-            </>
-          ) : (
-            <>
-              <UserPlus className="mr-2 h-5 w-5" />
-              Create Account
-            </>
-          )}
-        </Button>
+              {/* Email Field */}
+              <div className="space-y-2">
+                <Label htmlFor="email" className="text-gray-300 font-medium flex items-center gap-2">
+                  <Mail className="w-4 h-4" />
+                  Email Address
+                </Label>
+                <div className="relative group">
+                  <div className="absolute inset-0 bg-gradient-to-r from-purple-600/20 to-pink-600/20 rounded-xl blur-lg group-hover:blur-xl transition-all duration-300 opacity-0 group-hover:opacity-100" />
+                  <Input
+                    id="email"
+                    name="email"
+                    type="email"
+                    value={formData.email}
+                    onChange={handleChange}
+                    placeholder="you@example.com"
+                    required
+                    disabled={isLoading}
+                    className="relative bg-white/5 border-white/20 text-white placeholder:text-gray-400 h-14 rounded-xl backdrop-blur-sm focus:border-purple-400 focus:ring-2 focus:ring-purple-400/20 transition-all duration-300 hover:bg-white/10 text-lg px-4"
+                  />
+                </div>
+              </div>
 
-        <div className="text-center text-gray-400">
-          Already have an account?{" "}
-          <Link
-            href="/auth/login"
-            className="text-pink-400 hover:text-pink-300 hover:underline transition-colors duration-300"
+              {/* Password Field */}
+              <div className="space-y-2">
+                <Label htmlFor="password" className="text-gray-300 font-medium flex items-center gap-2">
+                  <Lock className="w-4 h-4" />
+                  Password
+                </Label>
+                <div className="relative group">
+                  <div className="absolute inset-0 bg-gradient-to-r from-purple-600/20 to-pink-600/20 rounded-xl blur-lg group-hover:blur-xl transition-all duration-300 opacity-0 group-hover:opacity-100" />
+                  <Input
+                    id="password"
+                    name="password"
+                    type={showPassword ? "text" : "password"}
+                    value={formData.password}
+                    onChange={handleChange}
+                    placeholder="Create a strong password"
+                    required
+                    disabled={isLoading}
+                    className="relative bg-white/5 border-white/20 text-white placeholder:text-gray-400 h-14 rounded-xl backdrop-blur-sm focus:border-purple-400 focus:ring-2 focus:ring-purple-400/20 transition-all duration-300 hover:bg-white/10 text-lg px-4 pr-12"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-white transition-colors duration-200"
+                  >
+                    {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                  </button>
+                </div>
+                
+                {/* Password Strength Indicator */}
+                {formData.password && (
+                  <div className="space-y-2">
+                    <div className="flex gap-1">
+                      {[...Array(5)].map((_, i) => (
+                        <div
+                          key={i}
+                          className={`h-1 flex-1 rounded-full transition-all duration-300 ${
+                            i < passwordStrength 
+                              ? strengthColors[Math.min(passwordStrength - 1, 4)]
+                              : 'bg-gray-600'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <p className={`text-xs ${
+                      passwordStrength >= 4 ? 'text-green-400' : 
+                      passwordStrength >= 3 ? 'text-blue-400' :
+                      passwordStrength >= 2 ? 'text-yellow-400' : 'text-red-400'
+                    }`}>
+                      Password strength: {strengthLabels[Math.min(passwordStrength, 4)] || 'Very Weak'}
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Terms and Conditions */}
+            <div className="text-sm text-gray-400">
+              By creating an account, you agree to our{' '}
+              <Link href="/terms" className="text-purple-400 hover:text-purple-300 transition-colors duration-300 hover:underline">
+                Terms of Service
+              </Link>{' '}
+              and{' '}
+              <Link href="/privacy" className="text-purple-400 hover:text-purple-300 transition-colors duration-300 hover:underline">
+                Privacy Policy
+              </Link>
+            </div>
+
+            {/* Create Account Button */}
+            <Button
+              type="submit"
+              disabled={isLoading || passwordStrength < 2}
+              className="w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white h-14 rounded-xl font-semibold text-lg transition-all duration-300 hover:scale-105 shadow-lg hover:shadow-purple-500/25 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+            >
+              {isLoading ? (
+                <>
+                  <Loader2 className="mr-3 h-5 w-5 animate-spin" />
+                  Creating your account...
+                </>
+              ) : (
+                <>
+                  <UserPlus className="mr-3 h-5 w-5" />
+                  Create Account
+                  <ArrowRight className="ml-2 h-5 w-5" />
+                </>
+              )}
+            </Button>
+
+            {/* Divider */}
+            <div className="relative">
+              <div className="absolute inset-0 flex items-center">
+                <Separator className="w-full border-white/20" />
+              </div>
+              <div className="relative flex justify-center text-sm">
+                <span className="bg-black/40 px-4 text-gray-400 backdrop-blur-sm">
+                  Or continue with
+                </span>
+              </div>
+            </div>
+
+            {/* Google Sign In */}
+            <Button 
+              type="button" 
+              variant="outline" 
+              onClick={handleGoogleSignIn}
+              disabled={isGoogleLoading || isLoading}
+              className="w-full border-white/20 text-white hover:bg-white/10 h-14 rounded-xl backdrop-blur-sm transition-all duration-300 hover:scale-105 hover:border-white/40 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+            >
+              {isGoogleLoading ? (
+                <>
+                  <Loader2 className="mr-3 h-5 w-5 animate-spin" />
+                  Connecting...
+                </>
+              ) : (
+                <>
+                  <Chrome className="mr-3 h-5 w-5" />
+                  Continue with Google
+                </>
+              )}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+
+      {/* Sign In Link */}
+      <div className="text-center">
+        <p className="text-gray-400">
+          Already have an account?{' '}
+          <Link 
+            href="/auth/login" 
+            className="text-purple-400 hover:text-purple-300 font-medium transition-colors duration-300 hover:underline"
           >
-            Sign in
+            Sign in here
           </Link>
-        </div>
-      </form>
+        </p>
+      </div>
     </div>
   )
 }

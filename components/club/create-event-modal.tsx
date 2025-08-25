@@ -167,7 +167,7 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: Cr
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="bg-gray-900 border-gray-800 text-white max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="text-2xl bg-gradient-to-r from-pink-500 to-purple-600 bg-clip-text text-transparent">
+          <DialogTitle className="text-2xl bg-gradient-to-r from-blue-400 to-cyan-400 bg-clip-text text-transparent">
             Create New Event
           </DialogTitle>
         </DialogHeader>
@@ -284,7 +284,7 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: Cr
                   type="button"
                   onClick={addTicketType}
                   size="sm"
-                  className="bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700"
+                  className="bg-gradient-to-r from-blue-500 to-cyan-600 hover:from-blue-600 hover:to-cyan-700"
                 >
                   <Plus className="h-4 w-4 mr-2" />
                   Add Type
@@ -366,7 +366,7 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: Cr
             <Button
               type="submit"
               disabled={loading}
-              className="flex-1 bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700"
+              className="flex-1 bg-gradient-to-r from-blue-500 to-cyan-600 hover:from-blue-600 hover:to-cyan-700"
             >
               {loading ? "Creating..." : "Create Event"}
             </Button>

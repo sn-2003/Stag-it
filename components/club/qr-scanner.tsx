@@ -148,7 +148,7 @@ export function QRScanner({ clubId }: QRScannerProps) {
       <Card className="bg-gray-900/50 border-gray-800">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <QrCode className="h-5 w-5 text-pink-500" />
+            <QrCode className="h-5 w-5 text-blue-400" />
             QR Code Scanner
           </CardTitle>
         </CardHeader>
@@ -161,7 +161,7 @@ export function QRScanner({ clubId }: QRScannerProps) {
               <div className="space-y-2">
                 <Button
                   onClick={startCamera}
-                  className="w-full bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700"
+                  className="w-full bg-gradient-to-r from-blue-500 to-cyan-600 hover:from-blue-600 hover:to-cyan-700"
                 >
                   <Camera className="h-4 w-4 mr-2" />
                   Start Scanning
@@ -180,11 +180,11 @@ export function QRScanner({ clubId }: QRScannerProps) {
               <div className="relative">
                 <video ref={videoRef} autoPlay playsInline className="w-full h-64 bg-black rounded-lg object-cover" />
                 <canvas ref={canvasRef} className="hidden" />
-                <div className="absolute inset-0 border-2 border-pink-500 rounded-lg pointer-events-none">
-                  <div className="absolute top-4 left-4 w-8 h-8 border-l-4 border-t-4 border-pink-500"></div>
-                  <div className="absolute top-4 right-4 w-8 h-8 border-r-4 border-t-4 border-pink-500"></div>
-                  <div className="absolute bottom-4 left-4 w-8 h-8 border-l-4 border-b-4 border-pink-500"></div>
-                  <div className="absolute bottom-4 right-4 w-8 h-8 border-r-4 border-b-4 border-pink-500"></div>
+                <div className="absolute inset-0 border-2 border-blue-400 rounded-lg pointer-events-none">
+                  <div className="absolute top-4 left-4 w-8 h-8 border-l-4 border-t-4 border-blue-400"></div>
+                  <div className="absolute top-4 right-4 w-8 h-8 border-r-4 border-t-4 border-blue-400"></div>
+                  <div className="absolute bottom-4 left-4 w-8 h-8 border-l-4 border-b-4 border-blue-400"></div>
+                  <div className="absolute bottom-4 right-4 w-8 h-8 border-r-4 border-b-4 border-blue-400"></div>
                 </div>
               </div>
               <div className="text-center">
@@ -228,17 +228,17 @@ export function QRScanner({ clubId }: QRScannerProps) {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
                       <div className="space-y-2">
                         <div className="flex items-center gap-2">
-                          <User className="h-4 w-4 text-pink-500" />
+                          <User className="h-4 w-4 text-blue-400" />
                           <span className="font-medium">{result.ticket.userName}</span>
                         </div>
                         <div className="flex items-center gap-2">
-                          <Calendar className="h-4 w-4 text-pink-500" />
+                          <Calendar className="h-4 w-4 text-blue-400" />
                           <span>{result.ticket.eventTitle}</span>
                         </div>
                       </div>
                       <div className="space-y-2">
                         <div className="flex items-center gap-2">
-                          <Clock className="h-4 w-4 text-pink-500" />
+                          <Clock className="h-4 w-4 text-blue-400" />
                           <span>{formatDateTime(result.ticket.eventDate, result.ticket.eventTime)}</span>
                         </div>
                         <div className="text-gray-400">Phone: {result.ticket.userPhone}</div>
@@ -269,7 +269,7 @@ export function QRScanner({ clubId }: QRScannerProps) {
                   setResult(null)
                   if (!isScanning) startCamera()
                 }}
-                className="w-full bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700"
+                className="w-full bg-gradient-to-r from-blue-500 to-cyan-600 hover:from-blue-600 hover:to-cyan-700"
               >
                 Scan Next Ticket
               </Button>

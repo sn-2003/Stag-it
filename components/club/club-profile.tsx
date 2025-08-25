@@ -160,7 +160,7 @@ export function ClubProfile({ club }: ClubProfileProps) {
           className={
             editing
               ? "border-gray-700 hover:bg-gray-800"
-              : "bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700"
+              : "bg-gradient-to-r from-blue-500 to-cyan-600 hover:from-blue-600 hover:to-cyan-700"
           }
         >
           <Settings className="h-4 w-4 mr-2" />
@@ -202,7 +202,7 @@ export function ClubProfile({ club }: ClubProfileProps) {
         <CardHeader>
           <div className="flex items-center justify-between">
             <CardTitle className="flex items-center gap-2">
-              <Settings className="h-5 w-5 text-pink-500" />
+              <Settings className="h-5 w-5 text-blue-400" />
               Club Information
             </CardTitle>
             {getVerificationBadge()}
@@ -323,7 +323,7 @@ export function ClubProfile({ club }: ClubProfileProps) {
                 <Button
                   type="submit"
                   disabled={loading}
-                  className="flex-1 bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700"
+                  className="flex-1 bg-gradient-to-r from-blue-500 to-cyan-600 hover:from-blue-600 hover:to-cyan-700"
                 >
                   {loading ? "Saving..." : "Save Changes"}
                 </Button>
@@ -348,23 +348,23 @@ export function ClubProfile({ club }: ClubProfileProps) {
                 </div>
                 <div className="space-y-4">
                   <div className="flex items-center gap-2">
-                    <MapPin className="h-4 w-4 text-pink-500" />
+                    <MapPin className="h-4 w-4 text-blue-400" />
                     <div>
                       <p className="text-sm">{club.address}</p>
                       <p className="text-sm text-gray-400">{club.location}</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Phone className="h-4 w-4 text-pink-500" />
+                    <Phone className="h-4 w-4 text-blue-400" />
                     <p className="text-sm">{club.phone}</p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Mail className="h-4 w-4 text-pink-500" />
+                    <Mail className="h-4 w-4 text-blue-400" />
                     <p className="text-sm">{club.email}</p>
                   </div>
                   {club.websiteUrl && (
                     <div className="flex items-center gap-2">
-                      <Globe className="h-4 w-4 text-pink-500" />
+                      <Globe className="h-4 w-4 text-blue-400" />
                       <a
                         href={club.websiteUrl}
                         target="_blank"
