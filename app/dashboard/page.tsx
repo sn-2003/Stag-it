@@ -213,7 +213,6 @@ export default async function DashboardPage() {
     updatedAt: Date;
   }> = [];
   try {
-    console.log('Fetching clubs from database...');
     const clubsData = await prisma.club.findMany({
       take: 50,
       orderBy: { name: 'asc' },
@@ -239,8 +238,6 @@ export default async function DashboardPage() {
       }
     });
     
-    console.log('Raw clubs data from DB:', JSON.stringify(clubsData, null, 2));
-    
     // Transform the data to match the expected Club type
     clubs = clubsData.map((club: any) => ({
       id: club.id,
@@ -263,17 +260,12 @@ export default async function DashboardPage() {
       updatedAt: new Date(club.updatedAt)
     }));
     
-    console.log('Processed clubs data:', JSON.stringify(clubs, null, 2));
   } catch (error) {
     console.error('Error fetching clubs:', error);
     // Return empty array in case of error to prevent page crash
     clubs = [];
   }
 
-  // Debug: Log clubs data before passing to DashboardHome
-  console.log('Clubs data in page.tsx:', JSON.stringify(clubs, null, 2));
-  console.log('Number of clubs:', clubs.length);
-  
   // Ensure we have valid data before rendering
   if (!events || !clubs) {
     return <div>Loading...</div>

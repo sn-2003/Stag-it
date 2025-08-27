@@ -24,8 +24,8 @@ export async function middleware(request: NextRequest) {
   // Get the session token
   const session = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET })
   
-  // If there's no session and the user is trying to access a protected route
-  if (!session && !pathname.startsWith('/auth')) {
+  // If there's no session and the user is trying to access a protected route (except dashboard and root)
+  if (!session && !pathname.startsWith('/auth') && !pathname.startsWith('/dashboard') && pathname !== '/') {
     const url = new URL('/auth/login', request.url)
     url.searchParams.set('callbackUrl', pathname)
     return NextResponse.redirect(url)
