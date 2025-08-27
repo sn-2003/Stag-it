@@ -11,7 +11,7 @@ export default async function DashboardPage() {
   // Only fetch profile if user is authenticated
   if (session?.user) {
     profile = await prisma.user.findUnique({
-      where: { id: session.user.id },
+      where: { email: session.user.email },
       select: {
         id: true,
         name: true,
@@ -131,7 +131,7 @@ export default async function DashboardPage() {
   `
 
   // Transform the raw query result to match the Event[] type
-  const events = rawEvents.map(event => {
+  const events = rawEvents.map((event: any) => {
     const transformed: Event = {
       id: event.id,
       title: event.title,
@@ -155,7 +155,7 @@ export default async function DashboardPage() {
         createdAt: new Date(event.club.createdAt),
         updatedAt: new Date(event.club.updatedAt)
       },
-      ticketTypes: (event.ticketTypes || []).map(ticketType => ({
+      ticketTypes: (event.ticketTypes || []).map((ticketType: any) => ({
         id: ticketType.id,
         name: ticketType.name,
         description: ticketType.description,
@@ -222,7 +222,7 @@ export default async function DashboardPage() {
     console.log('Raw clubs data from DB:', JSON.stringify(clubsData, null, 2));
     
     // Transform the data to match the expected Club type
-    clubs = clubsData.map(club => ({
+    clubs = clubsData.map((club: any) => ({
       id: club.id,
       name: club.name,
       description: club.description,
