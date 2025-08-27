@@ -4,7 +4,7 @@ import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { MapPin, Phone, Mail, Globe, Instagram, Facebook, Twitter, Calendar, Users } from "lucide-react"
+import { MapPin, Phone, Mail, Globe, Instagram, Calendar, Users } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
 
@@ -187,28 +187,46 @@ export default async function ClubDetailsPage({ params }: { params: { id: string
                   
                   {club.events.length > 0 ? (
                     <div className="space-y-4">
-                      {club.events.map((event) => (
+                      {club.events.map((event: { id: string; title: string; eventDate: string | Date; startTime: string; imageUrl?: string }) => (
                         <Link 
                           key={event.id} 
                           href={`/dashboard/events/${event.id}`}
                           className="block group"
                         >
-                          <div className="p-3 rounded-lg bg-white/5 hover:bg-white/10 transition-colors border border-white/5 group-hover:border-purple-500/30">
-                            <div className="flex items-center justify-between">
-                              <div>
-                                <h3 className="font-medium text-white group-hover:text-purple-300 transition-colors">
-                                  {event.title}
-                                </h3>
-                                <div className="flex items-center gap-2 text-xs text-gray-400 mt-1">
-                                  <Calendar className="w-3 h-3" />
-                                  <span>{new Date(event.eventDate).toLocaleDateString()}</span>
-                                  <span>•</span>
-                                  <span>{event.startTime}</span>
+                          <div className="p-0 rounded-lg bg-white/5 hover:bg-white/10 transition-colors border border-white/5 group-hover:border-purple-500/30 overflow-hidden">
+                            <div className="flex flex-col sm:flex-row">
+                              <div className="relative w-full sm:w-32 h-32 bg-gradient-to-br from-purple-500/20 to-pink-500/20">
+                                {event.imageUrl ? (
+                                  <Image
+                                    src={event.imageUrl}
+                                    alt={event.title}
+                                    fill
+                                    className="object-cover"
+                                  />
+                                ) : (
+                                  <div className="flex items-center justify-center h-full">
+                                    <Calendar className="w-12 h-12 text-purple-400/50" />
+                                  </div>
+                                )}
+                              </div>
+                              <div className="p-4 flex-1">
+                                <div className="flex flex-col h-full">
+                                  <h3 className="font-medium text-white group-hover:text-purple-300 transition-colors text-lg">
+                                    {event.title}
+                                  </h3>
+                                  <div className="flex items-center gap-2 text-xs text-gray-400 mt-1">
+                                    <Calendar className="w-3 h-3" />
+                                    <span>{new Date(event.eventDate).toLocaleDateString()}</span>
+                                    <span>•</span>
+                                    <span>{event.startTime}</span>
+                                  </div>
                                 </div>
                               </div>
-                              <Button size="sm" className="bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white">
-                                View
-                              </Button>
+                              <div className="p-4 flex items-center">
+                                <Button size="sm" className="bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white">
+                                  View
+                                </Button>
+                              </div>
                             </div>
                           </div>
                         </Link>
