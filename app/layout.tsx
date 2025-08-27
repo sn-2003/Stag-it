@@ -43,7 +43,11 @@ export default function RootLayout({
         `}</style>
       </head>
       <body className={`${GeistSans.variable} ${GeistMono.variable} min-h-screen`}>
-        <SessionProvider>
+        <SessionProvider
+          basePath="/api/auth"
+          refetchInterval={5 * 60} // Refetch session every 5 minutes
+          refetchOnWindowFocus={true}
+        >
           <ThemeProvider
             attribute="class"
             defaultTheme="dark"

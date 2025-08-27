@@ -23,9 +23,22 @@ import {
   Download,
   Share2,
   Settings,
-  BarChart3
+  BarChart3,
+  AlertTriangle
 } from "lucide-react"
 import { CreateEventModal } from "./create-event-modal"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
+import { toast } from "sonner"
 import Image from "next/image"
 
 interface Event {
@@ -63,6 +76,7 @@ export function EventManagement({ clubId }: EventManagementProps) {
   const [searchQuery, setSearchQuery] = useState("")
   const [filterStatus, setFilterStatus] = useState<string>("all")
   const [sortBy, setSortBy] = useState<string>("date")
+  const [isDeleting, setIsDeleting] = useState<string | null>(null)
 
   useEffect(() => {
     fetchEvents()
@@ -166,6 +180,64 @@ export function EventManagement({ clubId }: EventManagementProps) {
   }
 
   const stats = getEventStats()
+
+  const handleEditEvent = (eventId: string) => {
+    // Handle edit event
+    console.log("Edit event:", eventId)
+  }
+
+  const handleDeleteEvent = async (eventId: string) => {
+    if (!eventId) return
+    
+    setIsDeleting(eventId)
+    try {
+      const response = await fetch(`/api/events/${eventId}`, {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        credentials: 'include',
+      })
+
+      if (response.status === 204) {
+        // Remove the event from the list
+        setEvents(prev => prev.filter(event => event.id !== eventId))
+        toast.success('Event deleted successfully')
+        return;
+      }
+
+      // Handle error responses
+      let errorMessage = 'Failed to delete event';
+      try {
+        const errorData = await response.json();
+        errorMessage = errorData.error || errorData.message || errorMessage;
+        
+        // Add more context to the error message if available
+        if (errorData.userId && errorData.ownerId) {
+          errorMessage += ` (User: ${errorData.userId}, Owner: ${errorData.ownerId})`;
+        }
+      } catch (e) {
+        // If response is not JSON, use status text
+        errorMessage = response.statusText || errorMessage;
+      }
+
+      // Handle specific status codes
+      if (response.status === 401) {
+        errorMessage = 'Please sign in to delete events';
+      } else if (response.status === 403) {
+        errorMessage = errorMessage || 'You do not have permission to delete this event';
+      } else if (response.status === 404) {
+        errorMessage = 'Event not found';
+      }
+
+      throw new Error(errorMessage);
+    } catch (error) {
+      console.error('Error deleting event:', error)
+      toast.error(error instanceof Error ? error.message : 'Failed to delete event')
+    } finally {
+      setIsDeleting(null)
+    }
+  }
 
   if (loading) {
     return (
@@ -434,11 +506,12 @@ export function EventManagement({ clubId }: EventManagementProps) {
                   </div>
 
                   {/* Action Buttons */}
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-3 gap-2">
                     <Button
                       size="sm"
                       variant="outline"
                       className="border-white/20 text-white hover:bg-white/10 rounded-xl transition-all duration-300 hover:scale-105"
+                      onClick={() => handleEditEvent(event.id)}
                     >
                       <Edit className="w-4 h-4 mr-2" />
                       Edit
@@ -451,6 +524,46 @@ export function EventManagement({ clubId }: EventManagementProps) {
                       <BarChart3 className="w-4 h-4 mr-2" />
                       Analytics
                     </Button>
+                    <AlertDialog>
+                      <AlertDialogTrigger asChild>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="border-red-500/30 text-red-500 hover:bg-red-500/10 rounded-xl transition-all duration-300 hover:scale-105"
+                          disabled={isDeleting === event.id}
+                        >
+                          {isDeleting === event.id ? (
+                            <div className="h-4 w-4 border-2 border-red-500 border-t-transparent rounded-full animate-spin mx-auto" />
+                          ) : (
+                            <Trash2 className="w-4 h-4 mr-2" />
+                          )}
+                          {isDeleting === event.id ? 'Deleting...' : 'Delete'}
+                        </Button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent className="bg-gray-900 border-gray-800">
+                        <AlertDialogHeader>
+                          <div className="flex items-center gap-2">
+                            <AlertTriangle className="h-5 w-5 text-yellow-500" />
+                            <AlertDialogTitle className="text-white">Delete Event</AlertDialogTitle>
+                          </div>
+                          <AlertDialogDescription className="pt-2 text-gray-300">
+                            Are you sure you want to delete "{event.title}"? This action cannot be undone.
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel className="border-gray-700 text-white hover:bg-gray-800">
+                            Cancel
+                          </AlertDialogCancel>
+                          <AlertDialogAction 
+                            onClick={() => handleDeleteEvent(event.id)}
+                            className="bg-red-600 hover:bg-red-700 text-white"
+                            disabled={isDeleting === event.id}
+                          >
+                            {isDeleting === event.id ? 'Deleting...' : 'Delete Event'}
+                          </AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
                   </div>
                 </CardContent>
               </Card>

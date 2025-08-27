@@ -93,8 +93,16 @@ export default function PaymentModal({
         },
       }
 
+      // Get Razorpay key from environment
+      const razorpayKey = process.env.NEXT_PUBLIC_RAZORPAY_KEY
+      
+      if (!razorpayKey) {
+        throw new Error("Payment gateway configuration error")
+      }
+
       // Create Razorpay instance
       const razorpay = new window.Razorpay({
+        key: razorpayKey,
         ...options,
         handler: async (response: any) => {
           try {
