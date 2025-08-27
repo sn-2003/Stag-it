@@ -4,10 +4,16 @@ import bcrypt from "bcryptjs"
 
 export async function POST(request: NextRequest) {
   try {
-    const { fullName, email, password } = await request.json()
+    const { fullName, email, password, phone } = await request.json()
 
-    if (!fullName || !email || !password) {
+    if (!fullName || !email || !password || !phone) {
       return NextResponse.json({ error: "All fields are required" }, { status: 400 })
+    }
+
+    // Basic phone number validation
+    const phoneRegex = /^\+?[1-9]\d{1,14}$/; // E.164 format
+    if (!phoneRegex.test(phone)) {
+      return NextResponse.json({ error: "Please provide a valid phone number with country code" }, { status: 400 })
     }
 
     // Check if user already exists
@@ -29,6 +35,7 @@ export async function POST(request: NextRequest) {
         password: hashedPassword,
         fullName,
         name: fullName,
+        phone,
       }
     })
 

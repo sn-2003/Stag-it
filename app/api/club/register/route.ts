@@ -8,6 +8,12 @@ export async function POST(request: NextRequest) {
     const body = await request.json()
     const { email, password, clubData } = body
 
+    // Validate phone number format (E.164 format)
+    const phoneRegex = /^\+?[1-9]\d{1,14}$/
+    if (!phoneRegex.test(clubData.phone)) {
+      return NextResponse.json({ error: "Please provide a valid phone number with country code" }, { status: 400 })
+    }
+
     // Check if user already exists
     const existingUser = await prisma.user.findUnique({
       where: { email }
@@ -21,13 +27,14 @@ export async function POST(request: NextRequest) {
     const hashedPassword = await bcrypt.hash(password, 12)
 
     // Create user and club in a transaction
-    const result = await prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx: typeof prisma) => {
       const user = await tx.user.create({
         data: {
           email,
           password: hashedPassword,
           fullName: clubData.name,
           name: clubData.name,
+          phone: clubData.phone, // Store phone number with user
           isClubOwner: true,
         }
       })

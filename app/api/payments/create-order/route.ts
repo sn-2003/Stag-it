@@ -78,6 +78,14 @@ export async function POST(request: NextRequest) {
         paymentStatus: "PENDING",
         razorpayOrderId: orderId,
         paymentMethod: "razorpay",
+        user: {
+          connect: { id: userId }
+        },
+        ...(eventId && {
+          event: {
+            connect: { id: eventId }
+          }
+        })
       }
     })
 

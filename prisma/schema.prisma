@@ -124,12 +124,34 @@ model Event {
   createdAt            DateTime    @default(now())
   updatedAt            DateTime    @updatedAt
 
-  club                 Club        @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  club                 Club              @relation(fields: [clubId], references: [id], onDelete: Cascade)
   ticketTypes          TicketType[]
   tickets              Ticket[]
   payments             Payment[]
+  categories           EventCategory[]
 
   @@map("events")
+}
+
+model Category {
+  id          String          @id @default(cuid())
+  name        String          @unique
+  description String?
+  events      EventCategory[]
+  
+  @@map("categories")
+}
+
+model EventCategory {
+  eventId     String
+  categoryId  String
+  assignedAt  DateTime @default(now())
+  
+  event       Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  category    Category  @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  
+  @@id([eventId, categoryId])
+  @@map("event_categories")
 }
 
 model TicketType {

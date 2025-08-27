@@ -99,6 +99,21 @@ export default async function DashboardPage() {
         ),
         '[]'::json
       ) as "ticketTypes",
+      COALESCE(
+        (
+          SELECT json_agg(
+            json_build_object(
+              'id', c.id,
+              'name', c.name,
+              'description', c.description
+            )
+          )
+          FROM "event_categories" ec
+          JOIN "categories" c ON ec."categoryId" = c.id
+          WHERE ec."eventId" = e.id
+        ),
+        '[]'::json
+      ) as "categories",
       json_build_object(
         'id', c.id,
         'name', c.name,
@@ -155,6 +170,11 @@ export default async function DashboardPage() {
         createdAt: new Date(event.club.createdAt),
         updatedAt: new Date(event.club.updatedAt)
       },
+      categories: (event.categories || []).map((category: any) => ({
+        id: category.id,
+        name: category.name,
+        description: category.description
+      })),
       ticketTypes: (event.ticketTypes || []).map((ticketType: any) => ({
         id: ticketType.id,
         name: ticketType.name,

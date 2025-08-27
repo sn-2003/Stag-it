@@ -37,6 +37,7 @@ import { ClubAnalytics } from "./club-analytics"
 import { QRScanner } from "./qr-scanner"
 import { MenuUpload } from "./menu-upload"
 import { RegistrationTracker } from "./registration-tracker"
+import { CreateEventModal } from "./create-event-modal"
 
 interface Club {
   id: string
@@ -83,6 +84,7 @@ export function ClubDashboard({ club }: ClubDashboardProps) {
     totalReviews: 0
   })
   const [loading, setLoading] = useState(true)
+  const [showCreateModal, setShowCreateModal] = useState(false)
 
   useEffect(() => {
     fetchStats()
@@ -238,10 +240,25 @@ export function ClubDashboard({ club }: ClubDashboardProps) {
                 <Settings className="h-4 w-4 mr-2" />
                 Club Settings
               </Button>
-              <Button className="bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white rounded-xl px-6 py-3 font-medium transition-all duration-300 hover:scale-105 shadow-lg hover:shadow-blue-500/25">
+              <Button 
+                onClick={() => setShowCreateModal(true)}
+                className="bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white rounded-xl px-6 py-3 font-medium transition-all duration-300 hover:scale-105 shadow-lg hover:shadow-blue-500/25"
+              >
                 <Plus className="h-4 w-4 mr-2" />
                 Create Event
               </Button>
+              {showCreateModal && (
+                <CreateEventModal
+                  isOpen={showCreateModal}
+                  onClose={() => setShowCreateModal(false)}
+                  clubId={club.id}
+                  onEventCreated={() => {
+                    setShowCreateModal(false)
+                    // Refresh events if needed
+                    fetchStats()
+                  }}
+                />
+              )}
             </div>
           </div>
 

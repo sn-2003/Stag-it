@@ -28,7 +28,7 @@ export default async function EventsPage({
     // Removed date filter to show all events
   }
 
-  // Apply filters
+  // Apply search filter
   const search = Array.isArray(searchParams.search) 
     ? searchParams.search[0] 
     : searchParams.search;
@@ -40,12 +40,22 @@ export default async function EventsPage({
     ];
   }
 
+  // Apply category filter
   const category = Array.isArray(searchParams.category) 
     ? searchParams.category[0] 
     : searchParams.category;
 
   if (category && category !== "all") {
-    whereClause.eventType = category.toUpperCase().replace("-", "_");
+    whereClause.categories = {
+      some: {
+        category: {
+          name: {
+            equals: category,
+            mode: 'insensitive'
+          }
+        }
+      }
+    };
   }
 
   // Fetch events with required fields and club relation
@@ -63,6 +73,16 @@ export default async function EventsPage({
       eventType: true,
       ageRestriction: true,
       imageUrl: true,
+      categories: {
+        select: {
+          category: {
+            select: {
+              id: true,
+              name: true
+            }
+          }
+        }
+      },
       ticketTypes: {
         select: {
           id: true,
@@ -98,7 +118,7 @@ export default async function EventsPage({
   });
 
   // Transform the data to match the EventsListing component's expected format
-  const formattedEvents = events.map((event) => {
+  const formattedEvents = events.map((event: any) => {
     // Safely handle date conversions
     const safeDate = (date: Date | string | null | undefined) => {
       if (!date) return undefined;
@@ -110,10 +130,26 @@ export default async function EventsPage({
       }
     };
 
-    // Convert Decimal to number for ticketPrice
+    // Extract categories
+    const categories = event.categories?.map((cat: any) => ({
+      id: cat.category.id,
+      name: cat.category.name
+    })) || [];
+
+    // Get the first category name for display
+    const category = categories.length > 0 ? categories[0].name : 'General';
+
+    // Get the first music genre from the club's music genres
+    const musicGenre = event.club.musicGenres?.[0] || 'Music';
+
+    // Calculate available tickets
+    const availableTickets = event.maxCapacity 
+      ? event.maxCapacity - (event.currentRegistrations || 0)
+      : null;
+
     // Get the minimum ticket price from ticket types
-    const ticketPrice = event.ticketTypes && event.ticketTypes.length > 0
-      ? Math.min(...event.ticketTypes.map(tt => 
+    const ticketPrice = event.ticketTypes?.length > 0
+      ? Math.min(...event.ticketTypes.map((tt: any) => 
           typeof tt.price === 'object' && 'toNumber' in tt.price 
             ? tt.price.toNumber() 
             : Number(tt.price)
@@ -128,13 +164,17 @@ export default async function EventsPage({
       eventDate: safeDate(event.eventDate) || new Date().toISOString(),
       startTime: safeDate(event.startTime) || new Date().toISOString(),
       endTime: safeDate(event.endTime),
-      ticketPrice: ticketPrice,
+      ticketPrice,
       maxCapacity: event.maxCapacity || 0,
+      availableTickets,
       currentRegistrations: event.currentRegistrations || 0,
       eventType: event.eventType || 'OTHER',
-      ageRestriction: event.ageRestriction || 18, // Default to 18+ if not specified
-      imageUrl: event.imageUrl || undefined,
-      ticketTypes: event.ticketTypes.map(tt => ({
+      ageRestriction: event.ageRestriction || 18,
+      imageUrl: event.imageUrl || '/placeholder-event.jpg',
+      musicGenre,
+      category,
+      categories,
+      ticketTypes: event.ticketTypes?.map((tt: any) => ({
         id: tt.id,
         name: tt.name,
         price: typeof tt.price === 'object' && 'toNumber' in tt.price 
@@ -142,11 +182,11 @@ export default async function EventsPage({
           : Number(tt.price),
         maxQuantity: tt.maxQuantity,
         soldCount: tt.soldCount
-      })),
+      })) || [],
       club: {
         id: event.club.id,
         name: event.club.name,
-        logoUrl: event.club.logoUrl || undefined, // Ensure logoUrl is either string or undefined
+        logoUrl: event.club.logoUrl || undefined,
         location: event.club.location,
         musicGenres: Array.isArray(event.club.musicGenres) ? event.club.musicGenres : [],
         isVerified: event.club.isVerified || false
@@ -154,10 +194,12 @@ export default async function EventsPage({
     };
   });
 
-  // Get user preferences for personalized recommendations
-  const preferences = await prisma.userPreference.findUnique({
-    where: { userId: session.user.id }
-  })
+  // Get user preferences for personalized recommendations if user is authenticated
+  const preferences = session?.user?.id 
+    ? await prisma.userPreference.findUnique({
+        where: { userId: session.user.id }
+      })
+    : null
 
   return (
     <div className="min-h-screen bg-black text-white">

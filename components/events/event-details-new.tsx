@@ -128,6 +128,12 @@ interface Event {
   status?: string;
   dressCode?: string | null;
   musicGenre?: string | null;
+  categories?: Array<{
+    category: {
+      id: string;
+      name: string;
+    };
+  }>;
   ticketTypes?: Array<{
     id: string;
     name: string;
@@ -335,6 +341,27 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
               <div>
                 <h2 className="text-xl font-semibold text-white mb-3">Event Details</h2>
                 <div className="grid md:grid-cols-2 gap-4">
+                  {/* Categories */}
+                  <div className="flex items-start gap-3">
+                    <div className="p-2 bg-purple-500/10 rounded-lg">
+                      <Music className="w-5 h-5 text-purple-400" />
+                    </div>
+                    <div>
+                      <p className="text-sm text-gray-400">Categories</p>
+                      <div className="flex flex-wrap gap-2 mt-1">
+                        {event.categories && event.categories.length > 0 ? (
+                          event.categories.map(({ category }) => (
+                            <span key={category.id} className="px-2 py-1 text-xs rounded-full bg-purple-900/50 text-purple-200">
+                              {category.name}
+                            </span>
+                          ))
+                        ) : (
+                          <span className="text-gray-400">No categories</span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  
                   <div className="flex items-start gap-3">
                     <div className="p-2 bg-purple-500/10 rounded-lg">
                       <Calendar className="w-5 h-5 text-purple-400" />

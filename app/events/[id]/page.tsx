@@ -7,12 +7,17 @@ import EventDetails from '@/components/events/event-details-new'
 export default async function EventPage({ params }: { params: { id: string } }) {
   const session = await getServerSession(authOptions)
   
-  // Get the event with club and ticket types
+  // Get the event with club, ticket types, and categories
   const event = await prisma.event.findUnique({
     where: { id: params.id },
     include: {
       club: true,
       ticketTypes: true,
+      categories: {
+        include: {
+          category: true
+        }
+      },
       _count: {
         select: {
           tickets: true
@@ -32,7 +37,7 @@ export default async function EventPage({ params }: { params: { id: string } }) 
     // Ensure we have all required fields with proper types
     ticketPrice: event.ticketTypes?.[0]?.price ? 
       (typeof event.ticketTypes[0].price === 'number' ? event.ticketTypes[0].price : event.ticketTypes[0].price.toNumber()) : 0,
-    ticketTypes: event.ticketTypes.map(ticketType => ({
+    ticketTypes: event.ticketTypes.map((ticketType: { price: number | { toNumber: () => number }, sold?: number, quantity?: number | null }) => ({
       ...ticketType,
       price: typeof ticketType.price === 'number' ? ticketType.price : ticketType.price.toNumber(),
       soldCount: 'sold' in ticketType ? ticketType.sold as number : 0,
@@ -42,7 +47,14 @@ export default async function EventPage({ params }: { params: { id: string } }) 
     club: {
       ...event.club,
       logoUrl: event.club.logoUrl || undefined
-    }
+    },
+    // Include categories
+    categories: event.categories.map((cat: { category: { id: string, name: string } }) => ({
+      category: {
+        id: cat.category.id,
+        name: cat.category.name
+      }
+    }))
   }
 
   // Check if the current user already has a ticket

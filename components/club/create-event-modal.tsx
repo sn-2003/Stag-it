@@ -41,14 +41,16 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: Cr
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
   const [eventImageUrl, setEventImageUrl] = useState<string>("")
+  const [eventImageFile, setEventImageFile] = useState<File | null>(null)
   const [formData, setFormData] = useState({
     title: "",
     description: "",
     date: "",
     time: "",
     capacity: "",
-    category: "",
+    categories: [] as string[],
   })
+  const [newCategory, setNewCategory] = useState("")
   const [ticketTypes, setTicketTypes] = useState<TicketType[]>([
     { name: "Stag", description: "Single entry", price: "", maxQuantity: "" },
     { name: "Couple", description: "Entry for two", price: "", maxQuantity: "" },
@@ -56,25 +58,15 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: Cr
 
   const handleImageUpload = async (file: File) => {
     try {
-      const formData = new FormData()
-      formData.append('file', file)
-      formData.append('eventId', 'temp') // We'll update this after event creation
-
-      const response = await fetch('/api/upload/event-image', {
-        method: 'POST',
-        body: formData
-      })
-
-      const result = await response.json()
-
-      if (result.success) {
-        setEventImageUrl(result.imageUrl)
-        return { success: true, url: result.imageUrl }
-      } else {
-        return { success: false, error: result.error }
-      }
+      // Store the file for later upload after event creation
+      setEventImageFile(file)
+      // Create a preview URL for the image
+      const previewUrl = URL.createObjectURL(file)
+      setEventImageUrl(previewUrl)
+      return { success: true, url: previewUrl }
     } catch (error) {
-      return { success: false, error: 'Upload failed' }
+      console.error('Error preparing image:', error)
+      return { success: false, error: 'Failed to process image' }
     }
   }
   const addTicketType = () => {
@@ -92,11 +84,36 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: Cr
     updated[index] = { ...updated[index], [field]: value }
     setTicketTypes(updated)
   }
+  const toggleCategory = (category: string) => {
+    setFormData(prev => ({
+      ...prev,
+      categories: prev.categories.includes(category)
+        ? prev.categories.filter(c => c !== category)
+        : [...prev.categories, category]
+    }))
+  }
+
+  const addCustomCategory = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (newCategory.trim() && !formData.categories.includes(newCategory.trim())) {
+      setFormData(prev => ({
+        ...prev,
+        categories: [...prev.categories, newCategory.trim()]
+      }))
+      setNewCategory("")
+    }
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
     setError("")
 
+    if (formData.categories.length === 0) {
+      setError("Please select at least one category")
+      setLoading(false)
+      return
+    }
     // Validate ticket types
     const validTicketTypes = ticketTypes.filter(tt => tt.name && tt.price)
     if (validTicketTypes.length === 0) {
@@ -104,7 +121,9 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: Cr
       setLoading(false)
       return
     }
+    
     try {
+      // First create the event without the image
       const response = await fetch(`/api/club/${clubId}/events`, {
         method: "POST",
         headers: {
@@ -116,36 +135,71 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: Cr
           eventDate: formData.date,
           startTime: formData.time,
           maxCapacity: parseInt(formData.capacity),
-          eventType: formData.category,
-          imageUrl: eventImageUrl,
-          ticketTypes: validTicketTypes.map(tt => ({
-            name: tt.name,
-            description: tt.description,
-            price: parseFloat(tt.price),
-            maxQuantity: tt.maxQuantity ? parseInt(tt.maxQuantity) : null,
+          eventType: "REGULAR",
+          imageUrl: "", // We'll update this after uploading the image
+          categories: formData.categories,
+          ticketTypes: validTicketTypes.map(ticket => ({
+            name: ticket.name,
+            description: ticket.description,
+            price: parseFloat(ticket.price),
+            maxQuantity: ticket.maxQuantity ? parseInt(ticket.maxQuantity) : null
           })),
         }),
       })
 
-      if (response.ok) {
-        onEventCreated()
-        onClose()
+      // Parse the response only once
+      const result = await response.json()
+      
+      if (!response.ok) {
+        throw new Error(result.error || "Failed to create event")
+      }
+
+      // If we get here, the event was created successfully
+      if (result.event?.id) {
+        // If there's an image to upload, do it now
+        if (eventImageFile) {
+          try {
+            const formData = new FormData()
+            formData.append('file', eventImageFile)
+            formData.append('eventId', result.event.id)
+            
+            const uploadResponse = await fetch('/api/upload/event-image', {
+              method: 'POST',
+              body: formData
+            })
+            
+            if (!uploadResponse.ok) {
+              const errorText = await uploadResponse.text()
+              console.error('Failed to upload event image:', errorText)
+              // Don't fail the whole operation if image upload fails
+            }
+          } catch (uploadError) {
+            console.error('Error uploading event image:', uploadError)
+            // Don't fail the whole operation if image upload fails
+          }
+        }
+        
+        // Clear form and image state
         setFormData({
           title: "",
           description: "",
           date: "",
           time: "",
           capacity: "",
-          category: "",
+          categories: [],
         })
         setEventImageUrl("")
+        setEventImageFile(null)
+        
+        // Close the modal and reset the form
+        onClose()
         setTicketTypes([
           { name: "Stag", description: "Single entry", price: "", maxQuantity: "" },
           { name: "Couple", description: "Entry for two", price: "", maxQuantity: "" },
         ])
-      } else {
-        const data = await response.json()
-        throw new Error(data.error || "Failed to create event")
+        
+        // Notify parent component that event was created
+        onEventCreated()
       }
     } catch (error) {
       console.error("Error creating event:", error)
@@ -171,7 +225,6 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: Cr
             Create New Event
           </DialogTitle>
         </DialogHeader>
-
         <form onSubmit={handleSubmit} className="space-y-6">
           {error && (
             <div className="bg-red-500/10 border border-red-500/50 text-red-400 px-4 py-3 rounded-lg">
@@ -191,23 +244,67 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: Cr
                 className="bg-gray-800 border-gray-700"
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="category">Category *</Label>
-              <Select
-                value={formData.category}
-                onValueChange={(value) => setFormData((prev) => ({ ...prev, category: value }))}
-              >
-                <SelectTrigger className="bg-gray-800 border-gray-700">
-                  <SelectValue placeholder="Select category" />
-                </SelectTrigger>
-                <SelectContent className="bg-gray-800 border-gray-700">
-                  {EVENT_CATEGORIES.map((category) => (
-                    <SelectItem key={category} value={category}>
-                      {category}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+            <div className="space-y-4">
+              <div>
+                <Label>Categories</Label>
+                <div className="space-y-3">
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                    {EVENT_CATEGORIES.map((category) => (
+                      <div key={category} className="flex items-center space-x-2">
+                        <input
+                          type="checkbox"
+                          id={`category-${category}`}
+                          checked={formData.categories.includes(category)}
+                          onChange={() => toggleCategory(category)}
+                          className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                        />
+                        <label htmlFor={`category-${category}`} className="text-sm font-medium text-gray-700">
+                          {category}
+                        </label>
+                      </div>
+                    ))}
+                  </div>
+                  
+                  <div className="flex items-center gap-2 mt-2">
+                    <input
+                      type="text"
+                      value={newCategory}
+                      onChange={(e) => setNewCategory(e.target.value)}
+                      placeholder="Add custom category"
+                      className="flex-1 px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    />
+                    <button
+                      onClick={addCustomCategory}
+                      className="px-3 py-2 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+                    >
+                      Add
+                    </button>
+                  </div>
+                  
+                  {formData.categories.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {formData.categories.map((category) => (
+                        <span 
+                          key={category} 
+                          className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800"
+                        >
+                          {category}
+                          <button
+                            type="button"
+                            onClick={() => toggleCategory(category)}
+                            className="ml-1.5 inline-flex items-center justify-center h-4 w-4 rounded-full text-blue-400 hover:bg-blue-200 hover:text-blue-500 focus:outline-none"
+                          >
+                            <span className="sr-only">Remove category</span>
+                            <svg className="h-2 w-2" stroke="currentColor" fill="none" viewBox="0 0 8 8">
+                              <path strokeLinecap="round" strokeWidth="1.5" d="M1 1l6 6m0-6L1 7" />
+                            </svg>
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
           </div>
 

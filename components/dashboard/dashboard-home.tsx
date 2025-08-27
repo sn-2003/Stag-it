@@ -51,6 +51,12 @@ export interface Club {
   verificationStatus: string
 }
 
+export interface Category {
+  id: string
+  name: string
+  description: string | null
+}
+
 export interface Event {
   id: string
   title: string
@@ -90,6 +96,7 @@ export interface Event {
     createdAt: Date
     updatedAt: Date
   }
+  categories: Category[]
   ticketTypes: Array<{
     id: string
     name: string
@@ -200,6 +207,15 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
                     Profile
                     <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gradient-to-r from-purple-600 to-pink-600 group-hover:w-full transition-all duration-300" />
                   </Link>
+                  {profile?.isClubOwner && (
+                    <Link
+                      href="/club/dashboard"
+                      className="text-gray-300 hover:text-white transition-colors duration-300 relative group flex items-center gap-1"
+                    >
+                      <span>Club Dashboard</span>
+                      <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gradient-to-r from-purple-600 to-pink-600 group-hover:w-full transition-all duration-300" />
+                    </Link>
+                  )}
                 </>
               ) : (
                 <Link
@@ -279,6 +295,16 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
                     >
                       Profile
                     </Link>
+                    {profile?.isClubOwner && (
+                      <Link
+                        href="/club/dashboard"
+                        className="text-gray-300 hover:text-white transition-colors duration-300 p-2 flex items-center gap-2"
+                        onClick={() => setIsMenuOpen(false)}
+                      >
+                        <Users className="w-4 h-4" />
+                        <span>Club Dashboard</span>
+                      </Link>
+                    )}
                   </>
                 ) : (
                   <Link
@@ -472,6 +498,19 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
                           <MapPinIcon className="w-4 h-4" />
                           <span className="truncate">{event.location || event.club.location}</span>
                         </div>
+                        {event.categories && event.categories.length > 0 && (
+                          <div className="flex flex-wrap gap-2 pt-1">
+                            {event.categories.map((category) => (
+                              <Badge 
+                                key={category.id}
+                                variant="outline"
+                                className="text-xs bg-purple-500/10 text-purple-300 border-purple-500/30 hover:bg-purple-500/20"
+                              >
+                                {category.name}
+                              </Badge>
+                            ))}
+                          </div>
+                        )}
                       </div>
                       {event.club.musicGenres && event.club.musicGenres.length > 0 && (
                         <div className="flex flex-wrap gap-2 mb-4">

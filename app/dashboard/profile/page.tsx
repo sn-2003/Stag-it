@@ -11,14 +11,27 @@ export default async function ProfilePage() {
     redirect("/auth/login")
   }
 
-  // Get user profile
+  // Get user profile using email from session
   const profile = await prisma.user.findUnique({
-    where: { id: session.user.id }
+    where: { email: session.user.email },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      image: true,
+      isClubOwner: true,
+      createdAt: true,
+      updatedAt: true
+    }
   })
+
+  if (!profile) {
+    redirect("/auth/login")
+  }
 
   // Get user preferences
   const preferences = await prisma.userPreference.findUnique({
-    where: { userId: session.user.id }
+    where: { userId: profile.id }
   })
 
   return (

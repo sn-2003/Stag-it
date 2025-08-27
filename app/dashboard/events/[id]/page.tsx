@@ -4,6 +4,19 @@ import { prisma } from "@/lib/prisma"
 import { redirect, notFound } from "next/navigation"
 import EventDetails from "@/components/events/event-details"
 
+interface TicketType {
+  id: string
+  name: string
+  description: string | null
+  price: number | string | any // Using any for Prisma.Decimal
+  maxQuantity: number | null
+  isActive: boolean
+  eventId: string
+  createdAt: Date
+  updatedAt: Date
+  [key: string]: any // For any additional properties
+}
+
 export default async function EventDetailsPage({ params }: { params: { id: string } }) {
   const session = await getServerSession(authOptions)
 
@@ -45,9 +58,9 @@ export default async function EventDetailsPage({ params }: { params: { id: strin
   const safeEvent = {
     ...event,
     ticketPrice: event.ticketTypes && event.ticketTypes.length > 0
-      ? Math.min(...event.ticketTypes.map(tt => Number(tt.price)))
+      ? Math.min(...event.ticketTypes.map((tt: TicketType) => Number(tt.price)))
       : 0,
-    ticketTypes: event.ticketTypes?.map(tt => ({
+    ticketTypes: event.ticketTypes?.map((tt: TicketType) => ({
       ...tt,
       price: Number(tt.price)
     })) || [],
@@ -81,10 +94,20 @@ export default async function EventDetailsPage({ params }: { params: { id: strin
     ticketStatus: existingTicket.ticketStatus || 'PENDING'
   } : null
 
-  // Get user profile for registration form
-  const profile = await prisma.user.findUnique({
-    where: { id: session.user.id }
-  })
+  // Get user profile for registration form if user is logged in
+  let profile = null
+  if (session?.user?.id) {
+    profile = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        fullName: true,
+        phone: true
+      }
+    })
+  }
 
   return (
     <div className="min-h-screen bg-black text-white">
