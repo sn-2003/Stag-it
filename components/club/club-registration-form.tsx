@@ -62,6 +62,14 @@ export function ClubRegistrationForm() {
       setError("Please fill in all required fields")
       return false
     }
+    
+    // Phone number validation (E.164 format)
+    const phoneRegex = /^\+?[1-9]\d{1,14}$/; // E.164 format
+    if (!phoneRegex.test(formData.phone)) {
+      setError("Please provide a valid phone number with country code (e.g., +911234567890)")
+      return false
+    }
+    
     if (!formData.agreeTerms || !formData.agreePrivacy) {
       setError("Please agree to the terms and privacy policy")
       return false
@@ -233,10 +241,11 @@ export function ClubRegistrationForm() {
                     <Phone className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
                     <Input
                       id="phone"
+                      type="tel"
                       value={formData.phone}
                       onChange={(e) => handleInputChange("phone", e.target.value)}
                       className="pl-10 bg-white/10 border-blue-500/50 text-white focus:ring-blue-500 focus:border-blue-500"
-                      placeholder="+91 9876543210"
+                      placeholder="+911234567890"
                       required
                     />
                   </div>

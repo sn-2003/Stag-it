@@ -5,10 +5,11 @@ import { getToken } from 'next-auth/jwt'
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
 
-  // Skip middleware for auth and public paths
+  // Skip middleware for auth, public paths, and API routes
   if (
     pathname.startsWith('/_next') ||
     pathname.startsWith('/api/auth') ||
+    pathname.startsWith('/api/club/register') ||
     pathname.startsWith('/auth') ||
     pathname.endsWith('.ico') ||
     pathname.endsWith('.png') ||
@@ -24,8 +25,8 @@ export async function middleware(request: NextRequest) {
   // Get the session token
   const session = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET })
   
-  // If there's no session and the user is trying to access a protected route (except dashboard and root)
-  if (!session && !pathname.startsWith('/auth') && !pathname.startsWith('/dashboard') && pathname !== '/') {
+  // If there's no session and the user is trying to access a protected route (except auth, club auth, dashboard, and root)
+  if (!session && !pathname.startsWith('/auth') && !pathname.startsWith('/club/login') && !pathname.startsWith('/club/register') && !pathname.startsWith('/dashboard') && pathname !== '/') {
     const url = new URL('/auth/login', request.url)
     url.searchParams.set('callbackUrl', pathname)
     return NextResponse.redirect(url)
