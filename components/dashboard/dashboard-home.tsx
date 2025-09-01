@@ -3,7 +3,6 @@
 import { useState } from "react"
 import { useLocation } from "@/hooks/use-location"
 import { LocationSelector } from "@/components/ui/location-selector"
-import { LocationStats } from "./location-stats"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -381,13 +380,6 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
             </div>
           </div>
         </div>
-
-        {/* Location Stats */}
-        {selectedLocation && (
-          <div className="mb-8">
-            <LocationStats selectedLocation={selectedLocation} />
-          </div>
-        )}
 
         {/* Enhanced Tab Navigation */}
         <div className="mb-8">

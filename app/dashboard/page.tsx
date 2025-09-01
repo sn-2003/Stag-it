@@ -32,18 +32,71 @@ export default async function DashboardPage({
   const locationFilter = searchParams.location
 
   // Get upcoming events with all required fields
-  let whereClause = `
+  let query = `
+    SELECT 
+      e.*,
+      COALESCE((
+        SELECT COUNT(*)::int 
+        FROM "tickets" r 
+        WHERE r."eventId" = e.id
+      ), 0) as "currentRegistrations",
+      (
+        SELECT COALESCE(json_agg(
+          json_build_object(
+            'id', tt.id,
+            'name', tt.name,
+            'description', tt.description,
+            'price', tt.price,
+            'maxQuantity', tt."maxQuantity",
+            'soldCount', (SELECT COUNT(*) FROM "tickets" t WHERE t."ticketTypeId" = tt.id)::int,
+            'isActive', tt."isActive",
+            'eventId', tt."eventId",
+            'createdAt', tt."createdAt",
+            'updatedAt', tt."updatedAt"
+          )
+        ), '[]'::json)
+        FROM "ticket_types" tt
+        WHERE tt."eventId" = e.id
+      ) as "ticketTypes",
+      json_build_object(
+        'id', c.id,
+        'name', c.name,
+        'description', c.description,
+        'location', c.location,
+        'address', c.address,
+        'phone', c.phone,
+        'email', c.email,
+        'websiteUrl', c."websiteUrl",
+        'instagramHandle', c."instagramHandle",
+        'logoUrl', c."logoUrl",
+        'coverImageUrl', c."coverImageUrl",
+        'musicGenres', c."musicGenres",
+        'isVerified', c."isVerified",
+        'licenseNumber', c."licenseNumber",
+        'ownerId', c."ownerId",
+        'verificationStatus', c."verificationStatus",
+        'createdAt', c."createdAt",
+        'updatedAt', c."updatedAt"
+      ) as club
+    FROM "events" e
+    JOIN "clubs" c ON e."clubId" = c.id
     WHERE e.status = 'PUBLISHED' 
     AND (e."eventDate" > CURRENT_DATE OR 
          (e."eventDate" = CURRENT_DATE AND 
           (e."startTime" IS NULL OR e."startTime" >= TO_CHAR(CURRENT_TIMESTAMP, 'HH24:MI:SS'))))
   `
   
+  const queryParams: any[] = []
+  
   if (locationFilter) {
-    whereClause += ` AND LOWER(c.location) LIKE LOWER('%${locationFilter}%')`
+    query += ` AND LOWER(c.location) LIKE LOWER($${queryParams.length + 1})`
+    queryParams.push(`%${locationFilter}%`)
   }
 
-  const rawEvents = await prisma.$queryRaw<Array<{
+  query += ` ORDER BY e."eventDate" ASC, e."startTime" ASC LIMIT 6`
+
+  // Execute the query with parameters
+  const rawEvents = await prisma.$queryRawUnsafe<Array<{
     id: string
     title: string
     description: string | null
@@ -93,118 +146,28 @@ export default async function DashboardPage({
       createdAt: Date
       updatedAt: Date
     }
-  }>>`
-    SELECT 
-      e.*,
-      COALESCE(
-        (
-          SELECT json_agg(
-            json_build_object(
-              'id', tt.id,
-              'name', tt.name,
-              'description', tt.description,
-              'price', tt.price,
-              'maxQuantity', tt."maxQuantity",
-              'soldCount', tt."soldCount",
-              'isActive', tt."isActive",
-              'eventId', tt."eventId",
-              'createdAt', tt."createdAt",
-              'updatedAt', tt."updatedAt"
-            ) ORDER BY tt.price ASC
-          )
-          FROM "ticket_types" tt 
-          WHERE tt."eventId" = e.id
-        ),
-        '[]'::json
-      ) as "ticketTypes",
-      COALESCE(
-        (
-          SELECT json_agg(
-            json_build_object(
-              'id', c.id,
-              'name', c.name,
-              'description', c.description
-            )
-          )
-          FROM "event_categories" ec
-          JOIN "categories" c ON ec."categoryId" = c.id
-          WHERE ec."eventId" = e.id
-        ),
-        '[]'::json
-      ) as "categories",
-      json_build_object(
-        'id', c.id,
-        'name', c.name,
-        'description', c.description,
-        'location', c.location,
-        'address', c.address,
-        'phone', c.phone,
-        'email', c.email,
-        'websiteUrl', c."websiteUrl",
-        'instagramHandle', c."instagramHandle",
-        'logoUrl', c."logoUrl",
-        'coverImageUrl', c."coverImageUrl",
-        'musicGenres', c."musicGenres",
-        'isVerified', c."isVerified",
-        'licenseNumber', c."licenseNumber",
-        'ownerId', c."ownerId",
-        'verificationStatus', c."verificationStatus",
-        'createdAt', c."createdAt",
-        'updatedAt', c."updatedAt"
-      ) as club
-    FROM "events" e
-    JOIN "clubs" c ON e."clubId" = c.id
-    ${whereClause}
-    GROUP BY e.id, c.id
-    ORDER BY e."eventDate" ASC, e."startTime" ASC
-    LIMIT 6
-  `
+  }>>(query, ...queryParams)
 
   // Transform the raw query result to match the Event[] type
-  const events = rawEvents.map((event: any) => {
-    const transformed: Event = {
-      id: event.id,
-      title: event.title,
-      description: event.description,
-      eventDate: new Date(event.eventDate),
-      startTime: event.startTime,
-      endTime: event.endTime,
-      status: event.status,
-      eventType: event.eventType,
-      maxCapacity: event.maxCapacity,
-      currentRegistrations: event.currentRegistrations,
-      ageRestriction: event.ageRestriction,
-      dressCode: event.dressCode,
-      musicGenre: event.musicGenre,
-      imageUrl: event.imageUrl,
-      createdAt: new Date(event.createdAt),
-      updatedAt: new Date(event.updatedAt),
-      clubId: event.clubId,
-      club: {
-        ...event.club,
-        createdAt: new Date(event.club.createdAt),
-        updatedAt: new Date(event.club.updatedAt)
-      },
-      categories: (event.categories || []).map((category: any) => ({
-        id: category.id,
-        name: category.name,
-        description: category.description
-      })),
-      ticketTypes: (event.ticketTypes || []).map((ticketType: any) => ({
-        id: ticketType.id,
-        name: ticketType.name,
-        description: ticketType.description,
-        price: typeof ticketType.price === 'number' ? ticketType.price : ticketType.price.toNumber(),
-        maxQuantity: ticketType.maxQuantity,
-        soldCount: ticketType.soldCount,
-        isActive: ticketType.isActive,
-        eventId: ticketType.eventId,
-        createdAt: new Date(ticketType.createdAt),
-        updatedAt: new Date(ticketType.updatedAt)
-      }))
-    };
-    return transformed;
-  });
+  const events: Event[] = rawEvents.map((event: any) => ({
+    ...event,
+    eventDate: new Date(event.eventDate),
+    createdAt: new Date(event.createdAt),
+    updatedAt: new Date(event.updatedAt),
+    club: {
+      ...event.club,
+      createdAt: new Date(event.club.createdAt),
+      updatedAt: new Date(event.club.updatedAt)
+    },
+    ticketTypes: (event.ticketTypes || []).map((ticketType: any) => ({
+      ...ticketType,
+      price: typeof ticketType.price === 'object' && ticketType.price !== null && 'toNumber' in ticketType.price
+        ? ticketType.price.toNumber()
+        : ticketType.price,
+      createdAt: new Date(ticketType.createdAt),
+      updatedAt: new Date(ticketType.updatedAt)
+    }))
+  }))
 
   // Get all clubs with error handling
   let clubs: Array<{
