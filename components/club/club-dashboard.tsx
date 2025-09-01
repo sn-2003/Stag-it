@@ -29,7 +29,8 @@ import {
   MapPin,
   Sparkles,
   Crown,
-  Shield
+  Shield,
+  CreditCard
 } from "lucide-react"
 import { EventManagement } from "./event-management"
 import { ClubProfile } from "./club-profile"
@@ -38,6 +39,7 @@ import { QRScanner } from "./qr-scanner"
 import { MenuUpload } from "./menu-upload"
 import { RegistrationTracker } from "./registration-tracker"
 import { CreateEventModal } from "./create-event-modal"
+import { RazorpayIntegration } from "./razorpay-integration"
 
 interface Club {
   id: string
@@ -156,7 +158,7 @@ export function ClubDashboard({ club }: ClubDashboardProps) {
     <Card className="group bg-gradient-to-br from-black/40 to-black/20 border-white/10 backdrop-blur-xl rounded-2xl overflow-hidden hover:bg-gradient-to-br hover:from-black/60 hover:to-black/40 transition-all duration-500 hover:scale-105 hover:shadow-2xl hover:shadow-blue-500/10">
       <CardContent className="p-6">
         <div className="flex items-center justify-between mb-4">
-          <div className="p-3 rounded-xl bg-gradient-to-br from-blue-500/20 to-cyan-500/20 group-hover:from-blue-500/30 group-hover:to-cyan-500/30 transition-all duration-300">
+          <div className="p-3 rounded-xl bg-gradient-to-br from-blue-500/20 to-cyan-500/20 flex items-center justify-center border border-white/10 backdrop-blur-sm">
             <Icon className="h-6 w-6 text-blue-400" />
           </div>
           {change !== undefined && (
@@ -340,48 +342,33 @@ export function ClubDashboard({ club }: ClubDashboardProps) {
         {/* Enhanced Dashboard Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-8">
           <div className="flex justify-center">
-            <TabsList className="bg-black/40 border border-white/10 backdrop-blur-xl rounded-2xl p-2 grid grid-cols-3 lg:grid-cols-6 gap-2">
-              <TabsTrigger 
-                value="overview" 
-                className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-blue-600 data-[state=active]:to-cyan-600 data-[state=active]:text-white data-[state=active]:shadow-lg rounded-xl px-6 py-3 transition-all duration-300"
-              >
-                <BarChart3 className="h-4 w-4 mr-2" />
-                <span className="hidden lg:inline">Overview</span>
+            <TabsList className="grid w-full grid-cols-6">
+              <TabsTrigger value="overview" className="flex items-center gap-2">
+                <BarChart3 className="h-4 w-4" />
+                Overview
               </TabsTrigger>
-              <TabsTrigger 
-                value="events"
-                className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-blue-600 data-[state=active]:to-cyan-600 data-[state=active]:text-white data-[state=active]:shadow-lg rounded-xl px-6 py-3 transition-all duration-300"
-              >
-                <Calendar className="h-4 w-4 mr-2" />
-                <span className="hidden lg:inline">Events</span>
+              <TabsTrigger value="events" className="flex items-center gap-2">
+                <Calendar className="h-4 w-4" />
+                Events
+                <Badge variant="secondary" className="ml-1">
+                  {stats.totalEvents}
+                </Badge>
               </TabsTrigger>
-              <TabsTrigger 
-                value="registrations"
-                className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-blue-600 data-[state=active]:to-cyan-600 data-[state=active]:text-white data-[state=active]:shadow-lg rounded-xl px-6 py-3 transition-all duration-300"
-              >
-                <Users className="h-4 w-4 mr-2" />
-                <span className="hidden lg:inline">Guests</span>
+              <TabsTrigger value="analytics" className="flex items-center gap-2">
+                <Activity className="h-4 w-4" />
+                Analytics
               </TabsTrigger>
-              <TabsTrigger 
-                value="scanner"
-                className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-blue-600 data-[state=active]:to-cyan-600 data-[state=active]:text-white data-[state=active]:shadow-lg rounded-xl px-6 py-3 transition-all duration-300"
-              >
-                <QrCode className="h-4 w-4 mr-2" />
-                <span className="hidden lg:inline">Scanner</span>
+              <TabsTrigger value="scanner" className="flex items-center gap-2">
+                <QrCode className="h-4 w-4" />
+                Scanner
               </TabsTrigger>
-              <TabsTrigger 
-                value="menu"
-                className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-blue-600 data-[state=active]:to-cyan-600 data-[state=active]:text-white data-[state=active]:shadow-lg rounded-xl px-6 py-3 transition-all duration-300"
-              >
-                <Upload className="h-4 w-4 mr-2" />
-                <span className="hidden lg:inline">Menu</span>
+              <TabsTrigger value="payments" className="flex items-center gap-2">
+                <CreditCard className="h-4 w-4" />
+                Payments
               </TabsTrigger>
-              <TabsTrigger 
-                value="profile"
-                className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-blue-600 data-[state=active]:to-cyan-600 data-[state=active]:text-white data-[state=active]:shadow-lg rounded-xl px-6 py-3 transition-all duration-300"
-              >
-                <Settings className="h-4 w-4 mr-2" />
-                <span className="hidden lg:inline">Settings</span>
+              <TabsTrigger value="profile" className="flex items-center gap-2">
+                <Settings className="h-4 w-4" />
+                Profile
               </TabsTrigger>
             </TabsList>
           </div>
@@ -444,12 +431,16 @@ export function ClubDashboard({ club }: ClubDashboardProps) {
             <EventManagement clubId={club.id} />
           </TabsContent>
 
-          <TabsContent value="registrations" className="space-y-8">
-            <RegistrationTracker clubId={club.id} />
+          <TabsContent value="analytics" className="space-y-8">
+            <ClubAnalytics clubId={club.id} />
           </TabsContent>
 
           <TabsContent value="scanner" className="space-y-8">
             <QRScanner clubId={club.id} />
+          </TabsContent>
+
+          <TabsContent value="payments" className="space-y-8">
+            <RazorpayIntegration clubId={club.id} />
           </TabsContent>
 
           <TabsContent value="menu" className="space-y-8">

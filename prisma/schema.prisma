@@ -95,6 +95,13 @@ model Club {
   isVerified           Boolean           @default(false)
   verificationStatus   VerificationStatus @default(PENDING)
   licenseNumber        String?
+  
+  // Payment Integration
+  razorpay_key_id           String?   @map("razorpay_key_id")
+  razorpay_key_secret       String?   @map("razorpay_key_secret")
+  razorpay_webhook_secret   String?   @map("razorpay_webhook_secret")
+  is_payment_enabled        Boolean   @default(false) @map("is_payment_enabled")
+  
   createdAt            DateTime          @default(now())
   updatedAt            DateTime          @updatedAt
 

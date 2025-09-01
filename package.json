@@ -60,6 +60,7 @@
     "next-themes": "latest",
     "prisma": "^6.14.0",
     "qrcode": "latest",
+    "razorpay": "^2.9.6",
     "react": "^19",
     "react-day-picker": "latest",
     "react-dom": "^19",
