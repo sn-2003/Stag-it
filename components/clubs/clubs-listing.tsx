@@ -124,7 +124,8 @@ export default function ClubsListing({ clubs, searchParams = {} }: ClubsListingP
     updateLocation(location)
     const params = new URLSearchParams()
     if (searchQuery) params.set("search", searchQuery)
-    if (location) params.set("location", location)
+    // Always include location in params, even if empty, to clear previous filters
+    params.set("location", location || '')
     if (selectedGenres.length > 0) params.set("genre", selectedGenres[0])
     router.push(`/dashboard/clubs?${params.toString()}`)
   }
@@ -134,7 +135,8 @@ export default function ClubsListing({ clubs, searchParams = {} }: ClubsListingP
     setSelectedGenres([])
     setSortBy("name")
     updateLocation("")
-    router.push("/dashboard/clubs")
+    // Explicitly clear all URL params
+    router.push("/dashboard/clubs?location=")
   }
 
   return (

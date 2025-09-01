@@ -1,6 +1,7 @@
 import { getServerSession } from "next-auth/next"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
+import { Prisma } from "@prisma/client"
 import { redirect } from "next/navigation"
 import ClubsListing from "@/components/clubs/clubs-listing"
 
@@ -16,12 +17,11 @@ export default async function ClubsPage({
 }: {
   searchParams: SearchParams
 }) {
-  console.log('ClubsPage: Starting')
+  // Ensure searchParams is an object
+  const params = await searchParams || {};
   const session = await getServerSession(authOptions)
-  console.log('Session:', session ? 'Found' : 'Not found')
 
   if (!session?.user) {
-    console.log('No session, redirecting to login')
     redirect("/auth/login")
   }
 
@@ -30,22 +30,30 @@ export default async function ClubsPage({
     isVerified: true // Only show verified clubs
   }
 
-  // Apply location filter
-  const location = Array.isArray(searchParams.location) 
-    ? searchParams.location[0] 
-    : searchParams.location;
+  // Apply location filter with more flexible matching
+  const location = Array.isArray(params.location) 
+    ? params.location[0] 
+    : params.location || '';
 
   if (location) {
-    whereClause.location = {
-      contains: location,
-      mode: 'insensitive'
-    };
+    // Only add location conditions if they don't already exist
+    if (!whereClause.OR) {
+      whereClause.OR = [
+        { location: { contains: location, mode: 'insensitive' } },
+        { 
+          location: { 
+            contains: location.split(' ')[0], // Try just the first word
+            mode: 'insensitive' 
+          } 
+        }
+      ];
+    }
   }
 
   // Apply search filter
-  const search = Array.isArray(searchParams.search) 
-    ? searchParams.search[0] 
-    : searchParams.search;
+  const search = Array.isArray(params.search) 
+    ? params.search[0] 
+    : params.search;
 
   if (search) {
     whereClause.OR = [
@@ -56,9 +64,9 @@ export default async function ClubsPage({
   }
 
   // Apply genre filter
-  const genre = Array.isArray(searchParams.genre) 
-    ? searchParams.genre[0] 
-    : searchParams.genre;
+  const genre = Array.isArray(params.genre) 
+    ? params.genre[0] 
+    : params.genre;
 
   if (genre) {
     whereClause.musicGenres = {
@@ -66,44 +74,74 @@ export default async function ClubsPage({
     };
   }
 
-  // Fetch clubs with events count
-  const clubs = await prisma.club.findMany({
-    where: whereClause,
-    select: {
-      id: true,
-      name: true,
-      description: true,
-      location: true,
-      address: true,
-      phone: true,
-      email: true,
-      websiteUrl: true,
-      instagramHandle: true,
-      logoUrl: true,
-      coverImageUrl: true,
-      musicGenres: true,
-      isVerified: true,
-      capacity: true,
-      createdAt: true,
+  let clubs;
+  if (location) {
+    const locationQuery = `%${location}%`;
+    const rawClubs = await prisma.$queryRaw<Array<any>>`
+      SELECT c.*, 
+        (SELECT COUNT(*)::int FROM "events" e 
+         WHERE e."clubId" = c.id 
+         AND e.status = 'PUBLISHED'
+         AND (e."eventDate" > CURRENT_DATE OR 
+              (e."eventDate" = CURRENT_DATE AND 
+               (e."startTime" IS NULL OR e."startTime" >= TO_CHAR(CURRENT_TIMESTAMP, 'HH24:MI:SS')))
+             )
+        ) as "upcomingEventsCount"
+      FROM "clubs" c
+      WHERE LOWER(c."location") LIKE LOWER(${locationQuery})
+      ORDER BY c."name" ASC
+      LIMIT 50
+    `;
+    
+    // Map the raw results to match the expected Club type
+    clubs = rawClubs.map((club) => ({
+      ...club,
       _count: {
-        select: {
-          events: {
-            where: {
-              eventDate: {
-                gte: new Date()
-              },
-              status: 'PUBLISHED'
+        events: 0 // This will be updated in the UI if needed
+      }
+    }));
+    
+  } else {
+    // If no location filter, use the normal Prisma query
+    clubs = await prisma.club.findMany({
+      where: whereClause,
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        location: true,
+        address: true,
+        phone: true,
+        email: true,
+        websiteUrl: true,
+        instagramHandle: true,
+        logoUrl: true,
+        coverImageUrl: true,
+        musicGenres: true,
+        isVerified: true,
+        capacity: true,
+        createdAt: true,
+        _count: {
+          select: {
+            events: {
+              where: {
+                eventDate: {
+                  gte: new Date()
+                },
+                status: 'PUBLISHED'
+              }
             }
           }
         }
-      }
-    },
-    orderBy: [
-      { isVerified: 'desc' },
-      { name: 'asc' }
-    ],
-    take: 50
-  })
+      },
+      orderBy: [
+        { isVerified: 'desc' },
+        { name: 'asc' }
+      ],
+      take: 50
+    });
+  }
+
 
   return (
     <div className="min-h-screen bg-black text-white">
@@ -118,9 +156,9 @@ export default async function ClubsPage({
         <ClubsListing 
           clubs={clubs} 
           searchParams={{
-            search: searchParams.search as string,
-            location: searchParams.location as string,
-            genre: searchParams.genre as string
+            search: search,
+            location: location,
+            genre: genre
           }}
         />
       </div>
