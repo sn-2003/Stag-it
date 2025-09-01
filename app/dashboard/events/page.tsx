@@ -24,8 +24,22 @@ export default async function EventsPage({
 
   // Build query based on search params
   const whereClause: any = {
-    isActive: true
+    isActive: true,
     // Removed date filter to show all events
+  }
+
+  // Apply location filter
+  const location = Array.isArray(searchParams.location) 
+    ? searchParams.location[0] 
+    : searchParams.location;
+
+  if (location) {
+    whereClause.club = {
+      location: {
+        contains: location,
+        mode: 'insensitive'
+      }
+    };
   }
 
   // Apply search filter
@@ -55,7 +69,17 @@ export default async function EventsPage({
           }
         }
       }
-    };
+    }
+    
+    // Merge with existing club filter if location is also specified
+    if (location) {
+      whereClause.AND = [
+        { club: whereClause.club },
+        { categories: whereClause.categories }
+      ]
+      delete whereClause.club
+      delete whereClause.categories
+    }
   }
 
   // Fetch events with required fields and club relation

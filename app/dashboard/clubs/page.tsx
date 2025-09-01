@@ -2,8 +2,20 @@ import { getServerSession } from "next-auth/next"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { redirect } from "next/navigation"
+import ClubsListing from "@/components/clubs/clubs-listing"
 
-export default async function ClubsPage() {
+interface SearchParams {
+  search?: string;
+  location?: string;
+  genre?: string;
+  [key: string]: string | string[] | undefined;
+}
+
+export default async function ClubsPage({
+  searchParams,
+}: {
+  searchParams: SearchParams
+}) {
   console.log('ClubsPage: Starting')
   const session = await getServerSession(authOptions)
   console.log('Session:', session ? 'Found' : 'Not found')
@@ -13,63 +25,104 @@ export default async function ClubsPage() {
     redirect("/auth/login")
   }
 
-  // Simple test data
-  const testClubs = [
-    {
-      id: '1',
-      name: 'Test Club',
-      location: 'Test Location',
-      description: 'This is a test club',
-      logoUrl: null,
-      musicGenres: ['Test', 'Music'],
+  // Build query based on search params
+  const whereClause: any = {
+    isVerified: true // Only show verified clubs
+  }
+
+  // Apply location filter
+  const location = Array.isArray(searchParams.location) 
+    ? searchParams.location[0] 
+    : searchParams.location;
+
+  if (location) {
+    whereClause.location = {
+      contains: location,
+      mode: 'insensitive'
+    };
+  }
+
+  // Apply search filter
+  const search = Array.isArray(searchParams.search) 
+    ? searchParams.search[0] 
+    : searchParams.search;
+
+  if (search) {
+    whereClause.OR = [
+      { name: { contains: search, mode: 'insensitive' } },
+      { description: { contains: search, mode: 'insensitive' } },
+      { location: { contains: search, mode: 'insensitive' } }
+    ];
+  }
+
+  // Apply genre filter
+  const genre = Array.isArray(searchParams.genre) 
+    ? searchParams.genre[0] 
+    : searchParams.genre;
+
+  if (genre) {
+    whereClause.musicGenres = {
+      has: genre
+    };
+  }
+
+  // Fetch clubs with events count
+  const clubs = await prisma.club.findMany({
+    where: whereClause,
+    select: {
+      id: true,
+      name: true,
+      description: true,
+      location: true,
+      address: true,
+      phone: true,
+      email: true,
+      websiteUrl: true,
+      instagramHandle: true,
+      logoUrl: true,
+      coverImageUrl: true,
+      musicGenres: true,
+      isVerified: true,
+      capacity: true,
+      createdAt: true,
       _count: {
-        events: 5
+        select: {
+          events: {
+            where: {
+              eventDate: {
+                gte: new Date()
+              },
+              status: 'PUBLISHED'
+            }
+          }
+        }
       }
-    }
-  ]
+    },
+    orderBy: [
+      { isVerified: 'desc' },
+      { name: 'asc' }
+    ],
+    take: 50
+  })
 
   return (
-    <div className="min-h-screen bg-black text-white p-6">
-      <div className="max-w-7xl mx-auto">
-        <h1 className="text-3xl font-bold mb-8">Test Clubs</h1>
-        
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {testClubs.map((club) => (
-            <div key={club.id} className="bg-gray-900 rounded-lg overflow-hidden shadow-lg hover:shadow-xl transition-shadow">
-              <div className="p-6">
-                <div className="flex items-center space-x-4 mb-4">
-                  <div className="w-16 h-16 rounded-full bg-gray-800 flex items-center justify-center text-2xl font-bold">
-                    {club.name.charAt(0).toUpperCase()}
-                  </div>
-                  <div>
-                    <h2 className="text-xl font-semibold">{club.name}</h2>
-                    <p className="text-gray-400 text-sm">{club.location}</p>
-                  </div>
-                </div>
-                
-                <p className="text-gray-300 mb-4">{club.description}</p>
-                
-                <div className="flex flex-wrap gap-2 mb-4">
-                  {club.musicGenres?.map((genre: string) => (
-                    <span 
-                      key={genre} 
-                      className="px-2 py-1 bg-purple-900/50 text-purple-200 text-xs rounded-full"
-                    >
-                      {genre}
-                    </span>
-                  ))}
-                </div>
-                
-                <div className="flex justify-between items-center text-sm text-gray-400">
-                  <span>{club._count.events} upcoming events</span>
-                  <button className="text-purple-400 hover:text-purple-300 font-medium">
-                    View Club →
-                  </button>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
+    <div className="min-h-screen bg-black text-white">
+      {/* Background effects */}
+      <div className="fixed inset-0 z-0">
+        <div className="absolute inset-0 bg-gradient-to-br from-purple-900/20 via-black to-pink-900/20" />
+        <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-purple-500/10 rounded-full blur-3xl animate-pulse" />
+        <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-pink-500/10 rounded-full blur-3xl animate-pulse" />
+      </div>
+      
+      <div className="relative z-10">
+        <ClubsListing 
+          clubs={clubs} 
+          searchParams={{
+            search: searchParams.search as string,
+            location: searchParams.location as string,
+            genre: searchParams.genre as string
+          }}
+        />
       </div>
     </div>
   )

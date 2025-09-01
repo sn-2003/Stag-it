@@ -4,7 +4,11 @@ import { prisma } from "@/lib/prisma"
 import { redirect } from "next/navigation"
 import DashboardHome, { Event } from "@/components/dashboard/dashboard-home"
 
-export default async function DashboardPage() {
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: { location?: string }
+}) {
   const session = await getServerSession(authOptions) as any
   let profile = null
   
@@ -24,7 +28,21 @@ export default async function DashboardPage() {
     })
   }
 
+  // Get location filter from search params
+  const locationFilter = searchParams.location
+
   // Get upcoming events with all required fields
+  let whereClause = `
+    WHERE e.status = 'PUBLISHED' 
+    AND (e."eventDate" > CURRENT_DATE OR 
+         (e."eventDate" = CURRENT_DATE AND 
+          (e."startTime" IS NULL OR e."startTime" >= TO_CHAR(CURRENT_TIMESTAMP, 'HH24:MI:SS'))))
+  `
+  
+  if (locationFilter) {
+    whereClause += ` AND LOWER(c.location) LIKE LOWER('%${locationFilter}%')`
+  }
+
   const rawEvents = await prisma.$queryRaw<Array<{
     id: string
     title: string
@@ -136,10 +154,7 @@ export default async function DashboardPage() {
       ) as club
     FROM "events" e
     JOIN "clubs" c ON e."clubId" = c.id
-    WHERE e.status = 'PUBLISHED' 
-    AND (e."eventDate" > CURRENT_DATE OR 
-         (e."eventDate" = CURRENT_DATE AND 
-          (e."startTime" IS NULL OR e."startTime" >= TO_CHAR(CURRENT_TIMESTAMP, 'HH24:MI:SS'))))
+    ${whereClause}
     GROUP BY e.id, c.id
     ORDER BY e."eventDate" ASC, e."startTime" ASC
     LIMIT 6
@@ -213,7 +228,16 @@ export default async function DashboardPage() {
     updatedAt: Date;
   }> = [];
   try {
+    const clubsWhere: any = {}
+    if (locationFilter) {
+      clubsWhere.location = {
+        contains: locationFilter,
+        mode: 'insensitive'
+      }
+    }
+
     const clubsData = await prisma.club.findMany({
+      where: clubsWhere,
       take: 50,
       orderBy: { name: 'asc' },
       select: {

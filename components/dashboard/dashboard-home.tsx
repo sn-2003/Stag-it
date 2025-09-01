@@ -1,6 +1,9 @@
 "use client"
 
 import { useState } from "react"
+import { useLocation } from "@/hooks/use-location"
+import { LocationSelector } from "@/components/ui/location-selector"
+import { LocationStats } from "./location-stats"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -122,22 +125,31 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
   const [activeTab, setActiveTab] = useState<"events" | "clubs">("events")
   const [searchQuery, setSearchQuery] = useState("")
   const [isMenuOpen, setIsMenuOpen] = useState(false)
+  const { selectedLocation, updateLocation, isLoading: locationLoading } = useLocation()
   
-  const filteredEvents = events.filter(
-    (event) =>
-      event.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      event.club.name.toLowerCase().includes(searchQuery.toLowerCase()),
-  )
+  const filteredEvents = events.filter((event) => {
+    const matchesSearch = event.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      event.club.name.toLowerCase().includes(searchQuery.toLowerCase())
+    
+    const matchesLocation = !selectedLocation || 
+      event.club.location.toLowerCase().includes(selectedLocation.toLowerCase())
+    
+    return matchesSearch && matchesLocation
+  })
 
-  const filteredClubs = clubs.filter(
-    (club) =>
-      (club.name?.toLowerCase() || '').includes(searchQuery.toLowerCase()) ||
+  const filteredClubs = clubs.filter((club) => {
+    const matchesSearch = (club.name?.toLowerCase() || '').includes(searchQuery.toLowerCase()) ||
       (club.location?.toLowerCase() || '').includes(searchQuery.toLowerCase()) ||
       (club.description?.toLowerCase() || '').includes(searchQuery.toLowerCase()) ||
       (club.musicGenres?.some(genre => 
         genre.toLowerCase().includes(searchQuery.toLowerCase())
       ) || false)
-  )
+    
+    const matchesLocation = !selectedLocation || 
+      (club.location?.toLowerCase() || '').includes(selectedLocation.toLowerCase())
+    
+    return matchesSearch && matchesLocation
+  })
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-950 via-black to-slate-900 text-white overflow-hidden">
@@ -341,6 +353,15 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
           
           {/* Enhanced Search */}
           <div className="max-w-2xl mx-auto mb-8">
+            {/* Location Selector */}
+            <div className="mb-4">
+              <LocationSelector
+                selectedLocation={selectedLocation}
+                onLocationChange={updateLocation}
+                className="max-w-xs mx-auto"
+              />
+            </div>
+            
             <div className="relative group">
               <div className="absolute inset-0 bg-gradient-to-r from-purple-600/50 to-pink-600/50 rounded-2xl blur-lg group-hover:blur-xl transition-all duration-300" />
               <div className="relative flex items-center bg-black/40 backdrop-blur-xl border border-white/20 rounded-2xl p-2">
@@ -360,6 +381,13 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
             </div>
           </div>
         </div>
+
+        {/* Location Stats */}
+        {selectedLocation && (
+          <div className="mb-8">
+            <LocationStats selectedLocation={selectedLocation} />
+          </div>
+        )}
 
         {/* Enhanced Tab Navigation */}
         <div className="mb-8">
@@ -429,9 +457,11 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
                   <div className="w-24 h-24 bg-gradient-to-r from-purple-600/20 to-pink-600/20 rounded-full flex items-center justify-center mx-auto mb-6">
                     <Calendar className="w-12 h-12 text-purple-400" />
                   </div>
-                  <h3 className="text-2xl font-semibold text-white mb-3">No events found</h3>
+                  <h3 className="text-2xl font-semibold text-white mb-3">
+                    {selectedLocation ? `No events found in ${selectedLocation}` : "No events found"}
+                  </h3>
                   <p className="text-gray-400 text-lg">
-                    {searchQuery ? "Try adjusting your search terms" : "Check back later for exciting new events"}
+                    {searchQuery || selectedLocation ? "Try adjusting your search or location" : "Check back later for exciting new events"}
                   </p>
                 </CardContent>
               </Card>
@@ -579,9 +609,11 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
                   <div className="w-24 h-24 bg-gradient-to-r from-purple-600/20 to-pink-600/20 rounded-full flex items-center justify-center mx-auto mb-6">
                     <Users className="w-12 h-12 text-purple-400" />
                   </div>
-                  <h3 className="text-2xl font-semibold text-white mb-3">No clubs found</h3>
+                  <h3 className="text-2xl font-semibold text-white mb-3">
+                    {selectedLocation ? `No clubs found in ${selectedLocation}` : "No clubs found"}
+                  </h3>
                   <p className="text-gray-400 text-lg">
-                    {searchQuery ? "Try adjusting your search terms" : "Discover amazing clubs coming soon"}
+                    {searchQuery || selectedLocation ? "Try adjusting your search or location" : "Discover amazing clubs coming soon"}
                   </p>
                 </CardContent>
               </Card>

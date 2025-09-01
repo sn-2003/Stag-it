@@ -27,6 +27,8 @@ import {
 import Image from "next/image"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import { useLocation } from "@/hooks/use-location"
+import { LocationSelector } from "@/components/ui/location-selector"
 
 interface Event {
   id: string
@@ -92,6 +94,7 @@ const priceRanges = [
 
 export default function EventsListing({ events, preferences, searchParams = {} }: EventsListingProps) {
   const router = useRouter()
+  const { selectedLocation, updateLocation } = useLocation()
   const [searchQuery, setSearchQuery] = useState(searchParams.search || "")
   const [selectedCategory, setSelectedCategory] = useState(searchParams.category || "all")
   const [showFilters, setShowFilters] = useState(false)
@@ -108,6 +111,10 @@ export default function EventsListing({ events, preferences, searchParams = {} }
         event.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
         event.club.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         event.description?.toLowerCase().includes(searchQuery.toLowerCase())
+
+      // Location filter
+      const matchesLocation = !selectedLocation || 
+        event.club.location.toLowerCase().includes(selectedLocation.toLowerCase())
 
       // Category filter
       const matchesCategory = selectedCategory === "all" || 
@@ -150,7 +157,7 @@ export default function EventsListing({ events, preferences, searchParams = {} }
         matchesDate = eventDate >= now && eventDate <= monthFromNow
       }
 
-      return matchesSearch && matchesCategory && matchesGenre && matchesPrice && matchesDate
+      return matchesSearch && matchesLocation && matchesCategory && matchesGenre && matchesPrice && matchesDate
     })
   }
 
@@ -182,6 +189,7 @@ export default function EventsListing({ events, preferences, searchParams = {} }
     const params = new URLSearchParams()
     if (searchQuery) params.set("search", searchQuery)
     if (selectedCategory !== "all") params.set("category", selectedCategory)
+    if (selectedLocation) params.set("location", selectedLocation)
     router.push(`/dashboard/events?${params.toString()}`)
   }
 
@@ -190,6 +198,16 @@ export default function EventsListing({ events, preferences, searchParams = {} }
     const params = new URLSearchParams()
     if (searchQuery) params.set("search", searchQuery)
     if (category !== "all") params.set("category", category)
+    if (selectedLocation) params.set("location", selectedLocation)
+    router.push(`/dashboard/events?${params.toString()}`)
+  }
+
+  const handleLocationChange = (location: string) => {
+    updateLocation(location)
+    const params = new URLSearchParams()
+    if (searchQuery) params.set("search", searchQuery)
+    if (selectedCategory !== "all") params.set("category", selectedCategory)
+    if (location) params.set("location", location)
     router.push(`/dashboard/events?${params.toString()}`)
   }
 
@@ -200,6 +218,7 @@ export default function EventsListing({ events, preferences, searchParams = {} }
     setSelectedPriceRange("")
     setDateFilter("all")
     setSortBy("date")
+    updateLocation("")
     router.push("/dashboard/events")
   }
 
@@ -270,6 +289,15 @@ export default function EventsListing({ events, preferences, searchParams = {} }
 
           {/* Enhanced Search */}
           <div className="mb-6">
+            {/* Location Selector */}
+            <div className="mb-4">
+              <LocationSelector
+                selectedLocation={selectedLocation}
+                onLocationChange={handleLocationChange}
+                className="max-w-xs mx-auto"
+              />
+            </div>
+            
             <div className="relative max-w-2xl mx-auto">
               <div className="absolute inset-0 bg-gradient-to-r from-purple-600/20 to-pink-600/20 rounded-2xl blur-lg opacity-0 hover:opacity-100 transition-all duration-300" />
               <div className="relative flex items-center bg-black/40 backdrop-blur-xl border border-white/20 rounded-2xl p-2">
@@ -321,6 +349,12 @@ export default function EventsListing({ events, preferences, searchParams = {} }
                 <SlidersHorizontal className="w-4 h-4 mr-2" />
                 Advanced Filters
               </Button>
+              {selectedLocation && (
+                <div className="flex items-center gap-2 px-3 py-2 bg-purple-500/20 border border-purple-500/30 rounded-xl text-purple-300 text-sm">
+                  <MapPin className="w-4 h-4" />
+                  <span>{selectedLocation}</span>
+                </div>
+              )}
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
