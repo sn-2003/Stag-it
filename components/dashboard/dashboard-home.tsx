@@ -130,10 +130,21 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
     const matchesSearch = event.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       event.club.name.toLowerCase().includes(searchQuery.toLowerCase())
     
-    const matchesLocation = !selectedLocation || 
-      event.club.location.toLowerCase().includes(selectedLocation.toLowerCase())
+    let matchesLocation = true;
+    if (selectedLocation) {
+      if (selectedLocation.includes('&')) {
+        // Handle combined locations like 'Raipur & Bhilai'
+        const locations = selectedLocation.toLowerCase().split('&').map(loc => loc.trim());
+        matchesLocation = locations.some(loc => 
+          (event.club.location?.toLowerCase() || '').includes(loc)
+        );
+      } else {
+        // Handle single location
+        matchesLocation = (event.club.location?.toLowerCase() || '').includes(selectedLocation.toLowerCase());
+      }
+    }
     
-    return matchesSearch && matchesLocation
+    return matchesSearch && matchesLocation;
   })
 
   const filteredClubs = clubs.filter((club) => {
@@ -144,10 +155,21 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
         genre.toLowerCase().includes(searchQuery.toLowerCase())
       ) || false)
     
-    const matchesLocation = !selectedLocation || 
-      (club.location?.toLowerCase() || '').includes(selectedLocation.toLowerCase())
+    let matchesLocation = true;
+    if (selectedLocation) {
+      if (selectedLocation.includes('&')) {
+        // Handle combined locations like 'Raipur & Bhilai'
+        const locations = selectedLocation.toLowerCase().split('&').map(loc => loc.trim());
+        matchesLocation = locations.some(loc => 
+          (club.location?.toLowerCase() || '').includes(loc)
+        );
+      } else {
+        // Handle single location
+        matchesLocation = (club.location?.toLowerCase() || '').includes(selectedLocation.toLowerCase());
+      }
+    }
     
-    return matchesSearch && matchesLocation
+    return matchesSearch && matchesLocation;
   })
 
   return (

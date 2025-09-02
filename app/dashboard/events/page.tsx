@@ -40,12 +40,25 @@ export default async function EventsPage({ searchParams }: PageProps) {
   // Apply location filter
   const location = getStringParam(searchParams.location);
   if (location) {
-    whereClause.club = {
-      location: {
-        contains: location,
-        mode: 'insensitive'
-      }
-    };
+    if (location.includes('&')) {
+      // Handle combined locations like 'Raipur & Bhilai'
+      const locations = location.split('&').map(loc => loc.trim());
+      whereClause.OR = locations.map(loc => ({
+        club: {
+          location: {
+            contains: loc,
+            mode: 'insensitive'
+          }
+        }
+      }));
+    } else {
+      whereClause.club = {
+        location: {
+          contains: location,
+          mode: 'insensitive'
+        }
+      };
+    }
   }
 
   // Apply search filter

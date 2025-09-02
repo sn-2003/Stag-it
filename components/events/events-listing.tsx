@@ -127,7 +127,11 @@ export default function EventsListing({
 
       // Location filter
       const matchesLocation = !selectedLocation || 
-        event.club.location.toLowerCase().includes(selectedLocation.toLowerCase())
+        (selectedLocation.includes('&') 
+          ? selectedLocation.split('&').some(loc => 
+              event.club.location.toLowerCase().includes(loc.trim().toLowerCase())
+            )
+          : event.club.location.toLowerCase().includes(selectedLocation.toLowerCase()))
 
       // Category filter
       const matchesCategory = selectedCategory === "all" || 

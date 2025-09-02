@@ -80,7 +80,11 @@ export default function ClubsListing({ clubs, searchParams = {} }: ClubsListingP
 
       // Location filter
       const matchesLocation = !selectedLocation || 
-        club.location.toLowerCase().includes(selectedLocation.toLowerCase())
+        (selectedLocation.includes('&') 
+          ? selectedLocation.split('&').some(loc => 
+              club.location.toLowerCase().includes(loc.trim().toLowerCase())
+            )
+          : club.location.toLowerCase().includes(selectedLocation.toLowerCase()))
 
       // Genre filter
       const matchesGenre = selectedGenres.length === 0 || 

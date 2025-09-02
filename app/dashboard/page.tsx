@@ -92,8 +92,18 @@ export default async function DashboardPage({ searchParams }: PageProps) {
   const queryParams: any[] = []
   
   if (locationFilter) {
-    query += ` AND LOWER(c.location) LIKE LOWER($${queryParams.length + 1})`
-    queryParams.push(`%${locationFilter}%`)
+    if (typeof locationFilter === 'string' && locationFilter.includes('&')) {
+      // Handle combined locations like 'Raipur & Bhilai'
+      const locations = locationFilter.split('&').map(loc => loc.trim())
+      query += ` AND (` + locations.map((_, i) => 
+        `LOWER(c.location) LIKE LOWER($${queryParams.length + i + 1})`
+      ).join(' OR ') + `)`
+      locations.forEach(loc => queryParams.push(`%${loc}%`))
+    } else {
+      // Handle single location
+      query += ` AND LOWER(c.location) LIKE LOWER($${queryParams.length + 1})`
+      queryParams.push(`%${locationFilter}%`)
+    }
   }
 
   query += ` ORDER BY e."eventDate" ASC, e."startTime" ASC LIMIT 6`
@@ -172,7 +182,67 @@ export default async function DashboardPage({ searchParams }: PageProps) {
     }))
   }))
 
-  // Get all clubs with error handling
+  // Build clubs query with location filter
+  let clubsQuery: any = {
+    select: {
+      id: true,
+      name: true,
+      description: true,
+      location: true,
+      logoUrl: true,
+      coverImageUrl: true,
+      musicGenres: true,
+      isVerified: true,
+      address: true,
+      phone: true,
+      email: true,
+      websiteUrl: true,
+      instagramHandle: true,
+      licenseNumber: true,
+      _count: {
+        select: {
+          events: {
+            where: {
+              status: 'PUBLISHED',
+              eventDate: {
+                gte: new Date()
+              }
+            }
+          }
+        }
+      }
+    },
+    take: 6,
+    orderBy: {
+      createdAt: 'desc'
+    }
+  }
+
+  // Apply location filter to clubs query
+  if (locationFilter) {
+    if (typeof locationFilter === 'string' && locationFilter.includes('&')) {
+      // Handle combined locations like 'Raipur & Bhilai'
+      const locations = locationFilter.split('&').map(loc => loc.trim())
+      clubsQuery.where = {
+        OR: locations.map(loc => ({
+          location: {
+            contains: loc,
+            mode: 'insensitive'
+          }
+        }))
+      }
+    } else {
+      // Handle single location
+      clubsQuery.where = {
+        location: {
+          contains: locationFilter as string,
+          mode: 'insensitive'
+        }
+      }
+    }
+  }
+
+  // Execute the clubs query
   let clubs: Array<{
     id: string;
     name: string;
@@ -192,41 +262,10 @@ export default async function DashboardPage({ searchParams }: PageProps) {
     verificationStatus: string;
     createdAt: Date;
     updatedAt: Date;
+    _count: { events: number };
   }> = [];
   try {
-    const clubsWhere: any = {}
-    if (locationFilter) {
-      clubsWhere.location = {
-        contains: locationFilter,
-        mode: 'insensitive'
-      }
-    }
-
-    const clubsData = await prisma.club.findMany({
-      where: clubsWhere,
-      take: 50,
-      orderBy: { name: 'asc' },
-      select: {
-        id: true,
-        name: true,
-        description: true,
-        location: true,
-        address: true,
-        phone: true,
-        email: true,
-        websiteUrl: true,
-        instagramHandle: true,
-        logoUrl: true,
-        coverImageUrl: true,
-        musicGenres: true,
-        isVerified: true,
-        verificationStatus: true,
-        licenseNumber: true,
-        ownerId: true,
-        createdAt: true,
-        updatedAt: true
-      }
-    });
+    const clubsData = await prisma.club.findMany(clubsQuery);
     
     // Transform the data to match the expected Club type
     clubs = clubsData.map((club: any) => ({
@@ -247,7 +286,8 @@ export default async function DashboardPage({ searchParams }: PageProps) {
       ownerId: club.ownerId,
       verificationStatus: club.verificationStatus || 'PENDING',
       createdAt: new Date(club.createdAt),
-      updatedAt: new Date(club.updatedAt)
+      updatedAt: new Date(club.updatedAt),
+      _count: club._count || { events: 0 }
     }));
     
   } catch (error) {

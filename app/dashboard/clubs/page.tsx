@@ -32,16 +32,18 @@ export default async function ClubsPage({
     : params.location || '';
 
   if (location) {
-    // Only add location conditions if they don't already exist
-    if (!whereClause.OR) {
+    if (location.includes('&')) {
+      // Handle combined locations like 'Raipur & Bhilai'
+      const locations = location.split('&').map(loc => loc.trim());
+      whereClause.OR = locations.flatMap(loc => [
+        { location: { contains: loc, mode: 'insensitive' } },
+        { location: { contains: loc.split(' ')[0], mode: 'insensitive' } }
+      ]);
+    } else {
+      // Handle single location
       whereClause.OR = [
         { location: { contains: location, mode: 'insensitive' } },
-        { 
-          location: { 
-            contains: location.split(' ')[0], // Try just the first word
-            mode: 'insensitive' 
-          } 
-        }
+        { location: { contains: location.split(' ')[0], mode: 'insensitive' } }
       ];
     }
   }
