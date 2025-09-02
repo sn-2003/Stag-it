@@ -331,15 +331,7 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
                         <p className="text-sm text-gray-400">{event.club.location}</p>
                       </div>
                     </div>
-                    <div className="flex items-center gap-3">
-                      <Users className="w-5 h-5 text-purple-400" />
-                      <div>
-                        <p className="text-sm text-gray-400">Capacity</p>
-                        <p className="text-white font-medium">
-                          {event.currentRegistrations || 0} / {event.maxCapacity || "Unlimited"}
-                        </p>
-                      </div>
-                    </div>
+                    
                   </div>
 
                   {event.club.musicGenres && event.club.musicGenres.length > 0 && (

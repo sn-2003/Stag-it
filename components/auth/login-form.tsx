@@ -150,7 +150,7 @@ export function LoginForm() {
               {/* Forgot Password Link */}
               <div className="flex justify-end">
                 <Link
-                  href="/forgot-password"
+                  href="/auth/forgot-password"
                   className="text-purple-400 hover:text-purple-300 text-sm transition-colors duration-300 hover:underline"
                 >
                   Forgot your password?

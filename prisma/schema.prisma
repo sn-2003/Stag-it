@@ -62,6 +62,8 @@ model User {
   tickets       Ticket[]
   payments      Payment[]
   preferences   UserPreference?
+  resetPasswordToken   String?   @db.Text
+  resetPasswordExpires DateTime?
 
   @@map("users")
 }
