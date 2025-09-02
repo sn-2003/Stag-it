@@ -2,20 +2,28 @@
 
 import Script from 'next/script';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, Suspense } from 'react';
 import { GA_MEASUREMENT_ID, pageview } from '@/lib/analytics';
 
-export default function GoogleAnalytics() {
+// Wrap the component that uses useSearchParams in a separate component
+function GoogleAnalyticsContent() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
   useEffect(() => {
+    if (typeof window === 'undefined') return;
     if (!pathname) return;
     
     // Track pageview for route changes
-    const url = pathname + (searchParams?.toString() ? `?${searchParams.toString()}` : '');
+    const params = searchParams ? `?${searchParams.toString()}` : '';
+    const url = `${pathname}${params}`;
     pageview(url);
   }, [pathname, searchParams]);
+
+  return null;
+}
+
+export default function GoogleAnalytics() {
 
   if (process.env.NEXT_PUBLIC_VERCEL_ENV === 'development') {
     return null;
@@ -40,12 +48,13 @@ export default function GoogleAnalytics() {
             window.dataLayer = window.dataLayer || [];
             function gtag(){dataLayer.push(arguments);}
             gtag('js', new Date());
-            gtag('config', '${GA_MEASUREMENT_ID}', {
-              page_path: window.location.pathname,
-            });
+            gtag('config', '${GA_MEASUREMENT_ID}');
           `,
         }}
       />
+      <Suspense fallback={null}>
+        <GoogleAnalyticsContent />
+      </Suspense>
     </>
   );
 }
