@@ -167,20 +167,7 @@ export default function ClubsListing({ clubs, searchParams = {} }: ClubsListingP
             </Link>
           </div>
 
-          {/* Page Title */}
-          <div className="flex items-center gap-3 mb-6">
-            <div className="p-3 rounded-xl bg-gradient-to-br from-purple-500/20 to-pink-500/20 border border-white/10">
-              <Users className="w-6 h-6 text-purple-400" />
-            </div>
-            <div>
-              <h1 className="text-3xl font-bold">
-                <span className="bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent">
-                  Discover Clubs
-                </span>
-              </h1>
-              <p className="text-gray-400">Find the best clubs in your city</p>
-            </div>
-          </div>
+          
 
           {/* Location Selector */}
           <div className="mb-6">
