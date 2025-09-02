@@ -56,9 +56,9 @@ export const createClubRazorpayOrder = async ({
   const club = await prisma.club.findUnique({
     where: { id: clubId },
     select: {
-      razorpayKeyId: true,
-      razorpayKeySecret: true,
-      isPaymentEnabled: true,
+      razorpay_key_id: true,
+      razorpay_key_secret: true,
+      is_payment_enabled: true,
       name: true
     }
   })
@@ -67,11 +67,11 @@ export const createClubRazorpayOrder = async ({
     throw new Error("Club not found")
   }
 
-  if (!club.isPaymentEnabled) {
+  if (!club.is_payment_enabled) {
     throw new Error("Payments are not enabled for this club")
   }
 
-  if (!club.razorpayKeyId || !club.razorpayKeySecret) {
+  if (!club.razorpay_key_id || !club.razorpay_key_secret) {
     throw new Error("This club has not set up payment processing")
   }
 
@@ -81,8 +81,8 @@ export const createClubRazorpayOrder = async ({
     headers: {
       "Content-Type": "application/json",
       "X-Club-Id": clubId,
-      "X-Razorpay-Key-Id": club.razorpayKeyId,
-      "X-Razorpay-Key-Secret": club.razorpayKeySecret
+      "X-Razorpay-Key-Id": club.razorpay_key_id,
+      "X-Razorpay-Key-Secret": club.razorpay_key_secret
     },
     body: JSON.stringify({
       amount,
@@ -105,14 +105,14 @@ export const verifyClubPayment = async (paymentData: any, orderId: string, clubI
   const club = await prisma.club.findUnique({
     where: { id: clubId },
     select: {
-      razorpayKeyId: true,
-      razorpayKeySecret: true,
-      razorpayWebhookSecret: true,
-      isPaymentEnabled: true
+      razorpay_key_id: true,
+      razorpay_key_secret: true,
+      razorpay_webhook_secret: true,
+      is_payment_enabled: true
     }
   })
 
-  if (!club || !club.isPaymentEnabled || !club.razorpayKeyId || !club.razorpayKeySecret) {
+  if (!club || !club.is_payment_enabled || !club.razorpay_key_id || !club.razorpay_key_secret) {
     throw new Error("Invalid payment configuration")
   }
 
@@ -121,8 +121,8 @@ export const verifyClubPayment = async (paymentData: any, orderId: string, clubI
     headers: {
       "Content-Type": "application/json",
       "X-Club-Id": clubId,
-      "X-Razorpay-Key-Id": club.razorpayKeyId,
-      "X-Razorpay-Key-Secret": club.razorpayKeySecret
+      "X-Razorpay-Key-Id": club.razorpay_key_id,
+      "X-Razorpay-Key-Secret": club.razorpay_key_secret
     },
     body: JSON.stringify({
       ...paymentData,

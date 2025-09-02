@@ -4,11 +4,11 @@ import { prisma } from "@/lib/prisma"
 import { redirect } from "next/navigation"
 import DashboardHome, { Event } from "@/components/dashboard/dashboard-home"
 
-export default async function DashboardPage({
-  searchParams,
-}: {
+interface PageProps {
   searchParams: { location?: string }
-}) {
+}
+
+export default async function DashboardPage({ searchParams }: PageProps) {
   const session = await getServerSession(authOptions) as any
   let profile = null
   

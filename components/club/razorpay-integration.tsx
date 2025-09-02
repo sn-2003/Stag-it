@@ -7,14 +7,13 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { useToast } from "@/components/ui/use-toast"
-import { Loader2, CreditCard } from "lucide-react"
+import { Loader2, CreditCard, ExternalLink } from "lucide-react"
 
 export function RazorpayIntegration({ clubId }: { clubId: string }) {
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
   const [isPaymentEnabled, setIsPaymentEnabled] = useState(false)
-  const [apiKey, setApiKey] = useState("")
-  const [apiSecret, setApiSecret] = useState("")
+  const [paymentLink, setPaymentLink] = useState("")
   const { toast } = useToast()
 
   useEffect(() => {
@@ -24,8 +23,7 @@ export function RazorpayIntegration({ clubId }: { clubId: string }) {
         if (response.ok) {
           const data = await response.json()
           setIsPaymentEnabled(data.isPaymentEnabled || false)
-          setApiKey(data.razorpayKeyId || "")
-          setApiSecret(data.razorpayKeySecret ? "••••••••" : "")
+          setPaymentLink(data.paymentLink || "")
         }
       } catch (error) {
         toast({
@@ -48,22 +46,23 @@ export function RazorpayIntegration({ clubId }: { clubId: string }) {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          razorpayKeyId: apiKey,
-          razorpayKeySecret: apiSecret === "••••••••" ? undefined : apiSecret,
+          paymentLink,
           isPaymentEnabled,
         }),
       })
 
       if (response.ok) {
-        toast({ title: "Success", description: "Payment settings updated" })
-        if (apiSecret && apiSecret !== "••••••••") setApiSecret("••••••••")
+        toast({ 
+          title: "Success", 
+          description: "Payment settings updated successfully" 
+        })
       } else {
         throw new Error("Failed to update payment settings")
       }
     } catch (error) {
       toast({
         title: "Error",
-        description: "Failed to update payment settings",
+        description: "Failed to update payment settings. Please try again.",
         variant: "destructive",
       })
     } finally {
@@ -82,9 +81,9 @@ export function RazorpayIntegration({ clubId }: { clubId: string }) {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-bold">Razorpay Integration</h2>
+        <h2 className="text-2xl font-bold">Payment Integration</h2>
         <p className="text-muted-foreground">
-          Connect your Razorpay account to accept payments
+          Add your Razorpay payment link to accept payments
         </p>
       </div>
 
@@ -96,45 +95,49 @@ export function RazorpayIntegration({ clubId }: { clubId: string }) {
               Payment Settings
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex items-center justify-between">
+          <CardContent className="space-y-6">
+            <div className="space-y-4">
               <div>
-                <h3 className="font-medium">Enable Payments</h3>
-                <p className="text-sm text-muted-foreground">
-                  {isPaymentEnabled ? "Payments enabled" : "Enable to accept payments"}
-                </p>
+                <h3 className="font-medium mb-2">Payment Link</h3>
+                <div className="space-y-2">
+                  <Input
+                    value={paymentLink}
+                    onChange={(e) => setPaymentLink(e.target.value)}
+                    placeholder="https://rzp.io/i/XXXXXXXXXX"
+                    required
+                    type="url"
+                  />
+                  <p className="text-sm text-muted-foreground">
+                    Create a payment link in your Razorpay dashboard and paste it here
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="mt-1"
+                    onClick={() => window.open('https://dashboard.razorpay.com/app/payment-links', '_blank')}
+                  >
+                    <ExternalLink className="h-4 w-4 mr-2" />
+                    Create Payment Link
+                  </Button>
+                </div>
               </div>
-              <Switch
-                checked={isPaymentEnabled}
-                onCheckedChange={setIsPaymentEnabled}
-                disabled={!apiKey || !apiSecret}
-              />
-            </div>
 
-            <div className="space-y-2">
-              <Label>Razorpay Key ID</Label>
-              <Input
-                value={apiKey}
-                onChange={(e) => setApiKey(e.target.value)}
-                placeholder="rzp_test_xxxxxxxxxxxxxx"
-                required
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label>Razorpay Key Secret</Label>
-              <Input
-                type="password"
-                value={apiSecret}
-                onChange={(e) => setApiSecret(e.target.value)}
-                placeholder={apiSecret ? "••••••••" : ""}
-                required={!apiKey}
-              />
-              {apiSecret === "••••••••" && (
-                <p className="text-xs text-muted-foreground">
-                  Leave blank to keep existing secret key
-                </p>
-              )}
+              <div className="flex items-center justify-between pt-4 border-t">
+                <div>
+                  <h3 className="font-medium">Enable Payments</h3>
+                  <p className="text-sm text-muted-foreground">
+                    {isPaymentEnabled 
+                      ? "Payments are currently enabled" 
+                      : "Enable to start accepting payments"}
+                  </p>
+                </div>
+                <Switch
+                  checked={isPaymentEnabled}
+                  onCheckedChange={setIsPaymentEnabled}
+                  disabled={!paymentLink}
+                />
+              </div>
             </div>
           </CardContent>
         </Card>

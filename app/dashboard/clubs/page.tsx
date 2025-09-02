@@ -26,9 +26,7 @@ export default async function ClubsPage({
   }
 
   // Build query based on search params
-  const whereClause: any = {
-    isVerified: true // Only show verified clubs
-  }
+  const whereClause: any = {}
 
   // Apply location filter with more flexible matching
   const location = Array.isArray(params.location) 
