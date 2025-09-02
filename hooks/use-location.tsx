@@ -28,25 +28,25 @@ export function useLocation() {
           async (position) => {
             try {
               // Use reverse geocoding to get city name
-              // For now, we'll set a default location
-              setSelectedLocation("Delhi")
-              localStorage.setItem(LOCATION_STORAGE_KEY, "Delhi")
+              // For now, we'll set to All Locations by default
+              setSelectedLocation("")
+              localStorage.setItem(LOCATION_STORAGE_KEY, "")
             } catch (error) {
               console.error("Error getting location:", error)
-              setSelectedLocation("Delhi") // Default fallback
+              setSelectedLocation("") // Default to All Locations
             }
           },
           (error) => {
             console.error("Geolocation error:", error)
-            setSelectedLocation("Delhi") // Default fallback
+            setSelectedLocation("") // Default to All Locations
           }
         )
       } else {
-        setSelectedLocation("Delhi") // Default fallback
+        setSelectedLocation("") // Default to All Locations
       }
     } catch (error) {
       console.error("Location detection error:", error)
-      setSelectedLocation("Delhi") // Default fallback
+      setSelectedLocation("") // Default to All Locations
     }
   }
 

@@ -14,6 +14,7 @@ interface LocationSelectorProps {
 }
 
 const POPULAR_CITIES = [
+  "All Locations",
   "Jaipur",
   "Raipur & Bhilai"
 ]
@@ -28,7 +29,7 @@ export function LocationSelector({ selectedLocation, onLocationChange, className
   )
 
   const handleLocationSelect = (location: string) => {
-    onLocationChange(location)
+    onLocationChange(location === "All Locations" ? "" : location)
     setIsOpen(false)
     setSearchQuery("")
     setCustomLocation("")
@@ -49,7 +50,7 @@ export function LocationSelector({ selectedLocation, onLocationChange, className
       >
         <div className="flex items-center gap-2">
           <MapPin className="w-4 h-4 text-purple-400" />
-          <span>{selectedLocation || "Select Location"}</span>
+          <span>{selectedLocation || "All Locations"}</span>
         </div>
         <ChevronDown className={cn("w-4 h-4 transition-transform duration-200", isOpen && "rotate-180")} />
       </Button>
@@ -71,21 +72,26 @@ export function LocationSelector({ selectedLocation, onLocationChange, className
 
             {/* Popular Cities */}
             <div className="space-y-2 max-h-48 overflow-y-auto custom-scrollbar">
-              {filteredCities.map((city) => (
-                <button
-                  key={city}
-                  onClick={() => handleLocationSelect(city)}
-                  className={cn(
-                    "w-full text-left px-3 py-2 rounded-lg transition-all duration-200 flex items-center justify-between",
-                    selectedLocation === city
-                      ? "bg-purple-600/20 text-purple-300 border border-purple-500/30"
-                      : "text-gray-300 hover:bg-white/10 hover:text-white"
-                  )}
-                >
-                  <span>{city}</span>
-                  {selectedLocation === city && <Check className="w-4 h-4" />}
-                </button>
-              ))}
+              {filteredCities.map((city) => {
+                const isAllLocations = city === "All Locations"
+                const isSelected = (isAllLocations && !selectedLocation) || selectedLocation === city
+                
+                return (
+                  <button
+                    key={city}
+                    onClick={() => handleLocationSelect(city)}
+                    className={cn(
+                      "w-full text-left px-3 py-2 rounded-lg transition-all duration-200 flex items-center justify-between",
+                      isSelected
+                        ? "bg-purple-600/20 text-purple-300 border border-purple-500/30"
+                        : "text-gray-300 hover:bg-white/10 hover:text-white"
+                    )}
+                  >
+                    <span>{city}</span>
+                    {isSelected && <Check className="w-4 h-4" />}
+                  </button>
+                )
+              })}
             </div>
 
             {/* Custom Location */}
