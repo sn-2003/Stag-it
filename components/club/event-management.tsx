@@ -462,12 +462,6 @@ export function EventManagement({ clubId }: EventManagementProps) {
                       <Clock className="w-4 h-4" />
                       <span className="text-sm">{event.startTime}</span>
                     </div>
-                    <div className="flex items-center gap-2 text-gray-400">
-                      <Users className="w-4 h-4" />
-                      <span className="text-sm">
-                        {event.currentRegistrations}/{event.maxCapacity} registered
-                      </span>
-                    </div>
                   </div>
 
                   {/* Ticket Types */}

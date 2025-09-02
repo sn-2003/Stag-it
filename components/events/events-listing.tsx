@@ -600,14 +600,7 @@ export default function EventsListing({
                         <span>{event.musicGenre}</span>
                       </div>
                     )}
-                    {event.maxCapacity && (
-                      <div className="flex items-center gap-2 text-sm">
-                        <Users className="w-4 h-4 text-gray-400" />
-                        <span className={getAvailabilityColor(event.currentRegistrations, event.maxCapacity)}>
-                          {event.currentRegistrations}/{event.maxCapacity} registered
-                        </span>
-                      </div>
-                    )}
+                    
                   </div>
 
                   <div className="flex gap-2">
