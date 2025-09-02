@@ -57,6 +57,14 @@ export default function EditEventForm({ event, onCancel, onSuccess }: EditEventF
   const router = useRouter()
   const [loading, setLoading] = useState(false)
   const [eventImageUrl, setEventImageUrl] = useState(event.imageUrl || "")
+  
+  // Keep eventImageUrl in sync with the event prop
+  useEffect(() => {
+    if (event.imageUrl) {
+      setEventImageUrl(event.imageUrl)
+    }
+  }, [event.imageUrl])
+
 
   const formatDateForInput = (date: string | Date) => {
     if (!date) return ''

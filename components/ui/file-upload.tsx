@@ -13,7 +13,14 @@ interface FileUploadProps {
   maxSize?: number
   className?: string
   placeholder?: string
-  aspectRatio?: "square" | "video" | "auto"
+  /**
+   * Aspect ratio for the image container
+   * - 'square': 1:1 ratio
+   * - 'video': 16:9 ratio
+   * - 'auto': Use image's native aspect ratio
+   * - A number: Custom aspect ratio (width/height, e.g., 4/3 for 4:3)
+   */
+  aspectRatio?: "square" | "video" | "auto" | number
 }
 
 export function FileUpload({
@@ -87,14 +94,19 @@ export function FileUpload({
     }
   }
 
-  const getAspectRatioClass = () => {
+  const getAspectRatioStyle = () => {
+    if (typeof aspectRatio === 'number') {
+      return { aspectRatio: `${aspectRatio}` }
+    }
+    
     switch (aspectRatio) {
       case "square":
-        return "aspect-square"
+        return { aspectRatio: '1/1' }
       case "video":
-        return "aspect-video"
+        return { aspectRatio: '16/9' }
+      case "auto":
       default:
-        return "aspect-auto"
+        return {}
     }
   }
 
@@ -111,13 +123,20 @@ export function FileUpload({
       {previewUrl ? (
         <Card className="bg-white/5 border-purple-500/20 backdrop-blur-sm overflow-hidden">
           <CardContent className="p-0 relative">
-            <div className={`relative ${getAspectRatioClass()} min-h-[200px]`}>
-              <Image
-                src={previewUrl}
-                alt="Preview"
-                fill
-                className="object-cover"
-              />
+            <div className="relative min-h-[200px]" style={getAspectRatioStyle()}>
+              <div className="relative w-full h-full">
+                <Image
+                  src={previewUrl}
+                  alt="Preview"
+                  fill
+                  className="object-contain"
+                  style={{
+                    backgroundColor: 'rgba(0, 0, 0, 0.05)',
+                    objectFit: 'contain',
+                    padding: '1rem'
+                  }}
+                />
+              </div>
               {isUploading && (
                 <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
                   <div className="bg-white/10 backdrop-blur-sm rounded-lg p-4 flex items-center gap-2">

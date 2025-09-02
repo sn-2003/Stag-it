@@ -1,63 +1,29 @@
 import { prisma } from "./prisma"
 
-export interface ClubPaymentOptions {
-  amount: number
-  currency: string
-  orderId: string
-  name: string
-  description: string
-  prefill: {
-    name: string
-    email: string
-    contact: string
-  }
-  theme: {
-    color: string
-  }
-}
-
-declare global {
-  interface Window {
-    Razorpay: any
-  }
-}
-
-export const loadRazorpayScript = (): Promise<boolean> => {
-  return new Promise((resolve) => {
-    if (window.Razorpay) {
-      resolve(true)
-      return
-    }
-
-    const script = document.createElement("script")
-    script.src = "https://checkout.razorpay.com/v1/checkout.js"
-    script.onload = () => resolve(true)
-    script.onerror = () => resolve(false)
-    document.body.appendChild(script)
-  })
-}
-
-export const createClubRazorpayOrder = async ({
-  clubId,
-  amount,
-  eventId,
-  userId,
-  ticketTypeId,
-  quantity = 1
-}: {
-  clubId: string
+export interface PaymentLinkOptions {
   amount: number
   eventId: string
   userId: string
-  ticketTypeId: string
+  ticketTypeId?: string
   quantity?: number
-}) => {
+  userProfile: {
+    name: string
+    email: string
+    phone?: string
+  }
+}
+
+/**
+ * Creates a payment link for the specified club
+ */
+export const createPaymentLink = async (clubId: string, options: PaymentLinkOptions) => {
+  const { amount, eventId, userId, ticketTypeId, quantity = 1, userProfile } = options
+
   // Get the club's payment integration details
   const club = await prisma.club.findUnique({
     where: { id: clubId },
     select: {
-      razorpay_key_id: true,
-      razorpay_key_secret: true,
+      razorpay_payment_link: true,
       is_payment_enabled: true,
       name: true
     }
@@ -71,69 +37,67 @@ export const createClubRazorpayOrder = async ({
     throw new Error("Payments are not enabled for this club")
   }
 
-  if (!club.razorpay_key_id || !club.razorpay_key_secret) {
+  if (!club.razorpay_payment_link) {
     throw new Error("This club has not set up payment processing")
   }
 
-  // Create order using the club's Razorpay credentials
-  const response = await fetch(`/api/payments/create-order`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Club-Id": clubId,
-      "X-Razorpay-Key-Id": club.razorpay_key_id,
-      "X-Razorpay-Key-Secret": club.razorpay_key_secret
-    },
-    body: JSON.stringify({
-      amount,
-      eventId,
+  // Create a payment record first
+  const payment = await prisma.payment.create({
+    data: {
       userId,
-      ticketTypeId,
-      quantity
-    })
-  })
-
-  if (!response.ok) {
-    const error = await response.json()
-    throw new Error(error.message || "Failed to create order")
-  }
-
-  return response.json()
-}
-
-export const verifyClubPayment = async (paymentData: any, orderId: string, clubId: string) => {
-  const club = await prisma.club.findUnique({
-    where: { id: clubId },
-    select: {
-      razorpay_key_id: true,
-      razorpay_key_secret: true,
-      razorpay_webhook_secret: true,
-      is_payment_enabled: true
+      eventId,
+      ticketTypeId: ticketTypeId || undefined,
+      amount,
+      currency: "INR",
+      paymentMethod: "razorpay_link",
+      paymentStatus: "PENDING"
     }
   })
 
-  if (!club || !club.is_payment_enabled || !club.razorpay_key_id || !club.razorpay_key_secret) {
-    throw new Error("Invalid payment configuration")
-  }
+  // Add payment ID to the Razorpay payment link
+  const paymentUrl = new URL(club.razorpay_payment_link)
+  paymentUrl.searchParams.append("payment_id", payment.id)
+  paymentUrl.searchParams.append("event_id", eventId)
+  paymentUrl.searchParams.append("user_id", userId)
 
-  const response = await fetch(`/api/payments/verify`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Club-Id": clubId,
-      "X-Razorpay-Key-Id": club.razorpay_key_id,
-      "X-Razorpay-Key-Secret": club.razorpay_key_secret
-    },
-    body: JSON.stringify({
-      ...paymentData,
-      orderId
-    })
+  return {
+    paymentId: payment.id,
+    paymentUrl: paymentUrl.toString()
+  }
+}
+
+/**
+ * Verifies a payment status
+ */
+export const verifyPayment = async (paymentId: string) => {
+  const payment = await prisma.payment.findUnique({
+    where: { id: paymentId },
+    include: {
+      event: {
+        select: {
+          club: {
+            select: {
+              id: true,
+              name: true
+            }
+          }
+        }
+      }
+    }
   })
 
-  if (!response.ok) {
-    const error = await response.json()
-    throw new Error(error.message || "Payment verification failed")
+  if (!payment) {
+    throw new Error("Payment not found")
   }
 
-  return response.json()
+  return {
+    status: payment.paymentStatus,
+    paymentId: payment.id,
+    amount: payment.amount,
+    currency: payment.currency,
+    eventId: payment.eventId,
+    clubId: payment.event?.club?.id,
+    clubName: payment.event?.club?.name,
+    completedAt: payment.completedAt
+  }
 }

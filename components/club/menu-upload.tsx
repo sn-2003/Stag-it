@@ -205,6 +205,7 @@ export function MenuUpload({ clubId }: MenuUploadProps) {
             accept=".pdf,application/pdf"
             placeholder="Upload menu PDF"
             maxSize={10 * 1024 * 1024} // 10MB for PDFs
+            aspectRatio={1.414} // Standard A4 paper ratio (1:√2)
           />
         </CardContent>
       </Card>

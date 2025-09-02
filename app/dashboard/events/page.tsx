@@ -208,7 +208,7 @@ export default async function EventsPage({ searchParams }: PageProps) {
       currentRegistrations: event.currentRegistrations || 0,
       eventType: event.eventType || 'OTHER',
       ageRestriction: event.ageRestriction || 18,
-      imageUrl: event.imageUrl || '/placeholder-event.jpg',
+      imageUrl: event.imageUrl || '/placeholder.jpg',
       musicGenre,
       category,
       categories,
