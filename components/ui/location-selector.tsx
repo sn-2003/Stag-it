@@ -14,16 +14,8 @@ interface LocationSelectorProps {
 }
 
 const POPULAR_CITIES = [
-  "Delhi",
-  "Mumbai", 
-  "Bangalore",
   "Jaipur",
-  "Pune",
-  "Hyderabad",
-  "Chennai",
-  "Kolkata",
-  "Goa",
-  "Ahmedabad"
+  "Raipur & Bhilai"
 ]
 
 export function LocationSelector({ selectedLocation, onLocationChange, className }: LocationSelectorProps) {
