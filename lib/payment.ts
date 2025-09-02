@@ -1,80 +1,49 @@
-// Payment utility functions for Razorpay integration
-export interface PaymentOptions {
+// Payment utility functions for Razorpay payment links
+export interface PaymentLinkOptions {
   amount: number
-  currency: string
-  orderId: string
-  name: string
-  description: string
-  prefill: {
+  eventId: string
+  userId: string
+  ticketTypeId?: string
+  quantity?: number
+  userProfile: {
     name: string
     email: string
-    contact: string
-  }
-  theme: {
-    color: string
+    phone?: string
   }
 }
 
-export interface PaymentResult {
-  razorpay_payment_id: string
-  razorpay_order_id: string
-  razorpay_signature: string
-}
-
-declare global {
-  interface Window {
-    Razorpay: any
-  }
-}
-
-export const loadRazorpayScript = (): Promise<boolean> => {
-  return new Promise((resolve) => {
-    if (window.Razorpay) {
-      resolve(true)
-      return
-    }
-
-    const script = document.createElement("script")
-    script.src = "https://checkout.razorpay.com/v1/checkout.js"
-    script.onload = () => resolve(true)
-    script.onerror = () => resolve(false)
-    document.body.appendChild(script)
-  })
-}
-
-export const createRazorpayOrder = async (amount: number, eventId: string, userId: string, ticketTypeId?: string, quantity?: number) => {
-  const response = await fetch("/api/payments/create-order", {
+export const getPaymentLink = async (options: PaymentLinkOptions) => {
+  const { amount, eventId, userId, ticketTypeId, quantity, userProfile } = options
+  
+  const response = await fetch("/api/payments/create-payment-link", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
       amount: amount * 100, // Convert to paise
-      currency: "INR",
       eventId,
       userId,
       ticketTypeId,
       quantity,
+      userProfile
     }),
   })
 
   if (!response.ok) {
-    throw new Error("Failed to create payment order")
+    const error = await response.json()
+    throw new Error(error.message || "Failed to create payment link")
   }
 
   return response.json()
 }
 
-export const verifyPayment = async (paymentData: PaymentResult, orderId: string) => {
-  const response = await fetch("/api/payments/verify", {
-    method: "POST",
+export const verifyPayment = async (paymentId: string) => {
+  const response = await fetch(`/api/payments/verify/${paymentId}`, {
+    method: "GET",
     headers: {
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({
-      ...paymentData,
-      orderId,
-    }),
   })
 
   if (!response.ok) {

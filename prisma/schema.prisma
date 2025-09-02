@@ -97,9 +97,6 @@ model Club {
   licenseNumber        String?
   
   // Payment Integration
-  razorpay_key_id           String?   @map("razorpay_key_id")
-  razorpay_key_secret       String?   @map("razorpay_key_secret")
-  razorpay_webhook_secret   String?   @map("razorpay_webhook_secret")
   razorpay_payment_link     String?   @map("razorpay_payment_link")
   is_payment_enabled        Boolean   @default(false) @map("is_payment_enabled")
   

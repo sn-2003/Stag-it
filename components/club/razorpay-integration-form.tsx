@@ -9,14 +9,12 @@ import { Input } from "@/components/ui/input"
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
 import { Switch } from "@/components/ui/switch"
 import { useToast } from "@/components/ui/use-toast"
-import { Loader2, AlertCircle } from "lucide-react"
+import { Loader2, AlertCircle, ExternalLink as ExternalLinkIcon } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 
-// Define the form schema with camelCase field names for the form
+// Define the form schema for payment link integration
 export const razorpayIntegrationSchema = z.object({
-  razorpayKeyId: z.string().min(1, "Razorpay Key ID is required"),
-  razorpayKeySecret: z.string().min(1, "Razorpay Key Secret is required"),
-  razorpayWebhookSecret: z.string().optional(),
+  razorpayPaymentLink: z.string().url("Please enter a valid payment link").min(1, "Payment link is required"),
   isPaymentEnabled: z.boolean().default(false),
 })
 
@@ -26,9 +24,7 @@ type RazorpayFormValues = z.infer<typeof razorpayIntegrationSchema>
 interface RazorpayIntegrationFormProps {
   clubId: string
   initialData?: {
-    razorpay_key_id?: string | null
-    razorpay_key_secret?: string | null
-    razorpay_webhook_secret?: string | null
+    razorpay_payment_link?: string | null
     is_payment_enabled?: boolean | null
   }
   onSuccess?: () => void
@@ -42,9 +38,7 @@ export function RazorpayIntegrationForm({ clubId, initialData = {}, onSuccess }:
   const form = useForm<RazorpayFormValues>({
     resolver: zodResolver(razorpayIntegrationSchema),
     defaultValues: {
-      razorpayKeyId: initialData.razorpay_key_id || "",
-      razorpayKeySecret: initialData.razorpay_key_secret ? "********" : "",
-      razorpayWebhookSecret: initialData.razorpay_webhook_secret ? "********" : "",
+      razorpayPaymentLink: initialData?.razorpay_payment_link || "",
       isPaymentEnabled: initialData.is_payment_enabled || false,
     },
   })
@@ -97,69 +91,34 @@ export function RazorpayIntegrationForm({ clubId, initialData = {}, onSuccess }:
           <div className="space-y-4">
             <FormField
               control={form.control}
-              name="razorpayKeyId"
+              name="razorpayPaymentLink"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Razorpay Key ID</FormLabel>
+                  <FormLabel>Razorpay Payment Link</FormLabel>
                   <FormControl>
-                    <Input 
-                      placeholder="rzp_test_xxxxxxxxxxxx" 
-                      {...field} 
-                      disabled={isLoading}
-                      type="password"
-                      autoComplete="off"
-                    />
+                    <div className="flex flex-col space-y-2">
+                      <div className="flex space-x-2">
+                        <Input 
+                          placeholder="https://rzp.io/i/XXXXXXXXXX" 
+                          type="url"
+                          {...field} 
+                          autoComplete="off"
+                        />
+                        <Button 
+                          type="button" 
+                          variant="outline" 
+                          size="sm"
+                          onClick={() => window.open('https://dashboard.razorpay.com/app/payment-links', '_blank')}
+                        >
+                          <ExternalLinkIcon className="h-4 w-4 mr-2" />
+                          Create Link
+                        </Button>
+                      </div>
+                      <p className="text-sm text-muted-foreground">
+                        Create a payment link in your Razorpay dashboard and paste it here
+                      </p>
+                    </div>
                   </FormControl>
-                  <FormDescription>
-                    Your Razorpay API Key ID (starts with 'rzp_test_' for test mode or 'rzp_live_' for live mode)
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name="razorpayKeySecret"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Razorpay Key Secret</FormLabel>
-                  <FormControl>
-                    <Input 
-                      placeholder="••••••••••••••••••••••••" 
-                      {...field} 
-                      disabled={isLoading}
-                      type="password"
-                      autoComplete="off"
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    Your Razorpay API Key Secret (keep this secure and never share it)
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name="razorpayWebhookSecret"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Webhook Secret (Optional)</FormLabel>
-                  <FormControl>
-                    <Input 
-                      placeholder="••••••••••••••••••••••••" 
-                      {...field} 
-                      disabled={isLoading}
-                      type="password"
-                      value={field.value || ''}
-                      autoComplete="off"
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    Webhook secret for verifying Razorpay webhook events (recommended for production)
-                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
@@ -191,15 +150,12 @@ export function RazorpayIntegrationForm({ clubId, initialData = {}, onSuccess }:
           </div>
 
           <div className="space-y-4">
-            <h3 className="text-sm font-medium">Webhook Configuration</h3>
-            <div className="rounded-md bg-muted/50 p-4 text-sm">
-              <p className="mb-2">For proper payment processing, please configure the following webhook URL in your Razorpay dashboard:</p>
-              <code className="block p-2 bg-black/20 rounded text-xs break-all mb-2">
-                {`${window.location.origin}/api/webhooks/razorpay`}
-              </code>
-              <p className="text-muted-foreground text-xs">
-                Enable the following events: <strong>payment.captured</strong>, <strong>payment.failed</strong>
-              </p>
+            <h3 className="text-sm font-medium">Payment Link Instructions</h3>
+            <div className="rounded-md bg-muted/50 p-4 text-sm space-y-2">
+              <p>1. Go to your <a href="https://dashboard.razorpay.com/app/payment-links" target="_blank" rel="noopener noreferrer" className="text-primary underline">Razorpay Payment Links</a> dashboard</p>
+              <p>2. Create a new payment link or use an existing one</p>
+              <p>3. Copy the payment link URL and paste it above</p>
+              <p className="font-medium mt-2">Note: Make sure to set the correct amount and other details in your Razorpay payment link settings.</p>
             </div>
           </div>
 

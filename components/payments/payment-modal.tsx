@@ -3,8 +3,8 @@
 import { useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { X, CreditCard, Smartphone, Wallet, Shield, CheckCircle, AlertCircle } from "lucide-react"
-import { loadRazorpayScript, createRazorpayOrder, verifyPayment, type PaymentOptions } from "@/lib/payment"
+import { X, CreditCard, Smartphone, Wallet, Shield, CheckCircle, AlertCircle, Loader2 } from "lucide-react"
+import { getPaymentLink } from "@/lib/payment"
 
 interface TicketType {
   id: string
@@ -67,75 +67,62 @@ export default function PaymentModal({
     setPaymentStep("processing")
 
     try {
-      // Load Razorpay script
-      const scriptLoaded = await loadRazorpayScript()
-      if (!scriptLoaded) {
-        throw new Error("Failed to load payment gateway")
-      }
-
-      // Create order
-      const orderData = await createRazorpayOrder(amount, event.id, userProfile.userId || userProfile.id)
-
-      // Configure Razorpay options
-      const options: PaymentOptions = {
-        amount: amount * 100, // Convert to paise
-        currency: "INR",
-        orderId: orderData.id,
-        name: "Stag-It",
-        description: `Ticket for ${event.title}`,
-        prefill: {
+      // Create payment link
+      const { paymentUrl } = await getPaymentLink({
+        amount: finalAmount,
+        eventId: event.id,
+        userId: userProfile.userId || userProfile.id,
+        ticketTypeId: ticketType?.id,
+        quantity,
+        userProfile: {
           name: userProfile.fullName || "",
           email: userProfile.email || "",
-          contact: userProfile.phone || "",
-        },
-        theme: {
-          color: "#ec4899", // Pink color matching the theme
-        },
-      }
-
-      // Get Razorpay key from environment
-      const razorpayKey = process.env.NEXT_PUBLIC_RAZORPAY_KEY
-      
-      if (!razorpayKey) {
-        throw new Error("Payment gateway configuration error")
-      }
-
-      // Create Razorpay instance
-      const razorpay = new window.Razorpay({
-        key: razorpayKey,
-        ...options,
-        handler: async (response: any) => {
-          try {
-            // Verify payment
-            const verificationResult = await verifyPayment(response, orderData.id)
-
-            if (verificationResult.success) {
-              setPaymentStep("success")
-              setTimeout(() => {
-                onSuccess(verificationResult)
-              }, 2000)
-            } else {
-              throw new Error("Payment verification failed")
-            }
-          } catch (error: any) {
-            console.error("Payment verification error:", error)
-            setError(error.message || "Payment verification failed")
-            setPaymentStep("failed")
-          }
-        },
-        modal: {
-          ondismiss: () => {
-            setIsLoading(false)
-            setPaymentStep("select")
-          },
+          phone: userProfile.phone || "",
         },
       })
 
-      // Open Razorpay checkout
-      razorpay.open()
+      // Open payment link in new tab
+      window.open(paymentUrl, '_blank')
+      
+      // Poll for payment completion
+      const checkPayment = async () => {
+        try {
+          const response = await fetch(`/api/payments/check-status?eventId=${event.id}&userId=${userProfile.userId || userProfile.id}`)
+          if (response.ok) {
+            const data = await response.json()
+            if (data.status === 'success') {
+              setPaymentStep("success")
+              onSuccess(data.payment)
+              return true
+            } else if (data.status === 'failed') {
+              setError(data.error || "Payment failed")
+              setPaymentStep("failed")
+              return true
+            }
+          }
+          return false
+        } catch (error) {
+          console.error("Error checking payment status:", error)
+          return false
+        }
+      }
+
+      // Check every 5 seconds for payment completion
+      const interval = setInterval(async () => {
+        const isComplete = await checkPayment()
+        if (isComplete) {
+          clearInterval(interval)
+        }
+      }, 5000)
+
+      // Stop checking after 30 minutes
+      setTimeout(() => {
+        clearInterval(interval)
+      }, 30 * 60 * 1000)
+
     } catch (error: any) {
       console.error("Payment error:", error)
-      setError(error.message || "Payment failed. Please try again.")
+      setError(error.message || "Failed to process payment")
       setPaymentStep("failed")
     } finally {
       setIsLoading(false)
@@ -186,65 +173,56 @@ export default function PaymentModal({
 
       default:
         return (
-          <div className="space-y-6">
-            {/* Payment Summary */}
-            <div className="bg-white/5 rounded-lg p-4 border border-purple-500/20">
-              <h3 className="text-white font-semibold mb-3">Payment Summary</h3>
-              <div className="space-y-2 text-sm">
-                <div className="flex justify-between text-gray-300">
-                  <span>
-                    {event.title}
-                    {ticketType?.name && ` (${ticketType.name})`}
-                    {(quantity || 1) > 1 && ` × ${quantity}`}
-                  </span>
+          <div className="space-y-4">
+            <h3 className="text-lg font-medium">Complete Your Payment</h3>
+            <div className="space-y-4">
+              <div className="p-4 rounded-lg bg-muted/50">
+                <p className="font-medium mb-2">Order Summary</p>
+                <div className="flex justify-between text-sm text-muted-foreground mb-2">
+                  <span>Ticket Type</span>
+                  <span>{ticketType?.name || 'General Admission'}</span>
+                </div>
+                {quantity > 1 && (
+                  <div className="flex justify-between text-sm text-muted-foreground mb-2">
+                    <span>Quantity</span>
+                    <span>{quantity}</span>
+                  </div>
+                )}
+                <div className="flex justify-between text-sm text-muted-foreground mb-2">
+                  <span>Amount</span>
                   <span>₹{finalAmount}</span>
                 </div>
-                <div className="flex justify-between text-gray-300">
-                  <span>Processing Fee</span>
-                  <span>₹0</span>
-                </div>
-                <div className="border-t border-purple-500/20 pt-2 mt-2">
-                  <div className="flex justify-between text-white font-semibold text-base">
+                <div className="border-t pt-3 mt-3">
+                  <div className="flex justify-between font-medium">
                     <span>Total Amount</span>
                     <span>₹{finalAmount}</span>
                   </div>
                 </div>
               </div>
-            </div>
 
-            {/* Payment Methods */}
-            <div className="space-y-3">
-              <h3 className="text-white font-semibold">Choose Payment Method</h3>
-              {paymentMethods.map((method) => (
-                <button
-                  key={method.id}
-                  onClick={() => handlePayment(method.id)}
-                  disabled={isLoading}
-                  className="w-full p-4 bg-white/5 border border-purple-500/20 rounded-lg hover:bg-white/10 transition-all duration-300 text-left group disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <div className="flex items-center gap-4">
-                    <div className="text-purple-400 group-hover:text-pink-400 transition-colors duration-300">
-                      {method.icon}
-                    </div>
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-white font-medium">{method.name}</span>
-                        {method.popular && (
-                          <span className="px-2 py-1 bg-pink-500 text-white text-xs rounded-full">Popular</span>
-                        )}
-                      </div>
-                      <p className="text-gray-400 text-sm">{method.description}</p>
-                    </div>
-                    <CreditCard className="w-5 h-5 text-gray-400 group-hover:text-white transition-colors duration-300" />
-                  </div>
-                </button>
-              ))}
-            </div>
-
-            {/* Security Notice */}
-            <div className="flex items-center gap-2 text-sm text-gray-400 bg-white/5 rounded-lg p-3">
-              <Shield className="w-4 h-4 text-green-400" />
-              <span>Your payment is secured with 256-bit SSL encryption</span>
+              <Button 
+                onClick={() => handlePayment('checkout')} 
+                className="w-full"
+                disabled={isLoading}
+              >
+                {isLoading ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Processing...
+                  </>
+                ) : (
+                  'Proceed to Payment'
+                )}
+              </Button>
+              
+              <div className="flex items-center justify-center text-xs text-muted-foreground">
+                <Shield className="h-4 w-4 mr-2" />
+                Secure payment powered by Razorpay
+              </div>
+              <div className="flex items-center gap-2 text-sm text-gray-400 bg-white/5 rounded-lg p-3">
+                <Shield className="w-4 h-4 text-green-400" />
+                <span>Your payment is secured with 256-bit SSL encryption</span>
+              </div>
             </div>
           </div>
         )

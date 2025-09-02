@@ -3,6 +3,265 @@ import { headers } from "next/headers"
 import { prisma } from "@/lib/prisma"
 import crypto from "crypto"
 
+type PaymentStatus = 'PENDING' | 'COMPLETED' | 'FAILED' | 'REFUNDED'
+
+interface PaymentEntity {
+  id: string
+  order_id: string
+  amount: number
+  currency: string
+  status?: string
+  error?: {
+    code: string
+    description: string
+  }
+}
+
+interface RefundEntity {
+  payment_id: string
+  amount: number
+  status: string
+}
+
+interface WebhookPayload {
+  event: string
+  payload: {
+    payment?: {
+      entity: PaymentEntity
+    }
+    payment_link?: {
+      entity: {
+        payment: PaymentEntity
+      }
+    }
+    refund?: {
+      entity: RefundEntity
+    }
+  }
+}
+
+// Handle failed payment event
+async function handleFailedPayment(payment: PaymentEntity) {
+  try {
+    const { id: razorpayPaymentId, order_id: razorpayOrderId, error } = payment
+    
+    // Update payment status in database
+    await prisma.payment.updateMany({
+      where: {
+        razorpayPaymentId,
+        razorpayOrderId,
+        paymentStatus: 'PENDING'
+      },
+      data: {
+        paymentStatus: 'FAILED',
+        errorCode: error?.code || 'UNKNOWN_ERROR',
+        errorDescription: error?.description || 'Payment failed',
+        failedAt: new Date(),
+        updatedAt: new Date()
+      }
+    })
+
+    // Get payment details for notification
+    const paymentDetails = await prisma.payment.findFirst({
+      where: {
+        razorpayPaymentId,
+        razorpayOrderId,
+      },
+      include: {
+        user: {
+          select: {
+            email: true,
+            name: true,
+          },
+        },
+        event: {
+          select: {
+            title: true,
+            club: {
+              select: {
+                name: true,
+              },
+            },
+          },
+        },
+      },
+    })
+
+    if (paymentDetails) {
+      // Log the payment failure (email sending can be implemented separately)
+      console.log('Payment failed:', {
+        to: paymentDetails.user?.email || 'unknown@example.com',
+        userName: paymentDetails.user?.name || 'User',
+        eventName: paymentDetails.event?.title || 'Unknown Event',
+        clubName: paymentDetails.event?.club?.name || 'Unknown Club',
+        amount: payment.amount / 100, // Convert to base unit
+        currency: payment.currency,
+        errorMessage: error?.description || 'Payment failed',
+        paymentId: razorpayPaymentId,
+      })
+    }
+
+    return { success: true, message: 'Payment marked as failed' }
+  } catch (error) {
+    console.error('Error handling failed payment:', error)
+    return { success: false, error: 'Failed to process payment failure' }
+  }
+}
+
+// Handle successful payment event
+async function handleSuccessfulPayment(payment: PaymentEntity) {
+  try {
+    const { id: razorpayPaymentId, order_id: razorpayOrderId } = payment
+    const now = new Date()
+
+    // Update payment status in database
+    await prisma.payment.updateMany({
+      where: {
+        razorpayPaymentId,
+        razorpayOrderId,
+        paymentStatus: 'PENDING'
+      },
+      data: {
+        paymentStatus: 'COMPLETED',
+        completedAt: now,
+        updatedAt: now
+      }
+    })
+
+    // Get payment details for notification
+    const paymentDetails = await prisma.payment.findFirst({
+      where: {
+        razorpayPaymentId,
+        razorpayOrderId,
+      },
+      include: {
+        user: {
+          select: {
+            email: true,
+            name: true,
+          },
+        },
+        event: {
+          select: {
+            title: true,
+            club: {
+              select: {
+                name: true,
+              },
+            },
+          },
+        },
+      },
+    })
+
+    if (paymentDetails) {
+      // Log the successful payment (email sending can be implemented separately)
+      console.log('Payment succeeded:', {
+        to: paymentDetails.user?.email || 'unknown@example.com',
+        userName: paymentDetails.user?.name || 'User',
+        eventName: paymentDetails.event?.title || 'Unknown Event',
+        clubName: paymentDetails.event?.club?.name || 'Unknown Club',
+        amount: payment.amount / 100, // Convert to base unit
+        currency: payment.currency,
+        paymentId: razorpayPaymentId,
+      })
+    }
+
+    return { success: true, message: 'Payment marked as completed' }
+  } catch (error) {
+    console.error('Error handling successful payment:', error)
+    return { success: false, error: 'Failed to process payment success' }
+  }
+}
+
+// Handle refund event
+async function handleRefund(refund: RefundEntity) {
+  try {
+    const { payment_id: razorpayPaymentId } = refund
+    const now = new Date()
+
+    // Update payment status in database
+    await prisma.payment.updateMany({
+      where: {
+        razorpayPaymentId,
+        paymentStatus: 'COMPLETED'
+      },
+      data: {
+        paymentStatus: 'REFUNDED',
+        refundedAt: now,
+        updatedAt: now
+      }
+    })
+
+    // Get payment details for notification
+    const paymentDetails = await prisma.payment.findFirst({
+      where: {
+        razorpayPaymentId,
+      },
+      include: {
+        user: {
+          select: {
+            email: true,
+            name: true,
+          },
+        },
+        event: {
+          select: {
+            title: true,
+            club: {
+              select: {
+                name: true,
+              },
+            },
+          },
+        },
+      },
+    })
+
+    if (paymentDetails) {
+      // Log the refund (email sending can be implemented separately)
+      console.log('Refund processed:', {
+        to: paymentDetails.user?.email || 'unknown@example.com',
+        userName: paymentDetails.user?.name || 'User',
+        eventName: paymentDetails.event?.title || 'Unknown Event',
+        clubName: paymentDetails.event?.club?.name || 'Unknown Club',
+        amount: refund.amount / 100, // Convert to base unit
+        currency: paymentDetails.currency,
+        paymentId: razorpayPaymentId,
+        refundStatus: refund.status,
+      })
+    }
+
+    return { success: true, message: 'Payment marked as refunded' }
+  } catch (error) {
+    console.error('Error handling refund:', error)
+    return { success: false, error: 'Failed to process refund' }
+  }
+}
+
+// Verify the webhook signature
+function verifyWebhookSignature(
+  webhookBody: string,
+  signature: string,
+  secret: string
+): boolean {
+  try {
+    const expectedSignature = crypto
+      .createHmac("sha256", secret)
+      .update(webhookBody)
+      .digest("hex")
+
+    // Use timingSafeEqual to prevent timing attacks
+    return crypto.timingSafeEqual(
+      Buffer.from(signature),
+      Buffer.from(expectedSignature)
+    )
+  } catch (error) {
+    console.error('Error verifying webhook signature:', error)
+    return false
+  }
+}
+
 export async function POST(request: Request) {
   try {
     const WEBHOOK_SECRET = process.env.RAZORPAY_WEBHOOK_SECRET
@@ -27,15 +286,7 @@ export async function POST(request: Request) {
     }
 
     // Verify the webhook signature
-    const expectedSignature = crypto
-      .createHmac("sha256", WEBHOOK_SECRET)
-      .update(payload)
-      .digest("hex")
-
-    const isSignatureValid = crypto.timingSafeEqual(
-      Buffer.from(signature, 'utf8'),
-      Buffer.from(expectedSignature, 'utf8')
-    )
+    const isSignatureValid = verifyWebhookSignature(payload, signature, WEBHOOK_SECRET)
 
     if (!isSignatureValid) {
       return NextResponse.json(
@@ -44,161 +295,53 @@ export async function POST(request: Request) {
       )
     }
 
-    const event = JSON.parse(payload)
+    // Parse the webhook payload
+    const event: WebhookPayload = JSON.parse(payload)
     const { event: eventType, payload: eventPayload } = event
 
+    console.log(`Received webhook event: ${eventType}`, eventPayload)
+
     // Handle different webhook events
-    switch (eventType) {
-      case "payment.failed":
-        await handleFailedPayment(eventPayload.payment.entity)
-        break
-      
-      case "refund.processed":
-        await handleProcessedRefund(eventPayload.refund.entity)
-        break
-      
-      // Add more event types as needed
-      default:
-        console.log(`Unhandled event type: ${eventType}`)
+    try {
+      switch (eventType) {
+        case 'payment.failed':
+          if (eventPayload.payment) {
+            await handleFailedPayment(eventPayload.payment.entity)
+          }
+          break
+        
+        case 'payment.captured':
+          if (eventPayload.payment) {
+            await handleSuccessfulPayment(eventPayload.payment.entity)
+          }
+          break
+        
+        case 'payment_link.paid':
+          if (eventPayload.payment_link) {
+            await handleSuccessfulPayment(eventPayload.payment_link.entity.payment)
+          }
+          break
+        
+        case 'refund.processed':
+          if (eventPayload.refund) {
+            await handleRefund(eventPayload.refund.entity)
+          }
+          break
+        
+        default:
+          console.log(`Unhandled event type: ${eventType}`)
+      }
+    } catch (error) {
+      console.error(`Error processing ${eventType} event:`, error)
+      // Don't fail the webhook, just log the error
     }
 
     return NextResponse.json({ received: true })
   } catch (error) {
-    console.error("Webhook error:", error)
+    console.error('Error processing webhook:', error)
     return NextResponse.json(
-      { error: "Webhook handler failed" },
+      { error: 'Error processing webhook' },
       { status: 500 }
     )
   }
-}
-
-async function handleFailedPayment(payment: any) {
-  try {
-    const { id: razorpayPaymentId, order_id: razorpayOrderId, amount, currency, error } = payment
-    
-    // Update payment status in database using raw SQL
-    await prisma.$executeRaw`
-      UPDATE payments
-      SET 
-        payment_status = 'FAILED',
-        error_code = ${error?.code || 'UNKNOWN_ERROR'},
-        error_description = ${error?.description || 'Payment failed'},
-        failed_at = NOW(),
-        updated_at = NOW()
-      WHERE 
-        razorpay_payment_id = ${razorpayPaymentId}
-        AND razorpay_order_id = ${razorpayOrderId}
-        AND payment_status = 'PENDING'
-    `
-
-    // Get the payment with user and event details using raw SQL
-    const paymentRecords = await prisma.$queryRaw<Array<{
-      id: string;
-      user_id: string;
-      event_id: string;
-      user_name: string | null;
-      user_email: string | null;
-      event_title: string;
-      club_name: string;
-    }>>`
-      SELECT 
-        p.id,
-        p.user_id,
-        p.event_id,
-        u.name as user_name,
-        u.email as user_email,
-        e.title as event_title,
-        c.name as club_name
-      FROM payments p
-      JOIN users u ON p.user_id = u.id
-      JOIN events e ON p.event_id = e.id
-      JOIN clubs c ON e.club_id = c.id
-      WHERE p.razorpay_payment_id = ${razorpayPaymentId}
-      LIMIT 1
-    `
-
-    const paymentRecord = paymentRecords[0]
-    if (paymentRecord) {
-      await sendPaymentFailedNotification(
-        {
-          id: paymentRecord.user_id,
-          name: paymentRecord.user_name,
-          email: paymentRecord.user_email
-        },
-        {
-          id: paymentRecord.event_id,
-          title: paymentRecord.event_title,
-          club: {
-            name: paymentRecord.club_name
-          }
-        },
-        {
-          amount: amount / 100, // Convert from paise to rupees
-          currency,
-          error: error?.description || 'Payment failed',
-          orderId: razorpayOrderId
-        }
-      )
-
-      console.warn(`Payment failed for order ${razorpayOrderId}:`, error)
-    }
-  } catch (error) {
-    console.error("Error handling failed payment:", error)
-    // Consider implementing retry logic or dead letter queue here
-  }
-}
-
-async function handleProcessedRefund(refund: any) {
-  try {
-    const { id: razorpayRefundId, payment_id: razorpayPaymentId, amount, status } = refund
-    
-    // Update payment status in database using raw SQL
-    await prisma.$executeRaw`
-      UPDATE payments
-      SET 
-        refund_status = ${status.toUpperCase()},
-        refund_id = ${razorpayRefundId},
-        refunded_at = NOW(),
-        updated_at = NOW()
-      WHERE 
-        razorpay_payment_id = ${razorpayPaymentId}
-    `
-    
-    console.log(`Refund ${status} for payment ${razorpayPaymentId}`)
-  } catch (error) {
-    console.error("Error processing refund:", error)
-    // Consider implementing retry logic or dead letter queue here
-  }
-}
-
-async function sendPaymentFailedNotification(
-  user: any,
-  event: any,
-  paymentDetails: {
-    amount: number
-    currency: string
-    error: string
-    orderId: string
-  }
-) {
-  // Implement your notification logic here
-  // This could be an email, push notification, or in-app notification
-  console.log(`Payment failed notification sent to ${user.email} for order ${paymentDetails.orderId}`)
-  
-  // Example implementation with a notification service:
-  /*
-  await notificationService.send({
-    to: user.email,
-    template: 'payment-failed',
-    data: {
-      userName: user.name,
-      eventName: event.title,
-      amount: paymentDetails.amount,
-      currency: paymentDetails.currency,
-      error: paymentDetails.error,
-      orderId: paymentDetails.orderId,
-      retryUrl: `${process.env.NEXT_PUBLIC_APP_URL}/payment/retry/${paymentDetails.orderId}`
-    }
-  })
-  */
 }
