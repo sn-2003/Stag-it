@@ -130,18 +130,18 @@ export async function POST(
     const endTime = endDateTime.toTimeString().slice(0, 5);
 
     // Create event with ticket types and categories in a transaction
-    const event = await prisma.$transaction(async (tx: typeof prisma) => {
+    const event = await prisma.$transaction(async (prisma) => {
       // First, find or create categories
       const categoryConnections = await Promise.all(
         normalizedCategories.map(async (categoryName: string) => {
           // First try to find the category
-          let category = await tx.category.findUnique({
+          let category = await prisma.category.findUnique({
             where: { name: categoryName }
           });
           
           // If not found, create it
           if (!category) {
-            category = await tx.category.create({
+            category = await prisma.category.create({
               data: { 
                 name: categoryName,
                 description: categoryName // Using name as description for now
@@ -154,7 +154,7 @@ export async function POST(
       );
 
       // Create the event with categories and ticket types in a single transaction
-      const newEvent = await tx.event.create({
+const newEvent = await prisma.event.create({
         data: {
           clubId: params.clubId,
           title,

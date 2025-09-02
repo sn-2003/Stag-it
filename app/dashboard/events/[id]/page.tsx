@@ -62,7 +62,8 @@ export default async function EventDetailsPage({ params }: { params: { id: strin
       : 0,
     ticketTypes: event.ticketTypes?.map((tt: TicketType) => ({
       ...tt,
-      price: Number(tt.price)
+      price: Number(tt.price),
+      soldCount: 0 // Initialize soldCount to 0, you might want to fetch the actual count from the database
     })) || [],
     club: {
       ...event.club,

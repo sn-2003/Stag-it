@@ -187,7 +187,7 @@ export default async function ClubDetailsPage({ params }: { params: { id: string
                   
                   {club.events.length > 0 ? (
                     <div className="space-y-4">
-                      {club.events.map((event: { id: string; title: string; eventDate: string | Date; startTime: string; imageUrl?: string }) => (
+                      {club.events.map((event) => (
                         <Link 
                           key={event.id} 
                           href={`/dashboard/events/${event.id}`}
@@ -196,9 +196,9 @@ export default async function ClubDetailsPage({ params }: { params: { id: string
                           <div className="p-0 rounded-lg bg-white/5 hover:bg-white/10 transition-colors border border-white/5 group-hover:border-purple-500/30 overflow-hidden">
                             <div className="flex flex-col sm:flex-row">
                               <div className="relative w-full sm:w-32 h-32 bg-gradient-to-br from-purple-500/20 to-pink-500/20">
-                                {event.imageUrl ? (
+                                {event.imageUrl && typeof event.imageUrl === 'string' ? (
                                   <Image
-                                    src={event.imageUrl}
+                                    src={event.imageUrl || ''}
                                     alt={event.title}
                                     fill
                                     className="object-cover"

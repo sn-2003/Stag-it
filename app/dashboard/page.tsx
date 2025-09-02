@@ -4,8 +4,11 @@ import { prisma } from "@/lib/prisma"
 import { redirect } from "next/navigation"
 import DashboardHome, { Event } from "@/components/dashboard/dashboard-home"
 
+import type { Metadata } from 'next';
+
 interface PageProps {
-  searchParams: { location?: string }
+  searchParams: { [key: string]: string | string[] | undefined }
+  params: { slug: string }
 }
 
 export default async function DashboardPage({ searchParams }: PageProps) {

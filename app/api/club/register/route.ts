@@ -27,8 +27,8 @@ export async function POST(request: NextRequest) {
     const hashedPassword = await bcrypt.hash(password, 12)
 
     // Create user and club in a transaction
-    const result = await prisma.$transaction(async (tx: typeof prisma) => {
-      const user = await tx.user.create({
+    const [user, club] = await prisma.$transaction([
+      prisma.user.create({
         data: {
           email,
           password: hashedPassword,
@@ -37,23 +37,24 @@ export async function POST(request: NextRequest) {
           phone: clubData.phone, // Store phone number with user
           isClubOwner: true,
         }
-      })
-
-      const club = await tx.club.create({
+      }),
+      prisma.club.create({
         data: {
           ...clubData,
-          ownerId: user.id,
+          owner: {
+            connect: {
+              email: email
+            }
+          },
           verificationStatus: "PENDING",
         }
       })
-
-      return { user, club }
-    })
+    ])
 
     return NextResponse.json({
       success: true,
-      user: result.user,
-      club: result.club,
+      user,
+      club,
     })
   } catch (error) {
     console.error("Registration error:", error)

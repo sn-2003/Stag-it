@@ -5,18 +5,16 @@ import { Prisma } from "@prisma/client"
 import { redirect } from "next/navigation"
 import ClubsListing from "@/components/clubs/clubs-listing"
 
-interface SearchParams {
-  search?: string;
-  location?: string;
-  genre?: string;
-  [key: string]: string | string[] | undefined;
+import type { Metadata } from 'next';
+
+interface PageProps {
+  searchParams: { [key: string]: string | string[] | undefined }
+  params: { slug: string }
 }
 
 export default async function ClubsPage({
   searchParams,
-}: {
-  searchParams: SearchParams
-}) {
+}: PageProps) {
   // Ensure searchParams is an object
   const params = await searchParams || {};
   const session = await getServerSession(authOptions)

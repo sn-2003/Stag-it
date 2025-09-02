@@ -92,11 +92,24 @@ const priceRanges = [
   { label: "Above ₹2000", min: 2000, max: Infinity },
 ]
 
-export default function EventsListing({ events, preferences, searchParams = {} }: EventsListingProps) {
+export default function EventsListing({ 
+  events, 
+  preferences, 
+  searchParams = { category: '', search: '', location: '' } 
+}: EventsListingProps) {
   const router = useRouter()
   const { selectedLocation, updateLocation } = useLocation()
-  const [searchQuery, setSearchQuery] = useState(searchParams.search || "")
-  const [selectedCategory, setSelectedCategory] = useState(searchParams.category || "all")
+  
+  // Sync location from searchParams
+  useEffect(() => {
+    if (typeof searchParams.location === 'string' && searchParams.location) {
+      updateLocation(searchParams.location)
+    }
+  }, [searchParams.location, updateLocation])
+  const [searchQuery, setSearchQuery] = useState(typeof searchParams.search === 'string' ? searchParams.search : '')
+  const [selectedCategory, setSelectedCategory] = useState(
+    typeof searchParams.category === 'string' && searchParams.category ? searchParams.category : 'all'
+  )
   const [showFilters, setShowFilters] = useState(false)
   const [selectedGenres, setSelectedGenres] = useState<string[]>([])
   const [selectedPriceRange, setSelectedPriceRange] = useState<string>("")

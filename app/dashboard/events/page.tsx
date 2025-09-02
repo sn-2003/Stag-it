@@ -11,11 +11,14 @@ interface SearchParams {
   [key: string]: string | string[] | undefined;
 }
 
-export default async function EventsPage({
-  searchParams,
-}: {
-  searchParams: SearchParams
-}) {
+import type { Metadata } from 'next';
+
+interface PageProps {
+  searchParams: { [key: string]: string | string[] | undefined }
+  params: { slug: string }
+}
+
+export default async function EventsPage({ searchParams }: PageProps) {
   const session = await getServerSession(authOptions)
 
   if (!session?.user) {
@@ -28,11 +31,14 @@ export default async function EventsPage({
     // Removed date filter to show all events
   }
 
-  // Apply location filter
-  const location = Array.isArray(searchParams.location) 
-    ? searchParams.location[0] 
-    : searchParams.location;
+  // Helper function to safely get string value from searchParams
+  const getStringParam = (param: string | string[] | undefined): string | undefined => {
+    if (!param) return undefined;
+    return Array.isArray(param) ? param[0] : param;
+  };
 
+  // Apply location filter
+  const location = getStringParam(searchParams.location);
   if (location) {
     whereClause.club = {
       location: {
@@ -43,10 +49,7 @@ export default async function EventsPage({
   }
 
   // Apply search filter
-  const search = Array.isArray(searchParams.search) 
-    ? searchParams.search[0] 
-    : searchParams.search;
-
+  const search = getStringParam(searchParams.search);
   if (search) {
     whereClause.OR = [
       { title: { contains: search, mode: 'insensitive' } },
@@ -55,9 +58,7 @@ export default async function EventsPage({
   }
 
   // Apply category filter
-  const category = Array.isArray(searchParams.category) 
-    ? searchParams.category[0] 
-    : searchParams.category;
+  const category = getStringParam(searchParams.category);
 
   if (category && category !== "all") {
     whereClause.categories = {
@@ -239,9 +240,9 @@ export default async function EventsPage({
           events={formattedEvents} 
           preferences={preferences || {}} 
           searchParams={{
-            category: searchParams.category as string,
-            search: searchParams.search as string,
-            location: searchParams.location as string
+            category: getStringParam(searchParams.category),
+            search: getStringParam(searchParams.search),
+            location: getStringParam(searchParams.location)
           }}
         />
       </div>
