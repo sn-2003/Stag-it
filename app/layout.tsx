@@ -5,6 +5,7 @@ import { GeistMono } from 'geist/font/mono';
 import { SessionProvider } from 'next-auth/react';
 import { ThemeProvider } from '@/components/theme-provider';
 import { useEffect, useState } from 'react';
+import GoogleAnalytics from '@/components/analytics/google-analytics';
 import './globals.css';
 
 function RootLayoutContent({ children }: { children: React.ReactNode }) {
@@ -43,6 +44,7 @@ export default function RootLayout({
         `}</style>
       </head>
       <body className={`${GeistSans.variable} ${GeistMono.variable} min-h-screen`}>
+        <GoogleAnalytics />
         <SessionProvider
           basePath="/api/auth"
           refetchInterval={5 * 60} // Refetch session every 5 minutes
