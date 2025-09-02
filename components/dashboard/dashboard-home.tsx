@@ -452,17 +452,15 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
               <h2 className="text-3xl font-bold bg-gradient-to-r from-white to-gray-300 bg-clip-text text-transparent">
                 Trending Events
               </h2>
-              {user && (
-                <Link href="/dashboard/events">
-                  <Button
-                    variant="outline"
-                    className="border-purple-500/50 text-purple-400 hover:bg-purple-500/10 hover:border-purple-400 bg-transparent rounded-xl px-6 py-3 transition-all duration-300 hover:scale-105"
-                  >
-                    View All Events
-                    <ArrowRight className="w-4 h-4 ml-2" />
-                  </Button>
-                </Link>
-              )}
+              <Link href="/events">
+                <Button
+                  variant="outline"
+                  className="border-purple-500/50 text-purple-400 hover:bg-purple-500/10 hover:border-purple-400 bg-transparent rounded-xl px-6 py-3 transition-all duration-300 hover:scale-105"
+                >
+                  View All Events
+                  <ArrowRight className="w-4 h-4 ml-2" />
+                </Button>
+              </Link>
             </div>
 
             {filteredEvents.length === 0 ? (
@@ -577,21 +575,12 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
                           )}
                         </div>
                       )}
-                      {user ? (
-                        <Link href={`/dashboard/events/${event.id}`}>
-                          <Button className="w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white rounded-xl py-3 font-medium transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-purple-500/25">
-                            <Ticket className="w-4 h-4 mr-2" />
-                            View Details
-                          </Button>
-                        </Link>
-                      ) : (
-                        <Link href="/auth/signup">
-                          <Button className="w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white rounded-xl py-3 font-medium transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-purple-500/25">
-                            <LogIn className="w-4 h-4 mr-2" />
-                            Sign Up to Book
-                          </Button>
-                        </Link>
-                      )}
+                      <Link href={`/events/${event.id}`}>
+                        <Button className="w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white rounded-xl py-3 font-medium transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-purple-500/25">
+                          <Ticket className="w-4 h-4 mr-2" />
+                          View Details
+                        </Button>
+                      </Link>
                     </CardContent>
                   </Card>
                 ))}
@@ -604,17 +593,15 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
               <h2 className="text-3xl font-bold bg-gradient-to-r from-white to-gray-300 bg-clip-text text-transparent">
                 Featured Clubs
               </h2>
-              {user && (
-                <Link href="/dashboard/clubs">
-                  <Button
-                    variant="outline"
-                    className="border-purple-500/50 text-purple-400 hover:bg-purple-500/10 hover:border-purple-400 bg-transparent rounded-xl px-6 py-3 transition-all duration-300 hover:scale-105"
-                  >
-                    View All Clubs
-                    <ArrowRight className="w-4 h-4 ml-2" />
-                  </Button>
-                </Link>
-              )}
+              <Link href="/clubs">
+                <Button
+                  variant="outline"
+                  className="border-purple-500/50 text-purple-400 hover:bg-purple-500/10 hover:border-purple-400 bg-transparent rounded-xl px-6 py-3 transition-all duration-300 hover:scale-105"
+                >
+                  View All Clubs
+                  <ArrowRight className="w-4 h-4 ml-2" />
+                </Button>
+              </Link>
             </div>
 
             {filteredClubs.length === 0 ? (
@@ -705,27 +692,15 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
                           )}
                         </div>
                       )}
-                      {user ? (
-                        <Link href={`/dashboard/clubs/${club.id}`}>
-                          <Button
-                            variant="outline"
-                            className="w-full border-purple-500/50 text-purple-400 hover:bg-purple-500/10 hover:border-purple-400 bg-transparent rounded-xl py-2 transition-all duration-300 hover:scale-105"
-                          >
-                            <Heart className="w-4 h-4 mr-2" />
-                            Explore Club
-                          </Button>
-                        </Link>
-                      ) : (
-                        <Link href="/auth/signup">
-                          <Button
-                            variant="outline"
-                            className="w-full border-purple-500/50 text-purple-400 hover:bg-purple-500/10 hover:border-purple-400 bg-transparent rounded-xl py-2 transition-all duration-300 hover:scale-105"
-                          >
-                            <LogIn className="w-4 h-4 mr-2" />
-                            Join Now
-                          </Button>
-                        </Link>
-                      )}
+                      <Link href={`/club/${club.id}`}>
+                        <Button
+                          variant="outline"
+                          className="w-full border-purple-500/50 text-purple-400 hover:bg-purple-500/10 hover:border-purple-400 bg-transparent rounded-xl py-2 transition-all duration-300 hover:scale-105"
+                        >
+                          <Heart className="w-4 h-4 mr-2" />
+                          Explore Club
+                        </Button>
+                      </Link>
                     </CardContent>
                   </Card>
                 ))}

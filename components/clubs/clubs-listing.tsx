@@ -52,16 +52,24 @@ interface Club {
   }
 }
 
+interface User {
+  id: string;
+  name?: string | null;
+  email?: string | null;
+  image?: string | null;
+}
+
 interface ClubsListingProps {
-  clubs: Club[]
-  searchParams?: { search?: string; location?: string; genre?: string }
+  clubs: Club[];
+  user: User | null;
+  searchParams?: { search?: string; location?: string; genre?: string };
 }
 
 const musicGenres = [
   "Electronic", "Hip Hop", "Bollywood", "Rock", "Pop", "Jazz", "Classical", "Reggae", "House", "Techno"
 ]
 
-export default function ClubsListing({ clubs, searchParams = {} }: ClubsListingProps) {
+export default function ClubsListing({ clubs, user, searchParams = {} }: ClubsListingProps) {
   const router = useRouter()
   const { selectedLocation, updateLocation } = useLocation()
   const [searchQuery, setSearchQuery] = useState(searchParams.search || "")
@@ -121,7 +129,7 @@ export default function ClubsListing({ clubs, searchParams = {} }: ClubsListingP
     if (searchQuery) params.set("search", searchQuery)
     if (selectedLocation) params.set("location", selectedLocation)
     if (selectedGenres.length > 0) params.set("genre", selectedGenres[0])
-    router.push(`/dashboard/clubs?${params.toString()}`)
+    router.push(`/clubs?${params.toString()}`)
   }
 
   const handleLocationChange = (location: string) => {
@@ -131,7 +139,7 @@ export default function ClubsListing({ clubs, searchParams = {} }: ClubsListingP
     // Always include location in params, even if empty, to clear previous filters
     params.set("location", location || '')
     if (selectedGenres.length > 0) params.set("genre", selectedGenres[0])
-    router.push(`/dashboard/clubs?${params.toString()}`)
+    router.push(`/clubs?${params.toString()}`)
   }
 
   const clearAllFilters = () => {
@@ -140,7 +148,7 @@ export default function ClubsListing({ clubs, searchParams = {} }: ClubsListingP
     setSortBy("name")
     updateLocation("")
     // Explicitly clear all URL params
-    router.push("/dashboard/clubs?location=")
+    router.push("/clubs?location=")
   }
 
   return (
@@ -159,14 +167,14 @@ export default function ClubsListing({ clubs, searchParams = {} }: ClubsListingP
         <div className="mb-8">
           {/* Back Button */}
           <div className="mb-4">
-            <Link href="/dashboard">
+            <Link href={user ? "/dashboard" : "/"}>
               <Button
                 variant="ghost"
                 size="sm"
                 className="text-gray-300 hover:text-white hover:bg-white/10 backdrop-blur-sm rounded-xl px-4 py-2 transition-all duration-300 hover:scale-105"
               >
                 <ArrowLeft className="w-4 h-4 mr-2" />
-                Back to Dashboard
+                Back to {user ? "Dashboard" : "Home"}
               </Button>
             </Link>
           </div>
@@ -434,7 +442,7 @@ export default function ClubsListing({ clubs, searchParams = {} }: ClubsListingP
                   </div>
 
                   <div className="flex gap-2">
-                    <Link href={`/dashboard/clubs/${club.id}`} className="flex-1">
+                    <Link href={`/club/${club.id}`} className="flex-1">
                       <Button
                         variant="outline"
                         className="w-full border-purple-500/50 text-purple-400 hover:bg-purple-500/10 hover:border-purple-400 bg-transparent rounded-xl py-2 transition-all duration-300 hover:scale-105"

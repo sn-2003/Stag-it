@@ -26,7 +26,17 @@ export async function middleware(request: NextRequest) {
   const session = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET })
   
   // If there's no session and the user is trying to access a protected route (except auth, club auth, dashboard, and root)
-  if (!session && !pathname.startsWith('/auth') && !pathname.startsWith('/club/login') && !pathname.startsWith('/club/register') && !pathname.startsWith('/dashboard') && pathname !== '/') {
+  if (
+    !session &&
+    !pathname.startsWith('/auth') &&
+    !pathname.startsWith('/club/login') &&
+    !pathname.startsWith('/club/register') &&
+    !pathname.startsWith('/dashboard') &&
+    !pathname.startsWith('/clubs') &&
+    !pathname.startsWith('/club/') &&
+    !pathname.startsWith('/events') &&
+    pathname !== '/'
+  ) {
     const url = new URL('/auth/login', request.url)
     url.searchParams.set('callbackUrl', pathname)
     return NextResponse.redirect(url)

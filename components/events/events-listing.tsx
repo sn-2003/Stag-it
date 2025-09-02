@@ -62,9 +62,17 @@ interface Event {
   }
 }
 
+interface User {
+  id: string;
+  name?: string | null;
+  email?: string | null;
+  image?: string | null;
+}
+
 interface EventsListingProps {
   events: Event[]
-  preferences: any
+  preferences?: any
+  user: User | null
   searchParams?: { category?: string; search?: string; location?: string }
 }
 
@@ -94,7 +102,8 @@ const priceRanges = [
 
 export default function EventsListing({ 
   events, 
-  preferences, 
+  preferences = {},
+  user = null,
   searchParams = { category: '', search: '', location: '' } 
 }: EventsListingProps) {
   const router = useRouter()
@@ -207,7 +216,7 @@ export default function EventsListing({
     if (searchQuery) params.set("search", searchQuery)
     if (selectedCategory !== "all") params.set("category", selectedCategory)
     if (selectedLocation) params.set("location", selectedLocation)
-    router.push(`/dashboard/events?${params.toString()}`)
+    router.push(`/events?${params.toString()}`)
   }
 
   const handleCategoryChange = (category: string) => {
@@ -216,7 +225,7 @@ export default function EventsListing({
     if (searchQuery) params.set("search", searchQuery)
     if (category !== "all") params.set("category", category)
     if (selectedLocation) params.set("location", selectedLocation)
-    router.push(`/dashboard/events?${params.toString()}`)
+    router.push(`/events?${params.toString()}`)
   }
 
   const handleLocationChange = (location: string) => {
@@ -225,7 +234,7 @@ export default function EventsListing({
     if (searchQuery) params.set("search", searchQuery)
     if (selectedCategory !== "all") params.set("category", selectedCategory)
     if (location) params.set("location", location)
-    router.push(`/dashboard/events?${params.toString()}`)
+    router.push(`/events?${params.toString()}`)
   }
 
   const clearAllFilters = () => {
@@ -236,7 +245,7 @@ export default function EventsListing({
     setDateFilter("all")
     setSortBy("date")
     updateLocation("")
-    router.push("/dashboard/events")
+    router.push("/events")
   }
 
   const getAvailabilityColor = (current: number, max?: number) => {
@@ -277,14 +286,14 @@ export default function EventsListing({
         <div className="mb-8">
           {/* Back Button */}
           <div className="mb-4">
-            <Link href="/dashboard">
+            <Link href={user ? "/dashboard" : "/"}>
               <Button
                 variant="ghost"
                 size="sm"
                 className="text-gray-300 hover:text-white hover:bg-white/10 backdrop-blur-sm rounded-xl px-4 py-2 transition-all duration-300 hover:scale-105"
               >
                 <ArrowLeft className="w-4 h-4 mr-2" />
-                Back to Dashboard
+                Back to {user ? 'Dashboard' : 'Home'}
               </Button>
             </Link>
           </div>
@@ -604,7 +613,7 @@ export default function EventsListing({
                   </div>
 
                   <div className="flex gap-2">
-                    <Link href={`/dashboard/events/${event.id}`} className="flex-1">
+                    <Link href={`/events/${event.id}`} className="flex-1">
                       <Button className="w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white rounded-xl transition-all duration-300 hover:scale-105 shadow-lg hover:shadow-purple-500/25">
                         <Ticket className="w-4 h-4 mr-2" />
                         View Details
