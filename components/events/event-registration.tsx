@@ -183,7 +183,8 @@ export default function EventRegistration({ event, userProfile, onClose }: Event
             <strong>Venue:</strong> {event.club.name}, {event.club.location}
           </p>
           <p>
-            <strong>Price:</strong> ₹{event.ticketPrice}
+            <strong>Price:</strong> ₹{selectedTicketType ? selectedTicketType.price : event.ticketPrice}
+            {selectedTicketType && ` (${selectedTicketType.name})`}
           </p>
         </div>
       </div>
