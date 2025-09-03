@@ -551,11 +551,29 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
                       e.preventDefault();
                       e.stopPropagation();
                       
-                      const shareData = {
+                      // Fetch the event image if available
+                      const files: File[] = [];
+                      if (event.imageUrl) {
+                        try {
+                          const response = await fetch(event.imageUrl);
+                          const blob = await response.blob();
+                          const file = new File([blob], 'event-image.jpg', { type: blob.type });
+                          files.push(file);
+                        } catch (error) {
+                          console.error('Error fetching event image:', error);
+                        }
+                      }
+
+                      const shareData: any = {
                         title: event.title,
                         text: `Check out ${event.title} at ${event.club.name} on ${new Date(event.eventDate).toLocaleDateString()}`,
                         url: window.location.href,
                       };
+                      
+                      // Add files to share data if available (some browsers support this)
+                      if (files.length > 0 && navigator.canShare && navigator.canShare({ files })) {
+                        shareData.files = files;
+                      }
 
                       // Function to copy text to clipboard
                       const copyToClipboard = async (text: string) => {
