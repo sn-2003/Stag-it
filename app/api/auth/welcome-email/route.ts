@@ -14,7 +14,8 @@ const getResendClient = async () => {
     console.error('Failed to initialize Resend:', error);
     return null;
   }
-};\n
+};
+
 const resendPromise = getResendClient();
 
 export async function POST(request: Request) {
@@ -34,7 +35,14 @@ export async function POST(request: Request) {
     const appName = 'Stag-it';
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://stag-it.vercel.app';
     
+    // Define the response type from Resend
+    interface ResendResponse {
+      data?: { id: string };
+      error?: Error;
+    }
+
     const response = await resend.emails.send({
+
       from: `Welcome to ${appName} <welcome@${appUrl.replace(/^https?:\/\//, '')}>`,
       to: email,
       subject: `Welcome to ${appName}!`,
@@ -78,8 +86,9 @@ export async function POST(request: Request) {
       `,
     });
 
-    if (response.error) {
-      console.error('Failed to send welcome email:', response.error);
+    const resendResponse = response as ResendResponse;
+    if (resendResponse.error) {
+      console.error('Failed to send welcome email:', resendResponse.error);
       return NextResponse.json(
         { error: 'Failed to send welcome email' },
         { status: 500 }

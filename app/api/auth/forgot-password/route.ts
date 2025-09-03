@@ -2,27 +2,26 @@ import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import crypto from 'crypto';
 
-// Debug log environment variables
-console.log('RESEND_API_KEY exists:', !!process.env.RESEND_API_KEY);
-console.log('NEXT_PUBLIC_APP_URL:', process.env.NEXT_PUBLIC_APP_URL);
-
-// Only import and initialize Resend if API key is available
-let Resend: any;
-let resend: any;
-
-if (process.env.RESEND_API_KEY) {
-  try {
-    Resend = (await import('resend')).Resend;
-    resend = new Resend(process.env.RESEND_API_KEY);
-    console.log('Resend initialized successfully');
-  } catch (error) {
-    console.error('Failed to initialize Resend:', error);
-  }
-} else {
-  console.warn('RESEND_API_KEY is not set in environment variables');
-}
+type ResendResponse = {
+  id?: string;
+  error?: Error;
+};
 
 export async function POST(request: Request) {
+  // Initialize Resend client inside the function
+  let resend: any = null;
+  
+  if (process.env.RESEND_API_KEY) {
+    try {
+      const { Resend } = await import('resend');
+      resend = new Resend(process.env.RESEND_API_KEY);
+      console.log('Resend initialized successfully');
+    } catch (error) {
+      console.error('Failed to initialize Resend:', error);
+    }
+  } else {
+    console.warn('RESEND_API_KEY is not set in environment variables');
+  }
   try {
     const { email } = await request.json();
 
@@ -52,10 +51,11 @@ export async function POST(request: Request) {
       },
     });
 
-    // 4. Send email with reset link if Resend is configured
+    // 4. Create reset URL
+    const resetUrl = `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/auth/reset-password?token=${resetToken}`;
+    
+    // 5. Send email with reset link if Resend is configured
     if (resend) {
-      const resetUrl = `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/auth/reset-password?token=${resetToken}`;
-      
       console.log('Attempting to send password reset email to:', email);
       console.log('Reset URL:', resetUrl);
       
