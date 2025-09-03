@@ -153,6 +153,7 @@ export default async function ClubsPage({
       <div className="relative z-10">
         <ClubsListing 
           clubs={clubs} 
+          user={session.user}
           searchParams={{
             search: search,
             location: location,

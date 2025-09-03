@@ -252,6 +252,7 @@ export default async function EventsPage({ searchParams }: PageProps) {
         <EventsListing 
           events={formattedEvents} 
           preferences={preferences || {}} 
+          user={session.user}
           searchParams={{
             category: getStringParam(searchParams.category),
             search: getStringParam(searchParams.search),

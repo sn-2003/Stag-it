@@ -282,7 +282,101 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
                 <Button size="sm" variant="ghost" className="bg-black/50 backdrop-blur-sm hover:bg-black/70 text-white">
                   <Heart className="w-4 h-4" />
                 </Button>
-                <Button size="sm" variant="ghost" className="bg-black/50 backdrop-blur-sm hover:bg-black/70 text-white">
+                <Button 
+                  size="sm" 
+                  variant="ghost" 
+                  className="bg-black/50 backdrop-blur-sm hover:bg-black/70 text-white"
+                  onClick={async (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    
+                    // Ensure we're in a browser environment
+                    if (typeof window === 'undefined') return;
+                    
+                    const shareData = {
+                      title: event.title,
+                      text: `Check out ${event.title} at ${event.club.name} on ${formatDate(event.eventDate)}`,
+                      url: window.location.href,
+                    };
+
+                    // Function to handle copying to clipboard
+                    const copyToClipboard = async (text: string) => {
+                      try {
+                        // Try modern clipboard API first
+                        if (navigator.clipboard) {
+                          await navigator.clipboard.writeText(text);
+                          return true;
+                        }
+                        
+                        // Fallback for older browsers
+                        const textArea = document.createElement('textarea');
+                        textArea.value = text;
+                        textArea.style.position = 'fixed';
+                        textArea.style.left = '0';
+                        textArea.style.top = '0';
+                        textArea.style.opacity = '0';
+                        document.body.appendChild(textArea);
+                        textArea.focus();
+                        textArea.select();
+                        
+                        try {
+                          const successful = document.execCommand('copy');
+                          if (!successful) throw new Error('Copy command failed');
+                          return true;
+                        } finally {
+                          document.body.removeChild(textArea);
+                        }
+                      } catch (err) {
+                        console.error('Failed to copy:', err);
+                        return false;
+                      }
+                    };
+
+                    try {
+                      // Try Web Share API first (mobile)
+                      if (navigator.share) {
+                        await navigator.share(shareData);
+                      } else {
+                        // Fallback to clipboard copy
+                        const success = await copyToClipboard(shareData.url);
+                        if (success) {
+                          toast.success('Link copied to clipboard!');
+                        } else {
+                          // If clipboard fails, show the URL for manual copy
+                          toast(
+                            <div className="flex flex-col space-y-2">
+                              <span>Could not copy automatically. Please copy this link:</span>
+                              <div className="flex items-center bg-gray-800 p-2 rounded">
+                                <code className="text-sm break-all">{shareData.url}</code>
+                                <Button 
+                                  size="sm" 
+                                  variant="ghost" 
+                                  className="ml-2"
+                                  onClick={() => copyToClipboard(shareData.url).then(success => {
+                                    if (success) {
+                                      toast.success('Link copied!');
+                                    }
+                                  })}
+                                >
+                                  Copy
+                                </Button>
+                              </div>
+                            </div>,
+                            { duration: 10000 }
+                          );
+                        }
+                      }
+                    } catch (err: unknown) {
+                      // Only show error if it's not a user cancellation
+                      if (!(err instanceof Error) || err.name !== 'AbortError') {
+                        console.error('Error sharing:', err);
+                        toast.error('Failed to share. Please try again.');
+                      }
+                    }
+                  }}
+                  aria-label="Share event"
+                  title="Share this event"
+                >
                   <Share2 className="w-4 h-4" />
                 </Button>
               </div>
