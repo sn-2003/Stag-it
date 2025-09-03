@@ -218,37 +218,61 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
   const isEventPast = new Date(event.eventDate) < new Date()
   const isEventToday = new Date(event.eventDate).toDateString() === new Date().toDateString()
 
+  const containerClasses = "min-h-screen bg-gradient-to-br from-slate-950 via-black to-slate-900 text-white";
+  const contentWrapperClasses = "relative z-10 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8";
+
+  const BackgroundEffects = () => (
+    <div className="fixed inset-0 z-0">
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-purple-900/20 via-black to-black" />
+      <div className="absolute top-0 left-1/4 w-96 h-96 bg-purple-600/10 rounded-full mix-blend-multiply filter blur-3xl animate-blob animation-delay-2000" />
+      <div className="absolute top-0 right-1/4 w-96 h-96 bg-pink-600/10 rounded-full mix-blend-multiply filter blur-3xl animate-blob" />
+      <div className="absolute bottom-1/4 left-1/3 w-96 h-96 bg-blue-600/10 rounded-full mix-blend-multiply filter blur-3xl animate-blob animation-delay-4000" />
+      <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
+    </div>
+  );
+
   if (isEditing) {
     return (
-      <div className="max-w-4xl mx-auto px-4 py-8">
-        <div className="flex justify-between items-center mb-6">
-          <Button 
-            variant="ghost" 
-            onClick={() => setIsEditing(false)}
-            className="flex items-center gap-1"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            Back to Event
-          </Button>
+      <div className={containerClasses}>
+        <BackgroundEffects />
+        <div className={contentWrapperClasses}>
+          <div className="flex justify-between items-center mb-6">
+            <Button 
+              variant="ghost" 
+              onClick={() => setIsEditing(false)}
+              className="text-gray-300 hover:text-white hover:bg-white/10 backdrop-blur-sm rounded-xl px-4 py-2 transition-all duration-300 hover:scale-105"
+            >
+              <ArrowLeft className="w-4 h-4 mr-2" />
+              Back to Event
+            </Button>
+          </div>
+          
+          <Card className="bg-black/40 border-white/10 backdrop-blur-xl rounded-3xl overflow-hidden p-6">
+            <EditEventForm 
+              event={event}
+              onCancel={() => setIsEditing(false)}
+              onSuccess={handleUpdateEvent}
+            />
+          </Card>
         </div>
-        
-        <Card className="p-6 bg-white/5 border-purple-500/20 backdrop-blur-sm mb-8">
-          <EditEventForm 
-            event={event}
-            onCancel={() => setIsEditing(false)}
-            onSuccess={handleUpdateEvent}
-          />
-        </Card>
       </div>
     )
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8">
+    <div className={containerClasses}>
+      <BackgroundEffects />
+      <div className={contentWrapperClasses}>
       <div className="flex justify-between items-center mb-6">
-        <Link href="/dashboard/events" className="flex items-center text-sm text-muted-foreground hover:text-foreground transition-colors">
-          <ArrowLeft className="w-4 h-4 mr-1" />
-          Back to Events
+        <Link href="/dashboard/events">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-gray-300 hover:text-white hover:bg-white/10 backdrop-blur-sm rounded-xl px-4 py-2 transition-all duration-300 hover:scale-105"
+          >
+            <ArrowLeft className="w-4 h-4 mr-2" />
+            Back to Events
+          </Button>
         </Link>
         
         {isOwner && (
@@ -276,7 +300,7 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
       </div>
 
       {/* Event Header */}
-      <Card className="bg-white/5 border-purple-500/20 backdrop-blur-sm mb-8 overflow-hidden">
+      <Card className="bg-black/40 border-white/10 backdrop-blur-xl rounded-3xl overflow-hidden mb-8">
         <div className="relative h-64 md:h-80">
           {event.imageUrl && (
             <Image
@@ -328,18 +352,18 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
         <CardContent className="p-6">
           <div className="grid md:grid-cols-3 gap-8">
             {/* Main Content */}
-            <div className="md:col-span-2 space-y-6">
+            <div className="md:col-span-2 space-y-8">
               {/* Description */}
-              <div>
-                <h2 className="text-xl font-semibold text-white mb-3">About This Event</h2>
-                <p className="text-gray-300 leading-relaxed">
+              <div className="space-y-4">
+                <h2 className="text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-400">About This Event</h2>
+                <div className="whitespace-pre-line text-gray-300 leading-relaxed space-y-4 text-lg">
                   {event.description || 'No description provided.'}
-                </p>
+                </div>
               </div>
 
               {/* Event Details */}
               <div>
-                <h2 className="text-xl font-semibold text-white mb-3">Event Details</h2>
+                <h2 className="text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-400 mb-4">Event Details</h2>
                 <div className="grid md:grid-cols-2 gap-4">
                   {/* Categories */}
                   <div className="flex items-start gap-3">
@@ -380,7 +404,6 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
                       <p className="text-sm text-gray-400">Time</p>
                       <p className="text-white font-medium">
                         {formatTime(event.startTime)}
-                        {event.endTime && ` - ${formatTime(event.endTime)}`}
                       </p>
                     </div>
                   </div>
@@ -396,17 +419,7 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
                     </div>
                   </div>
                   
-                  <div className="flex items-start gap-3">
-                    <div className="p-2 bg-purple-500/10 rounded-lg">
-                      <Users className="w-5 h-5 text-purple-400" />
-                    </div>
-                    <div>
-                      <p className="text-sm text-gray-400">Capacity</p>
-                      <p className="text-white font-medium">
-                        {event.currentRegistrations || 0} / {event.maxCapacity || "Unlimited"}
-                      </p>
-                    </div>
-                  </div>
+                  
                 </div>
 
                 {event.club.musicGenres && event.club.musicGenres.length > 0 && (
@@ -433,8 +446,8 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
             </div>
 
             {/* Sidebar - Ticket Info */}
-            <div className="space-y-6">
-              <Card className="bg-white/5 border-purple-500/20 backdrop-blur-sm">
+            <div className="space-y-6 sticky top-24">
+              <Card className="bg-black/40 border-white/10 backdrop-blur-xl rounded-2xl">
                 <CardHeader>
                   <CardTitle className="text-white flex items-center gap-2">
                     <Ticket className="w-5 h-5 text-purple-400" />
@@ -525,7 +538,7 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
               </Card>
 
               {/* Share Buttons */}
-              <Card className="bg-white/5 border-purple-500/20 backdrop-blur-sm">
+              <Card className="bg-black/40 border-white/10 backdrop-blur-xl rounded-2xl">
                 <CardHeader>
                   <CardTitle className="text-white text-lg">Share This Event</CardTitle>
                 </CardHeader>
@@ -574,6 +587,7 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
           </div>
         </div>
       )}
+      </div>
     </div>
   )
 }
