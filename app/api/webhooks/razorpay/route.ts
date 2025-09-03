@@ -3,6 +3,18 @@ import { headers } from "next/headers"
 import { prisma } from "@/lib/prisma"
 import crypto from "crypto"
 
+// CORS headers for preflight requests
+export const OPTIONS = async () => {
+  return new NextResponse(null, {
+    status: 204,
+    headers: {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, x-razorpay-signature',
+    },
+  })
+}
+
 type PaymentStatus = 'PENDING' | 'COMPLETED' | 'FAILED' | 'REFUNDED'
 
 interface PaymentEntity {
@@ -263,6 +275,17 @@ function verifyWebhookSignature(
 }
 
 export async function POST(request: Request) {
+  // Handle CORS preflight
+  if (request.method === 'OPTIONS') {
+    return new NextResponse(null, {
+      status: 204,
+      headers: {
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Methods': 'POST, OPTIONS',
+        'Access-Control-Allow-Headers': 'Content-Type, x-razorpay-signature',
+      },
+    })
+  }
   try {
     const WEBHOOK_SECRET = process.env.RAZORPAY_WEBHOOK_SECRET
     if (!WEBHOOK_SECRET) {
@@ -336,7 +359,16 @@ export async function POST(request: Request) {
       // Don't fail the webhook, just log the error
     }
 
-    return NextResponse.json({ received: true })
+    return NextResponse.json(
+      { success: true },
+      {
+        headers: {
+          'Access-Control-Allow-Origin': '*',
+          'Access-Control-Allow-Methods': 'POST, OPTIONS',
+          'Access-Control-Allow-Headers': 'Content-Type, x-razorpay-signature',
+        },
+      }
+    )
   } catch (error) {
     console.error('Error processing webhook:', error)
     return NextResponse.json(

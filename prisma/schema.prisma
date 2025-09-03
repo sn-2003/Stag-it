@@ -99,8 +99,16 @@ model Club {
   licenseNumber        String?
   
   // Payment Integration
-  razorpay_payment_link     String?   @map("razorpay_payment_link")
-  is_payment_enabled        Boolean   @default(false) @map("is_payment_enabled")
+  razorpayKeyId             String?   @map("razorpay_key_id")
+  razorpayKeySecret         String?   @map("razorpay_key_secret")
+
+  // Razorpay OAuth Integration
+  razorpayAccountId         String?   @unique @map("razorpay_account_id")
+  razorpayAccessToken       String?   @map("razorpay_access_token")
+  razorpayRefreshToken      String?   @map("razorpay_refresh_token")
+  razorpayTokenExpiresAt   DateTime? @map("razorpay_token_expires_at")
+  razorpayOauthSetupComplete Boolean  @default(false) @map("razorpay_oauth_setup_complete")
+  isPaymentEnabled        Boolean   @default(false) @map("is_payment_enabled")
   
   createdAt            DateTime          @default(now())
   updatedAt            DateTime          @updatedAt

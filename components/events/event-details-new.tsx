@@ -24,6 +24,7 @@ import Image from "next/image"
 import Link from "next/link"
 import { useSession } from "next-auth/react"
 import dynamic from "next/dynamic"
+import Script from 'next/script'
 import EditEventForm from "./edit-event-form"
 import { toast } from "sonner"
 
@@ -165,6 +166,68 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
   const [event, setEvent] = useState<Event>(initialEvent as Event);
   const { data: session } = useSession()
   const router = useRouter()
+
+  const handlePayment = async (ticketTypeId: string, amount: number) => {
+    if (!userProfile) {
+      toast.error('You must be logged in to purchase a ticket.');
+      router.push('/auth/login');
+      return;
+    }
+
+    try {
+      const response = await fetch('/api/payments/create-order', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          eventId: event.id,
+          ticketTypeId: ticketTypeId,
+          quantity: 1, // Assuming quantity is 1 for now
+        }),
+      });
+
+      const orderData = await response.json();
+
+      if (!response.ok) {
+        throw new Error(orderData.error || 'Failed to create order.');
+      }
+
+      const options = {
+        key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
+        amount: orderData.amount,
+        currency: orderData.currency,
+        name: 'Stag-it',
+        description: `Ticket for ${event.title}`,
+        order_id: orderData.id,
+        handler: function (response: any) {
+          toast.success('Payment successful! Your ticket will be generated shortly.');
+          router.refresh();
+        },
+        prefill: {
+          name: userProfile.name,
+          email: userProfile.email,
+          contact: userProfile.phone,
+        },
+        notes: {
+          address: 'Stag-it Event Ticketing',
+        },
+        theme: {
+          color: '#8A2BE2',
+        },
+      };
+
+      const rzp = new window.Razorpay(options);
+      rzp.open();
+    } catch (error) {
+      console.error('Payment failed:', error);
+      if (error instanceof Error) {
+        toast.error(`Payment failed: ${error.message}`);
+      } else {
+        toast.error('An unknown error occurred during payment.');
+      }
+    }
+  };
 
   const isOwner = session?.user?.id === event.club.ownerId
 
@@ -459,25 +522,36 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
                     <div className="space-y-3">
                       <h4 className="text-white font-medium">Ticket Types</h4>
                       {event.ticketTypes.map((ticketType) => (
-                        <div key={ticketType.id} className="p-3 bg-white/5 rounded-lg">
-                          <div className="flex justify-between items-start">
-                            <div>
-                              <p className="text-white font-medium">{ticketType.name}</p>
-                              {ticketType.description && (
-                                <p className="text-gray-400 text-sm mt-1">{ticketType.description}</p>
-                              )}
-                              {ticketType.maxQuantity && (
-                                <p className="text-gray-500 text-xs mt-1">
-                                  {ticketType.soldCount}/{ticketType.maxQuantity} sold
-                                </p>
-                              )}
+                        <div key={ticketType.id} className="p-3 bg-white/5 rounded-lg flex flex-col justify-between">
+                          <div>
+                            <div className="flex justify-between items-start">
+                              <div>
+                                <p className="text-white font-medium">{ticketType.name}</p>
+                                {ticketType.description && (
+                                  <p className="text-gray-400 text-sm mt-1">{ticketType.description}</p>
+                                )}
+                              </div>
+                              <p className="text-green-400 font-bold text-lg">₹{ticketType.price}</p>
                             </div>
-                            <div className="text-right">
-                              <p className="text-green-400 font-bold">₹{ticketType.price}</p>
-                              {ticketType.maxQuantity && ticketType.soldCount >= ticketType.maxQuantity && (
-                                <p className="text-red-400 text-xs">Sold Out</p>
-                              )}
-                            </div>
+                            {ticketType.maxQuantity && (
+                              <p className="text-gray-500 text-xs mt-1">
+                                {ticketType.soldCount}/{ticketType.maxQuantity} sold
+                              </p>
+                            )}
+                          </div>
+                          <div className="mt-3">
+                            {ticketType.maxQuantity && ticketType.soldCount >= ticketType.maxQuantity ? (
+                              <Button disabled className="w-full bg-gray-600 cursor-not-allowed">
+                                Sold Out
+                              </Button>
+                            ) : (
+                              <Button 
+                                onClick={() => handlePayment(ticketType.id, ticketType.price)}
+                                className="w-full bg-gradient-to-r from-purple-500 to-pink-600 hover:from-purple-600 hover:to-pink-700 text-white transition-all duration-300 transform hover:scale-105"
+                              >
+                                Buy Now
+                              </Button>
+                            )}
                           </div>
                         </div>
                       ))}
@@ -513,11 +587,11 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
                       )}
                       {session?.user ? (
                         <Button
-                          onClick={() => setShowRegistration(true)}
+                          onClick={() => handlePayment(event.ticketTypes?.[0]?.id as string, event.ticketPrice)}
                           className="w-full bg-gradient-to-r from-purple-500 to-pink-600 hover:from-purple-600 hover:to-pink-700 text-white transition-all duration-300 transform hover:scale-105"
                         >
                           <Ticket className="w-4 h-4 mr-2" />
-                          Get Ticket
+                          Buy Ticket
                         </Button>
                       ) : (
                         <Link href="/auth/login" className="block">
@@ -664,38 +738,11 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
         </CardContent>
       </Card>
 
-      {/* Registration Modal */}
-      {showRegistration && session?.user && (
-        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
-          <div className="bg-gray-900 rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="p-6">
-              <div className="flex justify-between items-center mb-4">
-                <h2 className="text-xl font-bold">Register for {event.title}</h2>
-                <button 
-                  onClick={() => setShowRegistration(false)}
-                  className="text-gray-400 hover:text-white"
-                >
-                  ✕
-                </button>
-              </div>
-              <EventRegistration 
-                event={event} 
-                userProfile={{
-                  full_name: session.user.name || '',
-                  email: session.user.email || '',
-                  phone: (session.user as any).phone || '',
-                  date_of_birth: ''
-                }}
-                onClose={() => {
-                  setShowRegistration(false)
-                  router.refresh()
-                }}
-              />
-            </div>
-          </div>
-        </div>
-      )}
       </div>
+      <Script
+        id="razorpay-checkout-js"
+        src="https://checkout.razorpay.com/v1/checkout.js"
+      />
     </div>
   )
 }

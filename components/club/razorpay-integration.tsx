@@ -1,73 +1,62 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Switch } from "@/components/ui/switch"
 import { useToast } from "@/components/ui/use-toast"
-import { Loader2, CreditCard, ExternalLink } from "lucide-react"
+import { Loader2, CreditCard, ExternalLink, CheckCircle, XCircle } from "lucide-react"
+import { useSearchParams } from 'next/navigation'
 
 export function RazorpayIntegration({ clubId }: { clubId: string }) {
   const [isLoading, setIsLoading] = useState(true)
-  const [isSaving, setIsSaving] = useState(false)
-  const [isPaymentEnabled, setIsPaymentEnabled] = useState(false)
-  const [paymentLink, setPaymentLink] = useState("")
+  const [isOauthSetupComplete, setIsOauthSetupComplete] = useState(false)
   const { toast } = useToast()
+  const searchParams = useSearchParams()
 
-  useEffect(() => {
-    const fetchPaymentSettings = async () => {
-      try {
-        const response = await fetch(`/api/clubs/${clubId}/payment-integration`)
-        if (response.ok) {
-          const data = await response.json()
-          setIsPaymentEnabled(data.isPaymentEnabled || false)
-          setPaymentLink(data.paymentLink || "")
-        }
-      } catch (error) {
-        toast({
-          title: "Error",
-          description: "Failed to load payment settings",
-          variant: "destructive",
-        })
-      } finally {
-        setIsLoading(false)
-      }
-    }
-    fetchPaymentSettings()
-  }, [clubId, toast])
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
+  const fetchPaymentSettings = useCallback(async () => {
+    setIsLoading(true);
     try {
-      setIsSaving(true)
-      const response = await fetch(`/api/clubs/${clubId}/payment-integration`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          paymentLink,
-          isPaymentEnabled,
-        }),
-      })
-
+      const response = await fetch(`/api/clubs/${clubId}/payment-integration`)
       if (response.ok) {
-        toast({ 
-          title: "Success", 
-          description: "Payment settings updated successfully" 
-        })
-      } else {
-        throw new Error("Failed to update payment settings")
+        const data = await response.json()
+        setIsOauthSetupComplete(data.razorpayOauthSetupComplete || false)
       }
     } catch (error) {
       toast({
         title: "Error",
-        description: "Failed to update payment settings. Please try again.",
+        description: "Failed to load payment settings",
         variant: "destructive",
       })
     } finally {
-      setIsSaving(false)
+      setIsLoading(false)
     }
+  }, [clubId, toast]);
+
+  useEffect(() => {
+    const razorpayConnected = searchParams.get('razorpay_connected')
+    if (razorpayConnected === 'true') {
+      toast({
+        title: "Success",
+        description: "Your Razorpay account has been connected successfully.",
+      })
+      fetchPaymentSettings()
+    }
+  }, [searchParams, toast, fetchPaymentSettings])
+
+  useEffect(() => {
+    fetchPaymentSettings()
+  }, [fetchPaymentSettings])
+
+  const handleConnect = () => {
+    window.location.href = `/api/auth/razorpay/connect?clubId=${clubId}`
+  }
+  
+  const handleDisconnect = async () => {
+    // Implement disconnect logic if needed
+    toast({
+        title: "Info",
+        description: "Disconnect functionality is not yet implemented.",
+    })
   }
 
   if (isLoading) {
@@ -83,78 +72,51 @@ export function RazorpayIntegration({ clubId }: { clubId: string }) {
       <div>
         <h2 className="text-2xl font-bold">Payment Integration</h2>
         <p className="text-muted-foreground">
-          Add your Razorpay payment link to accept payments
+          Connect your Razorpay account to accept payments directly.
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-6">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <CreditCard className="h-5 w-5" />
-              Payment Settings
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <div className="space-y-4">
-              <div>
-                <h3 className="font-medium mb-2">Payment Link</h3>
-                <div className="space-y-2">
-                  <Input
-                    value={paymentLink}
-                    onChange={(e) => setPaymentLink(e.target.value)}
-                    placeholder="https://rzp.io/i/XXXXXXXXXX"
-                    required
-                    type="url"
-                  />
-                  <p className="text-sm text-muted-foreground">
-                    Create a payment link in your Razorpay dashboard and paste it here
-                  </p>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="mt-1"
-                    onClick={() => window.open('https://dashboard.razorpay.com/app/payment-links', '_blank')}
-                  >
-                    <ExternalLink className="h-4 w-4 mr-2" />
-                    Create Payment Link
-                  </Button>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between pt-4 border-t">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <CreditCard className="h-5 w-5" />
+            Razorpay Account
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {isOauthSetupComplete ? (
+            <div className="flex items-center justify-between p-4 bg-green-50 dark:bg-green-900/20 rounded-lg border border-green-200 dark:border-green-700">
+              <div className="flex items-center gap-3">
+                <CheckCircle className="h-6 w-6 text-green-500" />
                 <div>
-                  <h3 className="font-medium">Enable Payments</h3>
+                  <h3 className="font-medium">Razorpay Account Connected</h3>
                   <p className="text-sm text-muted-foreground">
-                    {isPaymentEnabled 
-                      ? "Payments are currently enabled" 
-                      : "Enable to start accepting payments"}
+                    You are all set to receive payments for your events.
                   </p>
                 </div>
-                <Switch
-                  checked={isPaymentEnabled}
-                  onCheckedChange={setIsPaymentEnabled}
-                  disabled={!paymentLink}
-                />
               </div>
+              <Button variant="destructive" size="sm" onClick={handleDisconnect}>
+                Disconnect
+              </Button>
             </div>
-          </CardContent>
-        </Card>
-
-        <div className="flex justify-end">
-          <Button type="submit" disabled={isSaving}>
-            {isSaving ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Saving...
-              </>
-            ) : (
-              "Save Changes"
-            )}
-          </Button>
-        </div>
-      </form>
+          ) : (
+            <div className="flex items-center justify-between p-4 bg-amber-50 dark:bg-amber-900/20 rounded-lg border border-amber-200 dark:border-amber-700">
+              <div className="flex items-center gap-3">
+                <XCircle className="h-6 w-6 text-amber-500" />
+                <div>
+                  <h3 className="font-medium">Razorpay Account Not Connected</h3>
+                  <p className="text-sm text-muted-foreground">
+                    Connect your account to start receiving payments.
+                  </p>
+                </div>
+              </div>
+              <Button onClick={handleConnect}>
+                Connect with Razorpay
+              </Button>
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   )
 }

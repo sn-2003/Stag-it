@@ -1,113 +1,107 @@
 import { type NextRequest, NextResponse } from "next/server"
+import crypto from "crypto"
 import { prisma } from "@/lib/prisma"
-import { getServerSession } from "next-auth/next"
-import { authOptions } from "@/lib/auth"
+import type { Prisma } from "@prisma/client"
+
+// IMPORTANT: Set this in your environment variables
+const WEBHOOK_SECRET = process.env.RAZORPAY_WEBHOOK_SECRET!
 
 export async function POST(request: NextRequest) {
+  const secret = WEBHOOK_SECRET
+
   try {
-    const { razorpay_payment_id, razorpay_order_id, razorpay_signature, orderId, ticketTypeId, quantity = 1 } = await request.json()
+    const text = await request.text()
+    const signature = request.headers.get("x-razorpay-signature")
 
-    // Verify user authentication
-    const session = await getServerSession(authOptions)
-
-    if (!session?.user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    if (!signature) {
+      return NextResponse.json({ error: "No signature found" }, { status: 400 })
     }
 
-    // In a real implementation, you would verify the signature with Razorpay
-    // For demo purposes, we'll simulate successful verification
-    const isValidSignature = true // This would be actual signature verification
+    // 1. Verify the signature
+    const generated_signature = crypto
+      .createHmac("sha256", secret)
+      .update(text)
+      .digest("hex")
 
-    if (!isValidSignature) {
-      return NextResponse.json({ error: "Invalid payment signature" }, { status: 400 })
+    if (generated_signature !== signature) {
+      console.error("Webhook signature verification failed.")
+      return NextResponse.json({ error: "Invalid signature" }, { status: 400 })
     }
 
-    // Get the payment record
-    const payment = await prisma.payment.findFirst({
-      where: {
-        razorpayOrderId: orderId,
-        userId: session.user.id
-      },
-      include: {
-        event: {
-          include: {
-            ticketTypes: true
-          }
-        }
-      }
-    })
+    const body = JSON.parse(text)
 
-    if (!payment) {
-      return NextResponse.json({ error: "Payment record not found" }, { status: 404 })
-    }
+    // 2. Handle the event
+    if (body.event === "payment.captured") {
+      const paymentEntity = body.payload.payment.entity
+      const orderId = paymentEntity.order_id
 
-    // Get ticket type if specified
-    let ticketType = null
-    if (ticketTypeId) {
-      ticketType = payment.event?.ticketTypes.find(tt => tt.id === ticketTypeId)
-      if (!ticketType) {
-        return NextResponse.json({ error: "Invalid ticket type" }, { status: 400 })
-      }
-    }
-    // Update payment and create ticket in a transaction
-    const result = await prisma.$transaction(async (tx) => {
-      // Update payment status
-      const updatedPayment = await tx.payment.update({
-        where: { id: payment.id },
-        data: {
-          paymentStatus: "COMPLETED",
-          razorpayPaymentId: razorpay_payment_id,
-          razorpayOrderId: razorpay_order_id,
-          razorpaySignature: razorpay_signature,
-        }
+      // Find the corresponding payment record in our database
+      const payment = await prisma.payment.findFirst({
+        where: {
+          razorpayOrderId: orderId,
+          paymentStatus: "PENDING",
+        },
+        include: {
+          event: true,
+        },
       })
 
-      // Generate ticket number and QR code data
-      const ticketNumber = `TKT-${Date.now()}-${Math.random().toString(36).substr(2, 6).toUpperCase()}`
-      const qrCodeData = `${payment.id}-${payment.eventId}-${payment.userId}-${Date.now()}`
+      if (!payment) {
+        console.log(`Payment with Razorpay Order ID ${orderId} not found or already processed.`)
+        // Return a 200 OK to acknowledge receipt, even if we don't process it
+        return NextResponse.json({ success: true })
+      }
 
-      // Create ticket record
-      const ticket = await tx.ticket.create({
-        data: {
-          userId: session.user.id,
-          eventId: payment.eventId!,
-          ticketTypeId: ticketTypeId || (ticketType?.id || payment.event?.ticketTypes[0]?.id),
-          ticketNumber,
-          qrCodeData,
-          amountPaid: payment.amount,
-          paymentMethod: "razorpay",
-          ticketStatus: "ACTIVE",
-          quantity,
-        }
-      })
-
-      // Update ticket type sold count if applicable
-      if (ticketType) {
-        await tx.ticketType.update({
-          where: { id: ticketType.id },
+      // 3. Create ticket and update payment status in a transaction
+            await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+        // Update payment status
+        await tx.payment.update({
+          where: { id: payment.id },
           data: {
-            soldCount: {
-              increment: quantity
-            }
-          }
+            paymentStatus: "COMPLETED",
+            razorpayPaymentId: paymentEntity.id,
+            razorpaySignature: signature,
+            completedAt: new Date(),
+          },
         })
-      }
-      // Update payment with ticket ID
-      await tx.payment.update({
-        where: { id: payment.id },
-        data: { ticketId: ticket.id }
+
+        // Create the ticket
+        const ticket = await tx.ticket.create({
+          data: {
+            userId: payment.userId,
+            eventId: payment.eventId!,
+            ticketTypeId: payment.ticketTypeId!,
+            ticketNumber: `TKT-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`,
+            qrCodeData: `EVENT-${payment.eventId}-${payment.userId}-${Date.now()}`,
+            amountPaid: payment.amount,
+            paymentMethod: "razorpay",
+            ticketStatus: "ACTIVE",
+            quantity: 1, // Assuming 1 ticket per payment for now
+          },
+        })
+
+        // Link ticket to payment
+        await tx.payment.update({
+          where: { id: payment.id },
+          data: { ticketId: ticket.id },
+        })
+
+        // Update ticket type sold count
+        if (payment.ticketTypeId) {
+          await tx.ticketType.update({
+            where: { id: payment.ticketTypeId },
+            data: { soldCount: { increment: 1 } },
+          })
+        }
       })
 
-      return { ticket, payment: updatedPayment }
-    })
+      console.log(`Successfully processed payment and created ticket for Order ID: ${orderId}`)
+    }
 
-    return NextResponse.json({
-      success: true,
-      ticket: result.ticket,
-      payment: result.payment,
-    })
+    return NextResponse.json({ success: true })
   } catch (error) {
-    console.error("Error verifying payment:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    console.error("Error processing Razorpay webhook:", error)
+    const errorMessage = error instanceof Error ? error.message : "Unknown error"
+    return NextResponse.json({ error: `Webhook Error: ${errorMessage}` }, { status: 400 })
   }
 }

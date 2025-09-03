@@ -1,4 +1,5 @@
-import { NextAuthOptions } from "next-auth"
+import NextAuth, { type NextAuthOptions, type User } from "next-auth";
+import type { JWT } from "next-auth/jwt";
 import CredentialsProvider from "next-auth/providers/credentials"
 import { PrismaAdapter } from "@next-auth/prisma-adapter"
 import { prisma } from "@/lib/prisma"
@@ -33,12 +34,13 @@ export const authOptions: NextAuthOptions = {
         const isPasswordValid = await bcrypt.compare(
           credentials.password,
           user.password
-        )
+        );
 
         if (!isPasswordValid) {
-          return null
+          return null;
         }
 
+        
         return {
           id: user.id,
           email: user.email,
@@ -62,15 +64,16 @@ export const authOptions: NextAuthOptions = {
     newUser: "/auth/signup",
   },
   callbacks: {
-    async jwt({ token, user, account }) {
+        async jwt({ token, user }: { token: JWT; user?: User }) {
       // Initial sign in
       if (user) {
         token.id = user.id;
         token.email = user.email;
+        token.name = user.name;
       }
       return token;
     },
-    async session({ session, token }) {
+        async session({ session, token }: { session: any; token: JWT }) {
       if (token && session.user) {
         session.user.id = token.id as string;
         session.user.email = token.email as string;
