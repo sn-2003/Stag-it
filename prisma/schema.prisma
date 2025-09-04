@@ -181,9 +181,9 @@ model TicketType {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  event       Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  event       Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
   tickets     Ticket[]
-  payments    Payment[]
+  paymentItems PaymentItem[]
 
   @@map("ticket_types")
 }
@@ -259,7 +259,7 @@ model PaymentItem {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  payment        Payment  @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  payment        Payment    @relation(fields: [paymentId], references: [id], onDelete: Cascade)
   ticketType     TicketType @relation(fields: [ticketTypeId], references: [id], onDelete: Restrict)
 
   @@map("payment_items")
