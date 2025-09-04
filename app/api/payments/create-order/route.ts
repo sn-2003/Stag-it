@@ -274,14 +274,30 @@ export async function POST(request: NextRequest) {
         data: {
           userId: effectiveUserId,
           eventId: event.id,
-          ticketTypeId: ticketTypeId,
           amount: Number(amount),
           currency: 'INR',
           paymentMethod: 'razorpay',
           paymentStatus: 'PENDING',
           razorpayOrderId: order.id,
-                  },
+        },
         select: { id: true },
+      });
+    }
+
+    // Create PaymentItem if ticketTypeId is provided
+    if (ticketTypeId && ticketType) {
+      const unitPrice = typeof ticketType.price === 'number' 
+        ? ticketType.price 
+        : Number(ticketType.price);
+      
+      await prisma.paymentItem.create({
+        data: {
+          paymentId: payment.id,
+          ticketTypeId: ticketTypeId,
+          quantity: quantity || 1,
+          unitPrice: unitPrice,
+          totalPrice: unitPrice * (quantity || 1),
+        },
       });
     }
 

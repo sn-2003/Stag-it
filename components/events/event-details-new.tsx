@@ -228,18 +228,30 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
         throw new Error('User not authenticated');
       }
 
+      // Debug logging
+      console.log('handleRegistrationComplete - formData received:', formData);
+
+      // Check if we have tickets selected
+      if (!formData.tickets || formData.tickets.length === 0) {
+        throw new Error('No tickets selected');
+      }
+
+      // For now, process the first ticket type (we can enhance this later to handle multiple types)
+      const firstTicket = formData.tickets[0];
+      console.log('handleRegistrationComplete - firstTicket:', firstTicket);
+      
       // Prepare registration data
       const registrationData = {
         eventId: event.id,
-        ticketTypeId: formData.selectedTicketType,
-        quantity: parseInt(formData.quantity) || 1,
+        ticketTypeId: firstTicket.ticketTypeId,
+        quantity: firstTicket.quantity,
         attendeeInfo: {
-          fullName: formData.full_name,
-          email: formData.email,
-          phone: formData.phone,
-          dateOfBirth: formData.date_of_birth,
-          emergencyContact: formData.emergency_contact,
-          specialRequirements: formData.special_requirements,
+          fullName: formData.attendeeInfo.fullName,
+          email: formData.attendeeInfo.email,
+          phone: formData.attendeeInfo.phone,
+          dateOfBirth: formData.attendeeInfo.dateOfBirth,
+          emergencyContact: formData.attendeeInfo.emergencyContact,
+          specialRequirements: formData.attendeeInfo.specialRequirements,
         },
         guests: formData.guests.map((guest: any) => ({
           fullName: guest.full_name,
@@ -247,6 +259,8 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
           phone: guest.phone,
         })),
       };
+
+      console.log('handleRegistrationComplete - registrationData prepared:', registrationData);
 
       // Process payment with registration data
       await processPayment(registrationData);
@@ -265,10 +279,18 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
     setShowPaymentModal(true);
     
     try {
+      // Debug logging
+      console.log('processPayment - registrationData:', registrationData);
+      console.log('processPayment - event.ticketTypes:', event.ticketTypes);
+      console.log('processPayment - looking for ticketTypeId:', registrationData.ticketTypeId);
+      
       // Find the selected ticket type to get the price
       const selectedTicketType = event.ticketTypes?.find(t => t.id === registrationData.ticketTypeId);
       
+      console.log('processPayment - selectedTicketType found:', selectedTicketType);
+      
       if (!selectedTicketType) {
+        console.error('Ticket type not found. Available ticket types:', event.ticketTypes?.map(t => ({ id: t.id, name: t.name })));
         throw new Error('Selected ticket type not found');
       }
 
@@ -278,31 +300,39 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
         : Number(selectedTicketType.price);
       
       // Create order with registration data
+      const requestBody = {
+        eventId: registrationData.eventId,
+        ticketTypeId: registrationData.ticketTypeId,
+        quantity: registrationData.quantity,
+        amount: ticketPrice * registrationData.quantity,
+        attendeeInfo: registrationData.attendeeInfo,
+        guests: registrationData.guests,
+        metadata: {
+          eventTitle: event.title,
+          ticketTypeName: selectedTicketType.name,
+          totalAmount: ticketPrice * registrationData.quantity
+        }
+      };
+      
+      console.log('processPayment - sending to API:', requestBody);
+      
       const response = await fetch('/api/payments/create-order', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${session?.accessToken}`
         },
-        body: JSON.stringify({
-          eventId: registrationData.eventId,
-          ticketTypeId: registrationData.ticketTypeId,
-          quantity: registrationData.quantity,
-          amount: ticketPrice * registrationData.quantity,
-          attendeeInfo: registrationData.attendeeInfo,
-          guests: registrationData.guests,
-          metadata: {
-            eventTitle: event.title,
-            ticketTypeName: selectedTicketType.name,
-            totalAmount: ticketPrice * registrationData.quantity
-          }
-        }),
+        body: JSON.stringify(requestBody),
       });
 
       const orderData = await response.json();
+      
+      console.log('processPayment - API response status:', response.status);
+      console.log('processPayment - API response data:', orderData);
 
       if (!response.ok) {
-        throw new Error(orderData.error || 'Failed to create order');
+        console.error('processPayment - API error:', orderData);
+        throw new Error(orderData.error || orderData.message || 'Failed to create order');
       }
 
       const razorpayKeyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
