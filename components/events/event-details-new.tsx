@@ -236,15 +236,24 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
         throw new Error('No tickets selected');
       }
 
-      // For now, process the first ticket type (we can enhance this later to handle multiple types)
-      const firstTicket = formData.tickets[0];
-      console.log('handleRegistrationComplete - firstTicket:', firstTicket);
+      console.log('handleRegistrationComplete - all tickets:', formData.tickets);
       
-      // Prepare registration data
+      // Calculate total amount for all ticket types
+      let totalAmount = 0;
+      for (const ticket of formData.tickets) {
+        const ticketType = event.ticketTypes?.find(t => t.id === ticket.ticketTypeId);
+        if (ticketType) {
+          const price = typeof ticketType.price === 'number' ? ticketType.price : Number(ticketType.price);
+          totalAmount += price * ticket.quantity;
+        }
+      }
+      
+      // For now, we'll process all tickets as a single payment
+      // The API will create PaymentItems for each ticket type
       const registrationData = {
         eventId: event.id,
-        ticketTypeId: firstTicket.ticketTypeId,
-        quantity: firstTicket.quantity,
+        tickets: formData.tickets, // Send all tickets
+        totalAmount: totalAmount,
         attendeeInfo: {
           fullName: formData.attendeeInfo.fullName,
           email: formData.attendeeInfo.email,
@@ -282,35 +291,34 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
       // Debug logging
       console.log('processPayment - registrationData:', registrationData);
       console.log('processPayment - event.ticketTypes:', event.ticketTypes);
-      console.log('processPayment - looking for ticketTypeId:', registrationData.ticketTypeId);
       
-      // Find the selected ticket type to get the price
-      const selectedTicketType = event.ticketTypes?.find(t => t.id === registrationData.ticketTypeId);
-      
-      console.log('processPayment - selectedTicketType found:', selectedTicketType);
-      
-      if (!selectedTicketType) {
-        console.error('Ticket type not found. Available ticket types:', event.ticketTypes?.map(t => ({ id: t.id, name: t.name })));
-        throw new Error('Selected ticket type not found');
+      // Validate all ticket types
+      const validatedTickets = [];
+      for (const ticket of registrationData.tickets) {
+        const ticketType = event.ticketTypes?.find(t => t.id === ticket.ticketTypeId);
+        if (!ticketType) {
+          console.error('Ticket type not found:', ticket.ticketTypeId);
+          throw new Error(`Ticket type ${ticket.ticketTypeId} not found`);
+        }
+        validatedTickets.push({ ...ticket, ticketType });
       }
-
-      // Convert price to number if it's not already
-      const ticketPrice = typeof selectedTicketType.price === 'number' 
-        ? selectedTicketType.price 
-        : Number(selectedTicketType.price);
+      
+      console.log('processPayment - validated tickets:', validatedTickets);
+      
+      // Use the total amount calculated in handleRegistrationComplete
+      const totalAmount = registrationData.totalAmount;
       
       // Create order with registration data
       const requestBody = {
         eventId: registrationData.eventId,
-        ticketTypeId: registrationData.ticketTypeId,
-        quantity: registrationData.quantity,
-        amount: ticketPrice * registrationData.quantity,
+        tickets: registrationData.tickets, // Send all tickets
+        amount: totalAmount,
         attendeeInfo: registrationData.attendeeInfo,
         guests: registrationData.guests,
         metadata: {
           eventTitle: event.title,
-          ticketTypeName: selectedTicketType.name,
-          totalAmount: ticketPrice * registrationData.quantity
+          ticketTypes: validatedTickets.map(t => t.ticketType.name).join(', '),
+          totalAmount: totalAmount
         }
       };
       
@@ -344,7 +352,7 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
       // Ensure amount is a number and in paise
       const amountInPaise = orderData.amount && !isNaN(Number(orderData.amount))
         ? Number(orderData.amount)
-        : Math.round(ticketPrice * registrationData.quantity * 100);
+        : Math.round(totalAmount * 100);
 
       // Load Razorpay script if not already loaded
       const razorpayLoaded = await loadRazorpay();
@@ -361,7 +369,7 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
         amount: amountInPaise,
         currency: orderData.currency || 'INR',
         name: 'Stag-it',
-        description: `${registrationData.quantity}x ${selectedTicketType.name} for ${event.title}`,
+        description: `${validatedTickets.map(t => `${t.quantity}x ${t.ticketType.name}`).join(', ')} for ${event.title}`,
         order_id: orderData.id,
         prefill: {
           name: registrationData.attendeeInfo.fullName,

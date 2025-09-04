@@ -52,7 +52,7 @@ type EventWithClubAndTickets = Prisma.EventGetPayload<typeof eventWithClubAndTic
 
 export async function POST(request: NextRequest) {
   try {
-    const { amount, eventId, userId, ticketTypeId, quantity = 1 } = await request.json()
+    const { amount, eventId, userId, ticketTypeId, quantity = 1, tickets } = await request.json()
     
     if (!eventId) {
       return NextResponse.json({ error: "Event ID is required" }, { status: 400 })
@@ -152,10 +152,26 @@ export async function POST(request: NextRequest) {
     
     const razorpay = getRazorpayClient(razorpayClientConfig);
 
-    // Validate ticket type if provided
-    let ticketType = null
-    if (ticketTypeId) {
-      ticketType = event.ticketTypes.find((tt: { id: string }) => tt.id === ticketTypeId)
+    // Validate ticket types
+    let validatedTickets = []
+    if (tickets && tickets.length > 0) {
+      // Handle multiple tickets
+      for (const ticket of tickets) {
+        const ticketType = event.ticketTypes.find((tt: { id: string }) => tt.id === ticket.ticketTypeId)
+        if (!ticketType) {
+          return NextResponse.json({ error: `Invalid ticket type: ${ticket.ticketTypeId}` }, { status: 400 })
+        }
+
+        // Check availability
+        if (ticketType.maxQuantity && ticketType.soldCount + ticket.quantity > ticketType.maxQuantity) {
+          return NextResponse.json({ error: `Not enough ${ticketType.name} tickets available` }, { status: 400 })
+        }
+        
+        validatedTickets.push({ ...ticket, ticketType })
+      }
+    } else if (ticketTypeId) {
+      // Handle single ticket (backward compatibility)
+      const ticketType = event.ticketTypes.find((tt: { id: string }) => tt.id === ticketTypeId)
       if (!ticketType) {
         return NextResponse.json({ error: "Invalid ticket type" }, { status: 400 })
       }
@@ -164,6 +180,8 @@ export async function POST(request: NextRequest) {
       if (ticketType.maxQuantity && ticketType.soldCount + quantity > ticketType.maxQuantity) {
         return NextResponse.json({ error: "Not enough tickets available" }, { status: 400 })
       }
+      
+      validatedTickets.push({ ticketTypeId, quantity, ticketType })
     }
     // Check if user already has a ticket
     const existingTicket = await prisma.ticket.findFirst({
@@ -180,37 +198,37 @@ export async function POST(request: NextRequest) {
     // Create order ID
     const orderId = `order_${Date.now()}_${crypto.randomBytes(8).toString("hex")}`
     
-    // Calculate amount based on ticket type
+    // Calculate amount based on ticket types
     let calculatedAmount = 0;
     
-    if (ticketType) {
-      // If we have a ticket type, use its price
-      let ticketPrice = 0;
-      
-      if (typeof ticketType.price === 'number') {
-        ticketPrice = ticketType.price;
-      } else if (ticketType.price && typeof ticketType.price === 'object' && 'toNumber' in ticketType.price) {
-        // Handle Decimal.js or similar object
-        ticketPrice = ticketType.price.toNumber();
-      } else {
-        // Fallback to parsing as number
-        ticketPrice = Number(ticketType.price) || 0;
+    if (validatedTickets.length > 0) {
+      // Calculate total from all ticket types
+      for (const ticket of validatedTickets) {
+        let ticketPrice = 0;
+        
+        if (typeof ticket.ticketType.price === 'number') {
+          ticketPrice = ticket.ticketType.price;
+        } else if (ticket.ticketType.price && typeof ticket.ticketType.price === 'object' && 'toNumber' in ticket.ticketType.price) {
+          // Handle Decimal.js or similar object
+          ticketPrice = ticket.ticketType.price.toNumber();
+        } else {
+          // Fallback to parsing as number
+          ticketPrice = Number(ticket.ticketType.price) || 0;
+        }
+        
+        calculatedAmount += Math.max(0, ticketPrice) * ticket.quantity;
       }
       
-      calculatedAmount = Math.max(0, ticketPrice) * (quantity || 1);
-      console.log('Calculated amount from ticket type:', { 
-        ticketTypeId: ticketType.id, 
-        price: ticketType.price, 
-        parsedPrice: ticketPrice,
-        quantity: quantity || 1,
+      console.log('Calculated amount from ticket types:', { 
+        tickets: validatedTickets.map(t => ({ id: t.ticketType.id, name: t.ticketType.name, quantity: t.quantity, price: t.ticketType.price })),
         calculatedAmount 
       });
     } else {
-      // If no ticket type, use the provided amount or default to 100 INR
+      // If no ticket types, use the provided amount or default to 100 INR
       calculatedAmount = amount && !isNaN(Number(amount)) 
         ? Number(amount) 
         : 100; // Default to 100 INR
-      console.warn('No ticket type specified, using provided/default amount:', calculatedAmount);
+      console.warn('No ticket types specified, using provided/default amount:', calculatedAmount);
     }
 
     // Ensure amount is a positive integer in paise (smallest currency unit)
@@ -228,10 +246,7 @@ export async function POST(request: NextRequest) {
       originalAmount: amount,
       calculatedAmount,
       amountInPaise,
-      quantity,
-      ticketTypeId,
-      ticketPrice: ticketType?.price,
-      ticketType: ticketType
+      validatedTickets: validatedTickets.map(t => ({ id: t.ticketType.id, name: t.ticketType.name, quantity: t.quantity, price: t.ticketType.price }))
     });
 
     // Create Razorpay order
@@ -284,21 +299,23 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // Create PaymentItem if ticketTypeId is provided
-    if (ticketTypeId && ticketType) {
-      const unitPrice = typeof ticketType.price === 'number' 
-        ? ticketType.price 
-        : Number(ticketType.price);
-      
-      await prisma.paymentItem.create({
-        data: {
-          paymentId: payment.id,
-          ticketTypeId: ticketTypeId,
-          quantity: quantity || 1,
-          unitPrice: unitPrice,
-          totalPrice: unitPrice * (quantity || 1),
-        },
-      });
+    // Create PaymentItems for all ticket types
+    if (validatedTickets.length > 0) {
+      for (const ticket of validatedTickets) {
+        const unitPrice = typeof ticket.ticketType.price === 'number' 
+          ? ticket.ticketType.price 
+          : Number(ticket.ticketType.price);
+        
+        await prisma.paymentItem.create({
+          data: {
+            paymentId: payment.id,
+            ticketTypeId: ticket.ticketTypeId,
+            quantity: ticket.quantity,
+            unitPrice: unitPrice,
+            totalPrice: unitPrice * ticket.quantity,
+          },
+        });
+      }
     }
 
 
