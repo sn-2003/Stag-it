@@ -59,17 +59,19 @@ const EventRegistration = dynamic<{
   event: Event;
   userProfile: {
     id: string;
-    name: string;
     full_name: string;
-    email: string;
-    phone?: string;
-    date_of_birth: string;
+    email: string | null;
+    phone: string | null;
+    date_of_birth?: string | null;
   };
   onClose: () => void;
-  onSubmit: (formData: any) => Promise<void>;
+  onSubmit: (data: any) => Promise<void>;
 }>(
-  () => import("./event-registration") as any,
-  { ssr: false }
+  () => import("./event-registration-new") as any,
+  { 
+    ssr: false, 
+    loading: () => <div className="p-8 text-center text-white">Loading registration form...</div> 
+  }
 )
 
 interface Club {
@@ -164,13 +166,15 @@ interface EventDetailsProps {
 }
 
 export default function EventDetails({ event: initialEvent, existingTicket, userProfile: initialUserProfile }: EventDetailsProps) {
-  const [isEditing, setIsEditing] = useState(false);
   const [event, setEvent] = useState<Event>(initialEvent as Event);
+  const [isEditing, setIsEditing] = useState(false);
   const [showRegistration, setShowRegistration] = useState(false);
   const [selectedTicketTypeId, setSelectedTicketTypeId] = useState<string>('');
   const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [isProcessingPayment, setIsProcessingPayment] = useState(false);
+  const [paymentError, setPaymentError] = useState<string | null>(null);
   
-  const { data: session } = useSession()
+  const { data: session } = useSession() as { data: any }
   const router = useRouter()
   
   // Format user profile to match EventRegistration component's expected shape
@@ -209,7 +213,7 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
   const handleBuyClick = (ticketTypeId: string) => {
     if (!userProfile) {
       toast.error('You must be logged in to purchase a ticket.');
-      router.push('/auth/login');
+      router.push('/auth/login?callbackUrl=' + encodeURIComponent(window.location.href));
       return;
     }
     
@@ -218,28 +222,51 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
   };
 
   const handleRegistrationComplete = async (formData: any) => {
-    setShowRegistration(false);
-    if (userProfile) {
-      await processPayment(selectedTicketTypeId, formData.quantity || 1);
-    } else {
-      toast.error('Please log in to continue with payment');
-      router.push('/auth/login');
+    try {
+      setShowRegistration(false);
+      if (!userProfile) {
+        throw new Error('User not authenticated');
+      }
+
+      // Prepare registration data
+      const registrationData = {
+        eventId: event.id,
+        ticketTypeId: formData.selectedTicketType,
+        quantity: parseInt(formData.quantity) || 1,
+        attendeeInfo: {
+          fullName: formData.full_name,
+          email: formData.email,
+          phone: formData.phone,
+          dateOfBirth: formData.date_of_birth,
+          emergencyContact: formData.emergency_contact,
+          specialRequirements: formData.special_requirements,
+        },
+        guests: formData.guests.map((guest: any) => ({
+          fullName: guest.full_name,
+          email: guest.email,
+          phone: guest.phone,
+        })),
+      };
+
+      // Process payment with registration data
+      await processPayment(registrationData);
+    } catch (error: any) {
+      console.error('Registration failed:', error);
+      toast.error(error.message || 'Failed to process registration. Please try again.');
     }
   };
 
-  const processPayment = async (ticketTypeId: string, quantity: number = 1) => {
+  const processPayment = async (registrationData: any) => {
     if (!userProfile) {
-      toast.error('Please log in to continue with payment');
-      router.push('/auth/login');
-      return;
+      throw new Error('User not authenticated');
     }
 
+    setIsProcessingPayment(true);
+    setShowPaymentModal(true);
+    
     try {
-      // Show payment modal
-      setShowPaymentModal(true);
-      
       // Find the selected ticket type to get the price
-      const selectedTicketType = event.ticketTypes?.find(t => t.id === ticketTypeId);
+      const selectedTicketType = event.ticketTypes?.find(t => t.id === registrationData.ticketTypeId);
       
       if (!selectedTicketType) {
         throw new Error('Selected ticket type not found');
@@ -250,23 +277,32 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
         ? selectedTicketType.price 
         : Number(selectedTicketType.price);
       
+      // Create order with registration data
       const response = await fetch('/api/payments/create-order', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session?.accessToken}`
         },
         body: JSON.stringify({
-          eventId: event.id,
-          ticketTypeId: ticketTypeId,
-          amount: ticketPrice * quantity,
-          quantity: quantity,
+          eventId: registrationData.eventId,
+          ticketTypeId: registrationData.ticketTypeId,
+          quantity: registrationData.quantity,
+          amount: ticketPrice * registrationData.quantity,
+          attendeeInfo: registrationData.attendeeInfo,
+          guests: registrationData.guests,
+          metadata: {
+            eventTitle: event.title,
+            ticketTypeName: selectedTicketType.name,
+            totalAmount: ticketPrice * registrationData.quantity
+          }
         }),
       });
 
       const orderData = await response.json();
 
       if (!response.ok) {
-        throw new Error(orderData.error || 'Failed to create order.');
+        throw new Error(orderData.error || 'Failed to create order');
       }
 
       const razorpayKeyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
@@ -278,63 +314,106 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
       // Ensure amount is a number and in paise
       const amountInPaise = orderData.amount && !isNaN(Number(orderData.amount))
         ? Number(orderData.amount)
-        : Math.round(Number(selectedTicketType.price) * 100);
+        : Math.round(ticketPrice * registrationData.quantity * 100);
 
-      console.log('Initializing Razorpay with options:', {
-        key: '***KEY-PRESENT***',
-        amount: amountInPaise,
-        currency: orderData.currency || 'INR',
-        name: 'Stag-it',
-        description: `Ticket for ${event.title}`,
-        order_id: orderData.id,
-        ticketTypeId,
-        ticketPrice: selectedTicketType.price,
-        orderData
-      });
-
-      if (!userProfile) {
-        throw new Error('User profile not found. Please log in again.');
+      // Load Razorpay script if not already loaded
+      const razorpayLoaded = await loadRazorpay();
+      if (!razorpayLoaded) {
+        throw new Error('Failed to load payment processor. Please try again.');
       }
 
-      const options = {
+      if (!window.Razorpay) {
+        throw new Error('Payment processor not available. Please refresh the page and try again.');
+      }
+
+      const paymentOptions = {
         key: razorpayKeyId,
         amount: amountInPaise,
         currency: orderData.currency || 'INR',
         name: 'Stag-it',
-        description: `Ticket for ${event.title}`,
+        description: `${registrationData.quantity}x ${selectedTicketType.name} for ${event.title}`,
         order_id: orderData.id,
-        handler: function (response: any) {
-          toast.success('Payment successful! Your ticket will be generated shortly.');
-          router.refresh();
-        },
         prefill: {
-          name: userProfile?.name || '',
-          email: userProfile?.email || '',
-          contact: userProfile?.phone || '',
-        },
-        notes: {
-          address: 'Stag-it Event Ticketing',
-          eventId: event.id,
-          userId: userProfile?.id || 'unknown',
+          name: registrationData.attendeeInfo.fullName,
+          email: registrationData.attendeeInfo.email,
+          contact: registrationData.attendeeInfo.phone,
         },
         theme: {
-          color: '#8A2BE2',
+          color: '#8b5cf6', // Purple color to match theme
+        },
+        modal: {
+          ondismiss: () => {
+            // Handle modal dismissal
+            setShowPaymentModal(false);
+            setIsProcessingPayment(false);
+          },
+        },
+        handler: async function (response: any) {
+          try {
+            // Verify payment on the server
+            const verifyResponse = await fetch('/api/payments/verify', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${session?.user?.accessToken || ''}`
+              },
+              body: JSON.stringify({
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_signature: response.razorpay_signature,
+                orderId: orderData.id,
+                registrationData: registrationData
+              }),
+            });
+
+            const result = await verifyResponse.json();
+
+            if (!verifyResponse.ok) {
+              throw new Error(result.error || 'Payment verification failed');
+            }
+
+            // Show success message
+            toast.success('Payment successful! Your tickets have been booked.');
+            
+            // Redirect to tickets page or show success message
+            router.push(`/tickets/${result.ticketId || ''}`);
+            
+          } catch (error: any) {
+            console.error('Payment verification failed:', error);
+            toast.error(error.message || 'Payment verification failed. Please contact support.');
+          } finally {
+            setShowPaymentModal(false);
+            setIsProcessingPayment(false);
+          }
         },
       };
-      
+
       console.log('Initializing Razorpay with options:', {
-        ...options,
-        key: options.key ? '***KEY-PRESENT***' : '***KEY-MISSING***'
+        ...paymentOptions,
+        key: paymentOptions.key ? '***KEY-PRESENT***' : '***KEY-MISSING***'
       });
 
-      const rzp = new window.Razorpay(options);
+      // Initialize Razorpay payment
+      const rzp = new window.Razorpay(paymentOptions);
+      
+      // Handle payment failed case
+      rzp.on('payment.failed', function (response: any) {
+        console.error('Payment failed:', response.error);
+        toast.error(`Payment failed: ${response.error?.description || 'Please try again'}`);
+        setShowPaymentModal(false);
+        setIsProcessingPayment(false);
+      });
+      
+      // Open Razorpay payment modal
       rzp.open();
     } catch (error) {
-      console.error('Payment failed:', error);
+      console.error('Payment initialization failed:', error);
+      setShowPaymentModal(false);
+      setIsProcessingPayment(false);
       if (error instanceof Error) {
         toast.error(`Payment failed: ${error.message}`);
       } else {
-        toast.error('An unknown error occurred during payment.');
+        toast.error('An unknown error occurred during payment initialization.');
       }
     }
   };

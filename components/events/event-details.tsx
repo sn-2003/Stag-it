@@ -22,7 +22,7 @@ import {
 } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
-import EventRegistration from "./event-registration"
+import EventRegistration from "./event-registration-new"
 import EditEventForm from "./edit-event-form"
 import { toast } from "sonner"
 import { useSession } from "next-auth/react"
