@@ -17,7 +17,20 @@ interface OrderData {
 
 const eventWithClubAndTicketsQuery = Prisma.validator<Prisma.EventDefaultArgs>()({
   include: {
-    ticketTypes: true,
+    ticketTypes: {
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        price: true,
+        maxQuantity: true,
+        soldCount: true,
+        isActive: true,
+        eventId: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    },
     club: {
       select: {
         id: true,
@@ -25,6 +38,11 @@ const eventWithClubAndTicketsQuery = Prisma.validator<Prisma.EventDefaultArgs>()
         isPaymentEnabled: true,
         razorpayAccountId: true,
         razorpayOauthSetupComplete: true,
+      },
+    },
+    _count: {
+      select: {
+        tickets: true,
       },
     },
   },
@@ -72,9 +90,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Event or club not found" }, { status: 404 })
     }
 
-    // Verify the club has payment enabled
-    if (!event.club.isPaymentEnabled) {
-      return NextResponse.json({ error: "Payments are not enabled for this club" }, { status: 400 })
+    // Check if we should use platform's Razorpay account as fallback
+    const usePlatformAccount = !event.club.isPaymentEnabled || 
+                             !event.club.razorpayAccountId || 
+                             !event.club.razorpayOauthSetupComplete;
+
+    if (usePlatformAccount) {
+      console.log('Using platform Razorpay account for payment processing');
     }
 
 
@@ -118,7 +140,17 @@ export async function POST(request: NextRequest) {
     }
 
     // Get the appropriate Razorpay client
-    const razorpay = getRazorpayClient(event.club);
+    // Create a modified club object for the Razorpay client
+    const razorpayClientConfig = {
+      ...event.club,
+      // If using platform account, override the settings
+      ...(usePlatformAccount ? {
+        razorpayAccountId: undefined,
+        razorpayOauthSetupComplete: false
+      } : {})
+    };
+    
+    const razorpay = getRazorpayClient(razorpayClientConfig);
 
     // Validate ticket type if provided
     let ticketType = null
@@ -148,9 +180,63 @@ export async function POST(request: NextRequest) {
     // Create order ID
     const orderId = `order_${Date.now()}_${crypto.randomBytes(8).toString("hex")}`
     
+    // Calculate amount based on ticket type
+    let calculatedAmount = 0;
+    
+    if (ticketType) {
+      // If we have a ticket type, use its price
+      let ticketPrice = 0;
+      
+      if (typeof ticketType.price === 'number') {
+        ticketPrice = ticketType.price;
+      } else if (ticketType.price && typeof ticketType.price === 'object' && 'toNumber' in ticketType.price) {
+        // Handle Decimal.js or similar object
+        ticketPrice = ticketType.price.toNumber();
+      } else {
+        // Fallback to parsing as number
+        ticketPrice = Number(ticketType.price) || 0;
+      }
+      
+      calculatedAmount = Math.max(0, ticketPrice) * (quantity || 1);
+      console.log('Calculated amount from ticket type:', { 
+        ticketTypeId: ticketType.id, 
+        price: ticketType.price, 
+        parsedPrice: ticketPrice,
+        quantity: quantity || 1,
+        calculatedAmount 
+      });
+    } else {
+      // If no ticket type, use the provided amount or default to 100 INR
+      calculatedAmount = amount && !isNaN(Number(amount)) 
+        ? Number(amount) 
+        : 100; // Default to 100 INR
+      console.warn('No ticket type specified, using provided/default amount:', calculatedAmount);
+    }
+
+    // Ensure amount is a positive integer in paise (smallest currency unit)
+    const amountInPaise = Math.max(100, Math.round(calculatedAmount * 100)); // Minimum 1 INR
+    
+    if (isNaN(amountInPaise) || amountInPaise <= 0) {
+      console.error('Invalid amount calculated:', { amount, calculatedAmount, amountInPaise });
+      return NextResponse.json(
+        { error: 'Invalid amount specified for payment' },
+        { status: 400 }
+      );
+    }
+
+    console.log('Creating Razorpay order with amount:', {
+      originalAmount: amount,
+      calculatedAmount,
+      amountInPaise,
+      quantity,
+      ticketTypeId,
+      ticketPrice: ticketType?.price,
+      ticketType: ticketType
+    });
+
     // Create Razorpay order
     const orderResponse = await razorpay.orders.create({
-      amount: Math.round(amount * 100), // Convert to paise and ensure integer
+      amount: amountInPaise,
       currency: 'INR',
       receipt: orderId,
       payment_capture: true
@@ -200,12 +286,14 @@ export async function POST(request: NextRequest) {
     }
 
 
+    // Return the amount in paise as a number (not string)
+    // Razorpay expects the amount in the smallest currency unit (paise for INR)
     return NextResponse.json({
       success: true,
       data: {
         orderId: order.id,
         paymentId: payment.id,
-        amount: order.amount,
+        amount: amountInPaise, // Use the calculated amount in paise
         currency: order.currency,
         key: process.env.RAZORPAY_KEY_ID,
         name: event.club.name,

@@ -167,6 +167,28 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
   const { data: session } = useSession()
   const router = useRouter()
 
+  const loadRazorpay = (): Promise<boolean> => {
+    return new Promise((resolve) => {
+      if (window.Razorpay) {
+        resolve(true);
+        return;
+      }
+
+      const script = document.createElement('script');
+      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+      script.async = true;
+      script.onload = () => {
+        console.log('Razorpay script loaded successfully');
+        resolve(true);
+      };
+      script.onerror = () => {
+        console.error('Failed to load Razorpay script');
+        resolve(false);
+      };
+      document.body.appendChild(script);
+    });
+  };
+
   const handlePayment = async (ticketTypeId: string, amount: number) => {
     if (!userProfile) {
       toast.error('You must be logged in to purchase a ticket.');
@@ -174,7 +196,26 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
       return;
     }
 
+    // Ensure Razorpay is loaded
+    const razorpayLoaded = await loadRazorpay();
+    if (!razorpayLoaded) {
+      toast.error('Failed to load payment processor. Please try again.');
+      return;
+    }
+
     try {
+      // Find the selected ticket type to get the price
+      const selectedTicketType = event.ticketTypes?.find(t => t.id === ticketTypeId);
+      
+      if (!selectedTicketType) {
+        throw new Error('Selected ticket type not found');
+      }
+
+      // Convert price to number if it's not already
+      const ticketPrice = typeof selectedTicketType.price === 'number' 
+        ? selectedTicketType.price 
+        : Number(selectedTicketType.price);
+      
       const response = await fetch('/api/payments/create-order', {
         method: 'POST',
         headers: {
@@ -183,6 +224,7 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
         body: JSON.stringify({
           eventId: event.id,
           ticketTypeId: ticketTypeId,
+          amount: ticketPrice,
           quantity: 1, // Assuming quantity is 1 for now
         }),
       });
@@ -193,10 +235,33 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
         throw new Error(orderData.error || 'Failed to create order.');
       }
 
+      const razorpayKeyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
+      if (!razorpayKeyId) {
+        console.error('Razorpay key is not configured. Please check your environment variables.');
+        throw new Error('Payment processor is not properly configured. Please contact support.');
+      }
+
+      // Ensure amount is a number and in paise
+      const amountInPaise = orderData.amount && !isNaN(Number(orderData.amount))
+        ? Number(orderData.amount)
+        : Math.round(Number(selectedTicketType.price) * 100);
+
+      console.log('Initializing Razorpay with options:', {
+        key: '***KEY-PRESENT***',
+        amount: amountInPaise,
+        currency: orderData.currency || 'INR',
+        name: 'Stag-it',
+        description: `Ticket for ${event.title}`,
+        order_id: orderData.id,
+        ticketTypeId,
+        ticketPrice: selectedTicketType.price,
+        orderData
+      });
+
       const options = {
-        key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
-        amount: orderData.amount,
-        currency: orderData.currency,
+        key: razorpayKeyId,
+        amount: amountInPaise,
+        currency: orderData.currency || 'INR',
         name: 'Stag-it',
         description: `Ticket for ${event.title}`,
         order_id: orderData.id,
@@ -205,17 +270,24 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
           router.refresh();
         },
         prefill: {
-          name: userProfile.name,
-          email: userProfile.email,
-          contact: userProfile.phone,
+          name: userProfile.name || '',
+          email: userProfile.email || '',
+          contact: userProfile.phone || '',
         },
         notes: {
           address: 'Stag-it Event Ticketing',
+          eventId: event.id,
+          userId: userProfile.id,
         },
         theme: {
           color: '#8A2BE2',
         },
       };
+      
+      console.log('Initializing Razorpay with options:', {
+        ...options,
+        key: options.key ? '***KEY-PRESENT***' : '***KEY-MISSING***'
+      });
 
       const rzp = new window.Razorpay(options);
       rzp.open();

@@ -4,7 +4,7 @@ import { GeistSans } from 'geist/font/sans';
 import { GeistMono } from 'geist/font/mono';
 import { SessionProvider } from 'next-auth/react';
 import { ThemeProvider } from '@/components/theme-provider';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import GoogleAnalytics from '@/components/analytics/google-analytics';
 import './globals.css';
 
@@ -42,6 +42,7 @@ export default function RootLayout({
             --font-mono: ${GeistMono.variable};
           }
         `}</style>
+        {/* Razorpay script is loaded dynamically when needed */}
       </head>
       <body className={`${GeistSans.variable} ${GeistMono.variable} min-h-screen`}>
         <GoogleAnalytics />
