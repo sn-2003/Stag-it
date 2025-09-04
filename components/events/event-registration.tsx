@@ -24,9 +24,10 @@ interface EventRegistrationProps {
   event: any;
   userProfile: any;
   onClose: () => void;
+  onSubmit: (formData: any) => Promise<void>;
 }
 
-export default function EventRegistration({ event, userProfile, onClose }: EventRegistrationProps) {
+export default function EventRegistration({ event, userProfile, onClose, onSubmit }: EventRegistrationProps) {
   const router = useRouter();
   const [currentStep, setCurrentStep] = useState<"registration" | "payment" | "success">("registration");
   const [error, setError] = useState("");
@@ -49,6 +50,26 @@ export default function EventRegistration({ event, userProfile, onClose }: Event
   const handleInputChange = (field: string, value: any) => {
     setFormData((prev) => ({ ...prev, [field]: value }))
   }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setIsLoading(true);
+
+    try {
+      // Validate form data
+      if (!formData.full_name || !formData.email || !formData.phone || !formData.date_of_birth) {
+        throw new Error("Please fill in all required fields");
+      }
+
+      // Call the parent's onSubmit handler with the form data
+      await onSubmit(formData);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "An error occurred");
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const handleRegistrationSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -58,12 +58,15 @@ interface Ticket {
 const EventRegistration = dynamic<{
   event: Event;
   userProfile: {
+    id: string;
+    name: string;
     full_name: string;
     email: string;
     phone?: string;
     date_of_birth: string;
   };
   onClose: () => void;
+  onSubmit: (formData: any) => Promise<void>;
 }>(
   () => import("./event-registration") as any,
   { ssr: false }
@@ -160,12 +163,25 @@ interface EventDetailsProps {
   userProfile: UserProfile | null
 }
 
-export default function EventDetails({ event: initialEvent, existingTicket, userProfile }: EventDetailsProps) {
-  const [showRegistration, setShowRegistration] = useState(false);
+export default function EventDetails({ event: initialEvent, existingTicket, userProfile: initialUserProfile }: EventDetailsProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [event, setEvent] = useState<Event>(initialEvent as Event);
+  const [showRegistration, setShowRegistration] = useState(false);
+  const [selectedTicketTypeId, setSelectedTicketTypeId] = useState<string>('');
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  
   const { data: session } = useSession()
   const router = useRouter()
+  
+  // Format user profile to match EventRegistration component's expected shape
+  const userProfile = initialUserProfile ? {
+    id: initialUserProfile.id,
+    name: initialUserProfile.name || '',
+    full_name: initialUserProfile.name || '',
+    email: initialUserProfile.email || '',
+    phone: initialUserProfile.phone || '',
+    date_of_birth: '' // This will be filled in the form
+  } : null;
 
   const loadRazorpay = (): Promise<boolean> => {
     return new Promise((resolve) => {
@@ -189,21 +205,39 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
     });
   };
 
-  const handlePayment = async (ticketTypeId: string, amount: number) => {
+
+  const handleBuyClick = (ticketTypeId: string) => {
     if (!userProfile) {
       toast.error('You must be logged in to purchase a ticket.');
       router.push('/auth/login');
       return;
     }
+    
+    setSelectedTicketTypeId(ticketTypeId);
+    setShowRegistration(true);
+  };
 
-    // Ensure Razorpay is loaded
-    const razorpayLoaded = await loadRazorpay();
-    if (!razorpayLoaded) {
-      toast.error('Failed to load payment processor. Please try again.');
+  const handleRegistrationComplete = async (formData: any) => {
+    setShowRegistration(false);
+    if (userProfile) {
+      await processPayment(selectedTicketTypeId, formData.quantity || 1);
+    } else {
+      toast.error('Please log in to continue with payment');
+      router.push('/auth/login');
+    }
+  };
+
+  const processPayment = async (ticketTypeId: string, quantity: number = 1) => {
+    if (!userProfile) {
+      toast.error('Please log in to continue with payment');
+      router.push('/auth/login');
       return;
     }
 
     try {
+      // Show payment modal
+      setShowPaymentModal(true);
+      
       // Find the selected ticket type to get the price
       const selectedTicketType = event.ticketTypes?.find(t => t.id === ticketTypeId);
       
@@ -224,8 +258,8 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
         body: JSON.stringify({
           eventId: event.id,
           ticketTypeId: ticketTypeId,
-          amount: ticketPrice,
-          quantity: 1, // Assuming quantity is 1 for now
+          amount: ticketPrice * quantity,
+          quantity: quantity,
         }),
       });
 
@@ -258,6 +292,10 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
         orderData
       });
 
+      if (!userProfile) {
+        throw new Error('User profile not found. Please log in again.');
+      }
+
       const options = {
         key: razorpayKeyId,
         amount: amountInPaise,
@@ -270,14 +308,14 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
           router.refresh();
         },
         prefill: {
-          name: userProfile.name || '',
-          email: userProfile.email || '',
-          contact: userProfile.phone || '',
+          name: userProfile?.name || '',
+          email: userProfile?.email || '',
+          contact: userProfile?.phone || '',
         },
         notes: {
           address: 'Stag-it Event Ticketing',
           eventId: event.id,
-          userId: userProfile.id,
+          userId: userProfile?.id || 'unknown',
         },
         theme: {
           color: '#8A2BE2',
@@ -618,7 +656,7 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
                               </Button>
                             ) : (
                               <Button 
-                                onClick={() => handlePayment(ticketType.id, ticketType.price)}
+                                onClick={() => handleBuyClick(ticketType.id)}
                                 className="w-full bg-gradient-to-r from-purple-500 to-pink-600 hover:from-purple-600 hover:to-pink-700 text-white transition-all duration-300 transform hover:scale-105"
                               >
                                 Buy Now
@@ -659,7 +697,7 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
                       )}
                       {session?.user ? (
                         <Button
-                          onClick={() => handlePayment(event.ticketTypes?.[0]?.id as string, event.ticketPrice)}
+                          onClick={() => handleBuyClick(event.ticketTypes?.[0]?.id as string)}
                           className="w-full bg-gradient-to-r from-purple-500 to-pink-600 hover:from-purple-600 hover:to-pink-700 text-white transition-all duration-300 transform hover:scale-105"
                         >
                           <Ticket className="w-4 h-4 mr-2" />
@@ -815,6 +853,29 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
         id="razorpay-checkout-js"
         src="https://checkout.razorpay.com/v1/checkout.js"
       />
+      
+{showRegistration && selectedTicketTypeId && userProfile && (
+        <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
+          <div className="bg-gray-900 rounded-2xl p-6 w-full max-w-md">
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="text-xl font-bold">Complete Registration</h3>
+              <button 
+                onClick={() => setShowRegistration(false)}
+                className="text-gray-400 hover:text-white"
+              >
+                ✕
+              </button>
+            </div>
+            
+            <EventRegistration
+              event={event}
+              userProfile={userProfile}
+              onClose={() => setShowRegistration(false)}
+              onSubmit={handleRegistrationComplete}
+            />
+          </div>
+        </div>
+      )}
     </div>
   )
 }
