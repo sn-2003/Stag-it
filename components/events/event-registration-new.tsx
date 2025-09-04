@@ -302,12 +302,26 @@ const EventRegistration = ({ event, userProfile, onClose, onSubmit }: EventRegis
                       </div>
                     ))}
                     <div className="border-t border-gray-700 my-2"></div>
-                    <div className="flex justify-between font-medium">
+                    
+                    {/* Subtotal */}
+                    <div className="flex justify-between text-gray-300">
+                      <span>Subtotal</span>
+                      <span>₹{totalPrice.toFixed(2)}</span>
+                    </div>
+                    
+                    {/* Platform Fee */}
+                    <div className="flex justify-between text-gray-300">
+                      <span>Platform Fee (3%)</span>
+                      <span>₹{Math.round(totalPrice * 0.03).toFixed(2)}</span>
+                    </div>
+                    
+                    <div className="border-t border-gray-700 my-2"></div>
+                    
+                    {/* Total */}
+                    <div className="flex justify-between font-medium text-lg">
                       <span>Total</span>
                       <span className="text-white">
-                        ₹{selectedTickets.reduce((sum, ticketType) => 
-                          sum + (ticketType.price * (formData.ticketQuantities[ticketType.id] || 0)), 0
-                        ).toFixed(2)}
+                        ₹{(totalPrice + Math.round(totalPrice * 0.03)).toFixed(2)}
                       </span>
                     </div>
                   </div>

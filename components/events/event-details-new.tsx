@@ -239,20 +239,35 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
       console.log('handleRegistrationComplete - all tickets:', formData.tickets);
       
       // Calculate total amount for all ticket types
-      let totalAmount = 0;
+      let subtotalAmount = 0;
       for (const ticket of formData.tickets) {
         const ticketType = event.ticketTypes?.find(t => t.id === ticket.ticketTypeId);
         if (ticketType) {
           const price = typeof ticketType.price === 'number' ? ticketType.price : Number(ticketType.price);
-          totalAmount += price * ticket.quantity;
+          subtotalAmount += price * ticket.quantity;
         }
       }
+      
+      // Calculate platform fee (3%)
+      const platformFeeRate = 0.03;
+      const platformFee = Math.round(subtotalAmount * platformFeeRate);
+      const totalAmount = subtotalAmount + platformFee;
+      
+      console.log('handleRegistrationComplete - pricing breakdown:', {
+        subtotalAmount,
+        platformFeeRate: `${(platformFeeRate * 100)}%`,
+        platformFee,
+        totalAmount
+      });
       
       // For now, we'll process all tickets as a single payment
       // The API will create PaymentItems for each ticket type
       const registrationData = {
         eventId: event.id,
         tickets: formData.tickets, // Send all tickets
+        subtotalAmount: subtotalAmount,
+        platformFee: platformFee,
+        platformFeeRate: platformFeeRate,
         totalAmount: totalAmount,
         attendeeInfo: {
           fullName: formData.attendeeInfo.fullName,
@@ -305,8 +320,10 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
       
       console.log('processPayment - validated tickets:', validatedTickets);
       
-      // Use the total amount calculated in handleRegistrationComplete
+      // Use the total amount calculated in handleRegistrationComplete (includes platform fee)
       const totalAmount = registrationData.totalAmount;
+      const subtotalAmount = registrationData.subtotalAmount;
+      const platformFee = registrationData.platformFee;
       
       // Create order with registration data
       const requestBody = {
@@ -369,7 +386,7 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
         amount: amountInPaise,
         currency: orderData.currency || 'INR',
         name: 'Stag-it',
-        description: `${validatedTickets.map(t => `${t.quantity}x ${t.ticketType.name}`).join(', ')} for ${event.title}`,
+        description: `${validatedTickets.map(t => `${t.quantity}x ${t.ticketType.name}`).join(', ')} for ${event.title} (Subtotal: ₹${subtotalAmount}, Platform Fee: ₹${platformFee})`,
         order_id: orderData.id,
         prefill: {
           name: registrationData.attendeeInfo.fullName,

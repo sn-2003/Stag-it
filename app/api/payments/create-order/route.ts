@@ -52,7 +52,7 @@ type EventWithClubAndTickets = Prisma.EventGetPayload<typeof eventWithClubAndTic
 
 export async function POST(request: NextRequest) {
   try {
-    const { amount, eventId, userId, ticketTypeId, quantity = 1, tickets } = await request.json()
+    const { amount, eventId, userId, ticketTypeId, quantity = 1, tickets, subtotalAmount, platformFee, platformFeeRate } = await request.json()
     
     if (!eventId) {
       return NextResponse.json({ error: "Event ID is required" }, { status: 400 })
@@ -199,10 +199,12 @@ export async function POST(request: NextRequest) {
     const orderId = `order_${Date.now()}_${crypto.randomBytes(8).toString("hex")}`
     
     // Calculate amount based on ticket types
+    let subtotal = 0;
+    let platformFeeAmount = 0;
     let calculatedAmount = 0;
     
     if (validatedTickets.length > 0) {
-      // Calculate total from all ticket types
+      // Calculate subtotal from all ticket types
       for (const ticket of validatedTickets) {
         let ticketPrice = 0;
         
@@ -216,19 +218,40 @@ export async function POST(request: NextRequest) {
           ticketPrice = Number(ticket.ticketType.price) || 0;
         }
         
-        calculatedAmount += Math.max(0, ticketPrice) * ticket.quantity;
+        subtotal += Math.max(0, ticketPrice) * ticket.quantity;
       }
       
-      console.log('Calculated amount from ticket types:', { 
+      // Calculate platform fee
+      if (platformFee !== undefined && platformFeeRate !== undefined) {
+        // Use provided platform fee from frontend
+        platformFeeAmount = Number(platformFee);
+        calculatedAmount = subtotal + platformFeeAmount;
+      } else {
+        // Calculate platform fee (3% default)
+        const defaultPlatformFeeRate = 0.03;
+        platformFeeAmount = Math.round(subtotal * defaultPlatformFeeRate);
+        calculatedAmount = subtotal + platformFeeAmount;
+      }
+      
+      console.log('Calculated amount with platform fee:', { 
         tickets: validatedTickets.map(t => ({ id: t.ticketType.id, name: t.ticketType.name, quantity: t.quantity, price: t.ticketType.price })),
+        subtotal,
+        platformFeeAmount,
+        platformFeeRate: platformFeeRate || 0.03,
         calculatedAmount 
       });
     } else {
       // If no ticket types, use the provided amount or default to 100 INR
-      calculatedAmount = amount && !isNaN(Number(amount)) 
+      subtotal = amount && !isNaN(Number(amount)) 
         ? Number(amount) 
         : 100; // Default to 100 INR
-      console.warn('No ticket types specified, using provided/default amount:', calculatedAmount);
+      
+      // Calculate platform fee for single amount
+      const defaultPlatformFeeRate = 0.03;
+      platformFeeAmount = Math.round(subtotal * defaultPlatformFeeRate);
+      calculatedAmount = subtotal + platformFeeAmount;
+      
+      console.warn('No ticket types specified, using provided/default amount with platform fee:', { subtotal, platformFeeAmount, calculatedAmount });
     }
 
     // Ensure amount is a positive integer in paise (smallest currency unit)
@@ -244,6 +267,8 @@ export async function POST(request: NextRequest) {
 
     console.log('Creating Razorpay order with amount:', {
       originalAmount: amount,
+      subtotal,
+      platformFeeAmount,
       calculatedAmount,
       amountInPaise,
       validatedTickets: validatedTickets.map(t => ({ id: t.ticketType.id, name: t.ticketType.name, quantity: t.quantity, price: t.ticketType.price }))
@@ -277,6 +302,9 @@ export async function POST(request: NextRequest) {
         data: {
           paymentStatus: 'PENDING',
           razorpayOrderId: order.id,
+          amount: calculatedAmount, // Update with new total including platform fee
+          transactionFee: platformFeeAmount, // Update platform fee
+          netAmount: subtotal, // Update subtotal
           retryAttempts: { increment: 1 },
           lastRetryAttempt: new Date(),
           errorCode: null,
@@ -289,11 +317,13 @@ export async function POST(request: NextRequest) {
         data: {
           userId: effectiveUserId,
           eventId: event.id,
-          amount: Number(amount),
+          amount: calculatedAmount, // Total amount including platform fee
           currency: 'INR',
           paymentMethod: 'razorpay',
           paymentStatus: 'PENDING',
           razorpayOrderId: order.id,
+          transactionFee: platformFeeAmount, // Store platform fee in transactionFee field
+          netAmount: subtotal, // Store subtotal in netAmount field
         },
         select: { id: true },
       });
@@ -349,6 +379,13 @@ export async function POST(request: NextRequest) {
         },
         theme: {
           color: '#3399cc'
+        },
+        // Include platform fee breakdown for frontend
+        pricing: {
+          subtotal: subtotal,
+          platformFee: platformFeeAmount,
+          platformFeeRate: platformFeeRate || 0.03,
+          total: calculatedAmount
         }
       }
     })
