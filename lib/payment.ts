@@ -1,19 +1,24 @@
 // Payment utility functions for Razorpay payment links
+export interface TicketItem {
+  ticketTypeId: string
+  quantity: number
+  price: number
+}
+
 export interface PaymentLinkOptions {
-  amount: number
   eventId: string
   userId: string
-  ticketTypeId?: string
-  quantity?: number
+  tickets: TicketItem[]
   userProfile: {
     name: string
     email: string
-    phone?: string
+    phone: string
   }
 }
 
 export const getPaymentLink = async (options: PaymentLinkOptions) => {
-  const { amount, eventId, userId, ticketTypeId, quantity, userProfile } = options
+  const { eventId, userId, tickets, userProfile } = options
+  const amount = tickets.reduce((sum, ticket) => sum + (ticket.price * ticket.quantity), 0)
   
   const response = await fetch("/api/payments/create-payment-link", {
     method: "POST",
@@ -24,8 +29,7 @@ export const getPaymentLink = async (options: PaymentLinkOptions) => {
       amount: amount * 100, // Convert to paise
       eventId,
       userId,
-      ticketTypeId,
-      quantity,
+      tickets,
       userProfile
     }),
   })

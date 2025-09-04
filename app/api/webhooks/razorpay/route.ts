@@ -120,66 +120,143 @@ async function handleFailedPayment(payment: PaymentEntity) {
   }
 }
 
+// Define the payment item type
+type PaymentItem = {
+  id: string;
+  paymentId: string;
+  ticketTypeId: string;
+  quantity: number;
+  unitPrice: number;
+  totalPrice: number;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+// Define the payment with relations type
+type PaymentWithRelations = {
+  id: string;
+  userId: string;
+  eventId: string | null;
+  amount: number;
+  currency: string;
+  paymentMethod: string;
+  paymentStatus: string;
+  razorpayPaymentId: string | null;
+  razorpayOrderId: string | null;
+  paymentItems: PaymentItem[];
+  user: {
+    id: string;
+    name: string | null;
+    email: string | null;
+  };
+  event: {
+    id: string;
+    title: string;
+    club: {
+      id: string;
+      name: string;
+    };
+  } | null;
+};
+
 // Handle successful payment event
 async function handleSuccessfulPayment(payment: PaymentEntity) {
   try {
-    const { id: razorpayPaymentId, order_id: razorpayOrderId } = payment
-    const now = new Date()
+    const { id: razorpayPaymentId, order_id: razorpayOrderId } = payment;
+    const now = new Date();
 
-    // Update payment status in database
-    await prisma.payment.updateMany({
-      where: {
-        razorpayPaymentId,
-        razorpayOrderId,
-        paymentStatus: 'PENDING'
-      },
-      data: {
-        paymentStatus: 'COMPLETED',
-        completedAt: now,
-        updatedAt: now
+    // Start a transaction to ensure data consistency
+    await prisma.$transaction(async (tx) => {
+      // Get payment with items before updating
+      const paymentRecord = await tx.payment.findFirst({
+        where: {
+          razorpayPaymentId,
+          razorpayOrderId,
+          paymentStatus: 'PENDING',
+          eventId: { not: null } // Ensure eventId is not null
+        },
+        include: {
+          paymentItems: true,
+          user: {
+            select: {
+              id: true,
+              name: true,
+              email: true
+            }
+          },
+          event: {
+            include: {
+              club: {
+                select: {
+                  id: true,
+                  name: true
+                }
+              }
+            }
+          }
+        }
+      }) as unknown as PaymentWithRelations | null;
+
+      if (!paymentRecord) {
+        throw new Error('Payment not found, already processed, or missing event ID');
       }
-    })
 
-    // Get payment details for notification
-    const paymentDetails = await prisma.payment.findFirst({
-      where: {
-        razorpayPaymentId,
-        razorpayOrderId,
-      },
-      include: {
-        user: {
-          select: {
-            email: true,
-            name: true,
-          },
-        },
-        event: {
-          select: {
-            title: true,
-            club: {
-              select: {
-                name: true,
-              },
-            },
-          },
-        },
-      },
-    })
+      // Type guard to ensure required fields are present
+      if (!paymentRecord.eventId) {
+        throw new Error('Event ID is required for ticket creation');
+      }
 
-    if (paymentDetails) {
-      // Log the successful payment (email sending can be implemented separately)
-      console.log('Payment succeeded:', {
-        to: paymentDetails.user?.email || 'unknown@example.com',
-        userName: paymentDetails.user?.name || 'User',
-        eventName: paymentDetails.event?.title || 'Unknown Event',
-        clubName: paymentDetails.event?.club?.name || 'Unknown Club',
+      // Update payment status
+      await tx.payment.update({
+        where: { id: paymentRecord.id },
+        data: {
+          paymentStatus: 'COMPLETED',
+          completedAt: now,
+          updatedAt: now
+        }
+      });
+
+      // Create tickets for each payment item
+      for (const item of paymentRecord.paymentItems) {
+        // Generate unique ticket data for each ticket in the quantity
+        for (let i = 0; i < item.quantity; i++) {
+          const ticketData = {
+            userId: paymentRecord.userId,
+            eventId: paymentRecord.eventId as string, // We've already checked this is not null
+            ticketTypeId: item.ticketTypeId,
+            ticketNumber: `TKT-${Date.now()}-${Math.floor(Math.random() * 10000)}-${i}`,
+            qrCodeData: `EVENT-${paymentRecord.eventId}-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
+            amountPaid: item.unitPrice,
+            paymentMethod: paymentRecord.paymentMethod,
+            quantity: 1,
+            purchaseDate: now,
+            ticketStatus: 'ACTIVE' as const,
+            paymentId: paymentRecord.id
+          };
+
+          await tx.ticket.create({
+            data: ticketData
+          });
+        }
+      }
+
+      // Calculate total tickets created
+      let ticketCount = 0;
+      for (const item of paymentRecord.paymentItems) {
+        ticketCount += item.quantity;
+      }
+      
+      console.log('Payment succeeded and tickets created:', {
+        paymentId: paymentRecord.id,
+        userId: paymentRecord.userId,
+        eventId: paymentRecord.eventId,
         amount: payment.amount / 100, // Convert to base unit
         currency: payment.currency,
-        paymentId: razorpayPaymentId,
+        ticketCount: ticketCount.toString()
       })
-    }
+    })
 
-    return { success: true, message: 'Payment marked as completed' }
+    return { success: true, message: 'Payment processed and tickets created successfully' }
   } catch (error) {
     console.error('Error handling successful payment:', error)
     return { success: false, error: 'Failed to process payment success' }

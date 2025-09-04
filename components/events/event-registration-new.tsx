@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -58,11 +58,53 @@ const EventRegistration = ({ event, userProfile, onClose, onSubmit }: EventRegis
     date_of_birth: userProfile?.date_of_birth || "",
     emergency_contact: "",
     special_requirements: "",
-    selectedTicketType: event.ticketTypes[0]?.id || "",
-    quantity: "1",
+    ticketQuantities: event.ticketTypes.reduce((acc, type) => ({
+      ...acc,
+      [type.id]: 0
+    }), {} as Record<string, number>),
     guests: [] as GuestInfo[],
     agree_terms: false,
   });
+
+  // Calculate selected tickets and their total quantities/prices
+  const selectedTickets = event.ticketTypes
+    .filter(t => (formData.ticketQuantities[t.id] || 0) > 0);
+    
+  const totalTickets = selectedTickets.reduce(
+    (sum, ticket) => sum + (formData.ticketQuantities[ticket.id] || 0), 
+    0
+  );
+  
+  const totalPrice = selectedTickets.reduce(
+    (sum, ticket) => sum + (ticket.price * (formData.ticketQuantities[ticket.id] || 0)), 
+    0
+  );
+  
+  // Update guests array when total tickets change
+  useEffect(() => {
+    const currentGuestCount = formData.guests.length;
+    const requiredGuestCount = Math.max(0, totalTickets - 1);
+    
+    if (currentGuestCount < requiredGuestCount) {
+      // Add missing guest slots
+      const newGuests = [...formData.guests];
+      for (let i = currentGuestCount; i < requiredGuestCount; i++) {
+        newGuests.push({
+          id: `guest-${Date.now()}-${i}`,
+          full_name: "",
+          email: "",
+          phone: ""
+        });
+      }
+      setFormData(prev => ({ ...prev, guests: newGuests }));
+    } else if (currentGuestCount > requiredGuestCount) {
+      // Remove extra guest slots
+      setFormData(prev => ({
+        ...prev,
+        guests: prev.guests.slice(0, requiredGuestCount)
+      }));
+    }
+  }, [totalTickets, formData.guests.length]);
 
   const handleInputChange = (field: string, value: any) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -74,112 +116,92 @@ const EventRegistration = ({ event, userProfile, onClose, onSubmit }: EventRegis
     setFormData(prev => ({ ...prev, guests: updatedGuests }));
   };
 
-  const handleQuantityChange = (newQuantity: string) => {
-    const numQuantity = parseInt(newQuantity) || 1;
-    
-    // Update guests array based on new quantity
-    let updatedGuests = [...formData.guests];
-    
-    if (numQuantity > 1) {
-      // Add empty guest objects if needed
-      while (updatedGuests.length < numQuantity - 1) {
-        updatedGuests.push({ 
-          id: Date.now().toString() + Math.random(), 
-          full_name: "", 
-          email: "", 
-          phone: "" 
-        });
-      }
-      // Remove extra guests if quantity decreased
-      updatedGuests = updatedGuests.slice(0, Math.max(0, numQuantity - 1));
-    } else {
-      updatedGuests = [];
-    }
+  const handleTicketQuantityChange = (ticketTypeId: string, quantity: number) => {
+    // Ensure quantity is a number and not negative
+    const newQuantity = Math.max(0, Number(quantity) || 0);
     
     setFormData(prev => ({
       ...prev,
-      quantity: newQuantity,
-      guests: updatedGuests
+      ticketQuantities: {
+        ...prev.ticketQuantities,
+        [ticketTypeId]: newQuantity
+      },
+      // Update guests array based on total quantity
+      guests: Array.from({ length: Math.max(0, Object.values({
+        ...prev.ticketQuantities,
+        [ticketTypeId]: newQuantity
+      }).reduce((sum, qty) => sum + qty, 0) - 1) }, (_, i) => 
+        prev.guests[i] || { 
+          id: Date.now().toString() + i, 
+          full_name: "", 
+          email: "", 
+          phone: "" 
+        }
+      )
     }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError("");
     setIsLoading(true);
+    setError("");
 
     try {
-      // Validate terms agreement
-      if (!formData.agree_terms) {
-        throw new Error("You must agree to the terms and conditions");
-      }
-
-      // Validate required fields
-      if (!formData.full_name || !formData.email || !formData.phone || !formData.date_of_birth) {
+      // Validate form data
+      if (!formData.full_name || !formData.email || !formData.phone) {
         throw new Error("Please fill in all required fields");
       }
 
-      // Validate email format
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      if (!emailRegex.test(formData.email)) {
-        throw new Error("Please enter a valid email address");
+      // Check if at least one ticket is selected
+      const totalTickets = Object.values(formData.ticketQuantities).reduce((sum, qty) => sum + qty, 0);
+      if (totalTickets < 1) {
+        throw new Error("Please select at least one ticket");
       }
 
-      // Validate phone number format (basic validation)
-      const phoneRegex = /^[0-9]{10,}$/;
-      if (!phoneRegex.test(formData.phone.replace(/[^0-9]/g, ""))) {
-        throw new Error("Please enter a valid phone number");
-      }
-
-      // Validate date of birth
-      const today = new Date();
-      const birthDate = new Date(formData.date_of_birth);
-      let age = today.getFullYear() - birthDate.getFullYear();
-      const monthDiff = today.getMonth() - birthDate.getMonth();
-      
-      if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
-        age--;
-      }
-
-      if (age < event.ageRestriction) {
-        throw new Error(`You must be at least ${event.ageRestriction} years old to attend this event`);
-      }
-
-      // Validate guest information if quantity > 1
-      if (parseInt(formData.quantity) > 1) {
-        for (let i = 0; i < formData.guests.length; i++) {
-          const guest = formData.guests[i];
-          if (!guest.full_name || !guest.email || !guest.phone) {
-            throw new Error(`Please fill in all required fields for guest ${i + 1}`);
-          }
-          if (!emailRegex.test(guest.email)) {
-            throw new Error(`Please enter a valid email address for guest ${i + 1}`);
-          }
-          if (!phoneRegex.test(guest.phone.replace(/[^0-9]/g, ""))) {
-            throw new Error(`Please enter a valid phone number for guest ${i + 1}`);
+      // Validate ticket availability
+      for (const [ticketTypeId, quantity] of Object.entries(formData.ticketQuantities)) {
+        if (quantity > 0) {
+          const ticketType = event.ticketTypes.find(t => t.id === ticketTypeId);
+          if (ticketType && ticketType.maxQuantity !== null && 
+              ticketType.soldCount + quantity > ticketType.maxQuantity) {
+            throw new Error(`Not enough ${ticketType.name} tickets available`);
           }
         }
       }
 
-      // Call the parent's onSubmit handler with the form data
-      await onSubmit({
-        ...formData,
+      // Prepare registration data
+      const registrationData = {
         eventId: event.id,
-        ticketTypeId: formData.selectedTicketType,
-        quantity: parseInt(formData.quantity) || 1,
-      });
-    } catch (error: any) {
-      setError(error.message || "An error occurred. Please try again.");
+        tickets: Object.entries(formData.ticketQuantities)
+          .filter(([_, qty]) => qty > 0)
+          .map(([ticketTypeId, quantity]) => ({
+            ticketTypeId,
+            quantity,
+          })),
+        attendeeInfo: {
+          fullName: formData.full_name,
+          email: formData.email,
+          phone: formData.phone,
+          dateOfBirth: formData.date_of_birth,
+          emergencyContact: formData.emergency_contact,
+          specialRequirements: formData.special_requirements,
+        },
+        guests: formData.guests,
+      };
+
+      await onSubmit(registrationData);
+      onClose();
+    } catch (err) {
+      console.error("Registration error:", err);
+      setError(err instanceof Error ? err.message : "Failed to register for event");
     } finally {
       setIsLoading(false);
     }
   };
 
-  const selectedTicket = event.ticketTypes.find(tt => tt.id === formData.selectedTicketType) || event.ticketTypes[0];
-  const quantity = parseInt(formData.quantity) || 1;
-  const totalPrice = (selectedTicket?.price || 0) * quantity;
-  const isTicketAvailable = !selectedTicket?.maxQuantity || 
-    (selectedTicket.soldCount + quantity) <= (selectedTicket.maxQuantity || 0);
+  const isTicketAvailable = (ticketType: typeof event.ticketTypes[0]) => 
+    ticketType.maxQuantity === null || 
+    ticketType.soldCount < ticketType.maxQuantity;
 
   return (
     <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
@@ -212,86 +234,87 @@ const EventRegistration = ({ event, userProfile, onClose, onSubmit }: EventRegis
             <div className="space-y-4">
               <h3 className="text-lg font-medium text-white">Ticket Information</h3>
               
-              <div className="space-y-2">
-                <Label htmlFor="ticketType" className="text-gray-300">
-                  Ticket Type
-                </Label>
-                <Select
-                  value={formData.selectedTicketType}
-                  onValueChange={(value) => handleInputChange("selectedTicketType", value)}
-                  disabled={isLoading}
-                >
-                  <SelectTrigger className="bg-white/10 border-purple-500/50 text-white">
-                    <SelectValue placeholder="Select a ticket type" />
-                  </SelectTrigger>
-                  <SelectContent className="bg-gray-900 border-purple-500/30">
-                    {event.ticketTypes.map((ticketType) => (
-                      <SelectItem 
-                        key={ticketType.id} 
-                        value={ticketType.id}
-                        className="hover:bg-purple-900/50"
-                      >
-                        <div className="flex justify-between w-full">
-                          <span>{ticketType.name}</span>
-                          <span className="ml-4 text-purple-300">
-                            ₹{ticketType.price.toFixed(2)}
-                          </span>
-                        </div>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {selectedTicket?.description && (
-                  <p className="text-sm text-gray-400 mt-1">
-                    {selectedTicket.description}
-                  </p>
-                )}
-                {!isTicketAvailable && selectedTicket.maxQuantity !== null && (
-                  <p className="text-sm text-red-400 mt-1">
-                    Only {selectedTicket.maxQuantity - selectedTicket.soldCount} tickets left!
-                  </p>
-                )}
+              <div className="space-y-4">
+                <h3 className="text-lg font-medium text-gray-300">Ticket Selection</h3>
+                {event.ticketTypes.map((ticketType) => (
+                  <div key={ticketType.id} className="bg-gray-800 p-4 rounded-lg">
+                    <div className="flex justify-between items-start">
+                      <div>
+                        <h4 className="font-medium text-white">{ticketType.name}</h4>
+                        <p className="text-sm text-gray-400">₹{ticketType.price.toFixed(2)}</p>
+                        {ticketType.description && (
+                          <p className="text-sm text-gray-400 mt-1">{ticketType.description}</p>
+                        )}
+                        {ticketType.maxQuantity !== null && (
+                          <p className="text-xs text-gray-500 mt-1">
+                            {ticketType.maxQuantity - ticketType.soldCount} remaining
+                          </p>
+                        )}
+                      </div>
+                      
+                      <div className="flex items-center space-x-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="text-white border-gray-600 hover:bg-gray-700"
+                          onClick={() => handleTicketQuantityChange(ticketType.id, (formData.ticketQuantities[ticketType.id] || 0) - 1)}
+                          disabled={(formData.ticketQuantities[ticketType.id] || 0) <= 0}
+                        >
+                          -
+                        </Button>
+                        <span className="w-8 text-center">
+                          {formData.ticketQuantities[ticketType.id] || 0}
+                        </span>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="text-white border-gray-600 hover:bg-gray-700"
+                          onClick={() => handleTicketQuantityChange(ticketType.id, (formData.ticketQuantities[ticketType.id] || 0) + 1)}
+                          disabled={
+                            ticketType.maxQuantity !== null && 
+                            (formData.ticketQuantities[ticketType.id] || 0) >= (ticketType.maxQuantity - ticketType.soldCount)
+                          }
+                        >
+                          +
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
               </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="quantity" className="text-gray-300">
-                  Quantity (Including You)
-                </Label>
-                <Select
-                  value={formData.quantity}
-                  onValueChange={handleQuantityChange}
-                  disabled={isLoading || !isTicketAvailable}
-                >
-                  <SelectTrigger className="bg-white/10 border-purple-500/50 text-white">
-                    <SelectValue placeholder="Select quantity" />
-                  </SelectTrigger>
-                  <SelectContent className="bg-gray-900 border-purple-500/30">
-                    {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((num) => (
-                      <SelectItem 
-                        key={num} 
-                        value={num.toString()}
-                        className="hover:bg-purple-900/50"
-                        disabled={selectedTicket?.maxQuantity !== null && selectedTicket?.maxQuantity !== undefined && 
-                                 (selectedTicket.soldCount + num) > selectedTicket.maxQuantity}
-                      >
-                        {num} {num === 1 ? 'Ticket' : 'Tickets'}
-                      </SelectItem>
+              
+              <div className="bg-gray-800 p-4 rounded-lg">
+                <h3 className="text-lg font-medium text-gray-300 mb-3">Order Summary</h3>
+                {selectedTickets.length === 0 ? (
+                  <p className="text-gray-400 text-sm">No tickets selected</p>
+                ) : (
+                  <div className="space-y-2">
+                    {selectedTickets.map(ticketType => (
+                      <div key={ticketType.id} className="flex justify-between">
+                        <span className="text-gray-300">
+                          {ticketType.name} × {formData.ticketQuantities[ticketType.id]}
+                        </span>
+                        <span className="text-white">
+                          ₹{(ticketType.price * (formData.ticketQuantities[ticketType.id] || 0)).toFixed(2)}
+                        </span>
+                      </div>
                     ))}
-                  </SelectContent>
-                </Select>
+                    <div className="border-t border-gray-700 my-2"></div>
+                    <div className="flex justify-between font-medium">
+                      <span>Total</span>
+                      <span className="text-white">
+                        ₹{selectedTickets.reduce((sum, ticketType) => 
+                          sum + (ticketType.price * (formData.ticketQuantities[ticketType.id] || 0)), 0
+                        ).toFixed(2)}
+                      </span>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Price Summary */}
-              <div className="bg-white/5 p-4 rounded-lg border border-white/10">
-                <div className="flex justify-between text-gray-300 mb-2">
-                  <span>{selectedTicket.name} × {quantity}</span>
-                  <span>₹{selectedTicket.price.toFixed(2)}</span>
-                </div>
-                <div className="flex justify-between text-lg font-medium text-white pt-2 border-t border-white/10">
-                  <span>Total</span>
-                  <span>₹{totalPrice.toFixed(2)}</span>
-                </div>
-              </div>
             </div>
 
             {/* Attendee Information */}
@@ -389,11 +412,11 @@ const EventRegistration = ({ event, userProfile, onClose, onSubmit }: EventRegis
             </div>
 
             {/* Guest Information */}
-            {quantity > 1 && (
+            {totalTickets > 1 && (
               <div className="space-y-4">
                 <h3 className="text-lg font-medium text-white">Guest Information</h3>
                 <p className="text-sm text-gray-400">
-                  Please provide details for {quantity - 1} guest{quantity > 2 ? 's' : ''}.
+                  Please provide details for {totalTickets - 1} guest{totalTickets > 2 ? 's' : ''}.
                 </p>
                 
                 <div className="space-y-6">
