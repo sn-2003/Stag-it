@@ -6,19 +6,31 @@ export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
 
   // Skip middleware for auth, public paths, and API routes
-  if (
-    pathname.startsWith('/_next') ||
-    pathname.startsWith('/api/auth') ||
-    pathname.startsWith('/api/club/register') ||
-    pathname.startsWith('/auth') ||
-    pathname.endsWith('.ico') ||
-    pathname.endsWith('.png') ||
-    pathname.endsWith('.jpg') ||
-    pathname.endsWith('.jpeg') ||
-    pathname.endsWith('.gif') ||
-    pathname.endsWith('.webp') ||
-    pathname.endsWith('.svg')
-  ) {
+  // Public paths that don't require authentication
+  const publicPaths = [
+    '/terms',
+    '/privacy',
+    '/_next',
+    '/api/auth',
+    '/api/club/register',
+    '/auth',
+    '.ico',
+    '.png',
+    '.jpg',
+    '.jpeg',
+    '.gif',
+    '.webp',
+    '.svg'
+  ]
+
+  // Check if the current path is public
+  const isPublicPath = publicPaths.some(publicPath => 
+    pathname === publicPath || 
+    pathname.startsWith(publicPath) || 
+    pathname.endsWith(publicPath)
+  )
+
+  if (isPublicPath) {
     return NextResponse.next()
   }
 

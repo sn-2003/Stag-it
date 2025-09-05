@@ -15,7 +15,6 @@ import {
   Lock, 
   Loader2, 
   LogIn, 
-  Chrome,
   Sparkles,
   ArrowRight
 } from 'lucide-react';
@@ -24,7 +23,6 @@ import Link from 'next/link';
 export function LoginForm() {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
-  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [error, setError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [formData, setFormData] = useState({
@@ -53,17 +51,6 @@ export function LoginForm() {
       setError('An error occurred. Please try again.');
     } finally {
       setIsLoading(false);
-    }
-  };
-
-  const handleGoogleSignIn = async () => {
-    setIsGoogleLoading(true);
-    try {
-      await signIn('google', { callbackUrl: '/dashboard' });
-    } catch (error) {
-      setError('Google sign in failed. Please try again.');
-    } finally {
-      setIsGoogleLoading(false);
     }
   };
 
@@ -174,39 +161,6 @@ export function LoginForm() {
                   <LogIn className="mr-3 h-5 w-5" />
                   Sign In
                   <ArrowRight className="ml-2 h-5 w-5" />
-                </>
-              )}
-            </Button>
-
-            {/* Divider */}
-            <div className="relative">
-              <div className="absolute inset-0 flex items-center">
-                <Separator className="w-full border-white/20" />
-              </div>
-              <div className="relative flex justify-center text-sm">
-                <span className="bg-black/40 px-4 text-gray-400 backdrop-blur-sm">
-                  Or continue with
-                </span>
-              </div>
-            </div>
-
-            {/* Google Sign In */}
-            <Button 
-              type="button" 
-              variant="outline" 
-              onClick={handleGoogleSignIn}
-              disabled={isGoogleLoading || isLoading}
-              className="w-full border-white/20 text-white hover:bg-white/10 h-14 rounded-xl backdrop-blur-sm transition-all duration-300 hover:scale-105 hover:border-white/40 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
-            >
-              {isGoogleLoading ? (
-                <>
-                  <Loader2 className="mr-3 h-5 w-5 animate-spin" />
-                  Connecting...
-                </>
-              ) : (
-                <>
-                  <Chrome className="mr-3 h-5 w-5" />
-                  Continue with Google
                 </>
               )}
             </Button>
