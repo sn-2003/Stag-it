@@ -43,6 +43,14 @@ export async function POST(request: NextRequest) {
         },
         include: {
           event: true,
+          paymentItems: true,
+          user: {
+            select: {
+              id: true,
+              name: true,
+              email: true
+            }
+          }
         },
       })
 
@@ -52,8 +60,8 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ success: true })
       }
 
-      // 3. Create ticket and update payment status in a transaction
-            await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      // 3. Create tickets and update payment status in a transaction
+      await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
         // Update payment status
         await tx.payment.update({
           where: { id: payment.id },
@@ -65,37 +73,51 @@ export async function POST(request: NextRequest) {
           },
         })
 
-        // Create the ticket
-        const ticket = await tx.ticket.create({
-          data: {
-            userId: payment.userId,
-            eventId: payment.eventId!,
-            ticketTypeId: payment.ticketTypeId!,
-            ticketNumber: `TKT-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`,
-            qrCodeData: `EVENT-${payment.eventId}-${payment.userId}-${Date.now()}`,
-            amountPaid: payment.amount,
-            paymentMethod: "razorpay",
-            ticketStatus: "ACTIVE",
-            quantity: 1, // Assuming 1 ticket per payment for now
-          },
-        })
+        // Calculate total amount paid (including platform fee)
+        const totalAmountPaid = Number(payment.amount);
+        const platformFee = Number(payment.transactionFee || 0);
+        const subtotalAmount = Number(payment.netAmount || totalAmountPaid - platformFee);
 
-        // Link ticket to payment
-        await tx.payment.update({
-          where: { id: payment.id },
-          data: { ticketId: ticket.id },
-        })
+        // Create tickets for each payment item
+        for (const item of payment.paymentItems) {
+          // Calculate the amount per ticket for this ticket type
+          const itemSubtotal = Number(item.totalPrice);
+          const itemPlatformFee = Math.round((itemSubtotal / subtotalAmount) * platformFee);
+          const itemTotalAmount = itemSubtotal + itemPlatformFee;
+          const amountPerTicket = itemTotalAmount / item.quantity;
 
-        // Update ticket type sold count
-        if (payment.ticketTypeId) {
+          // Generate unique ticket data for each ticket in the quantity
+          for (let i = 0; i < item.quantity; i++) {
+            const ticketNumber = `TKT-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}-${i}`;
+            const qrCodeData = `EVENT-${payment.eventId}-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+
+            const ticket = await tx.ticket.create({
+              data: {
+                userId: payment.userId,
+                eventId: payment.eventId!,
+                ticketTypeId: item.ticketTypeId,
+                paymentId: payment.id,
+                ticketNumber: ticketNumber,
+                qrCodeData: qrCodeData,
+                amountPaid: amountPerTicket, // Amount per ticket including platform fee
+                paymentMethod: payment.paymentMethod,
+                ticketStatus: "ACTIVE",
+                quantity: 1,
+                attendeeName: payment.user.name || null,
+                attendeeEmail: payment.user.email || null
+              },
+            })
+          }
+
+          // Update ticket type sold count
           await tx.ticketType.update({
-            where: { id: payment.ticketTypeId },
-            data: { soldCount: { increment: 1 } },
+            where: { id: item.ticketTypeId },
+            data: { soldCount: { increment: item.quantity } },
           })
         }
       })
 
-      console.log(`Successfully processed payment and created ticket for Order ID: ${orderId}`)
+      console.log(`Successfully processed payment and created tickets for Order ID: ${orderId}`)
     }
 
     return NextResponse.json({ success: true })

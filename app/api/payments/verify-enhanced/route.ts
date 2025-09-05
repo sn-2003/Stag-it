@@ -17,9 +17,7 @@ export async function POST(request: NextRequest) {
       razorpay_order_id, 
       razorpay_signature, 
       orderId, 
-      ticketTypeId, 
-      quantity = 1,
-      isRetry = false
+      registrationData
     } = await request.json()
 
     // Verify required parameters
@@ -47,242 +45,173 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Get the payment record with related data using raw query to handle custom fields
-    const [payment] = await prisma.$queryRaw<Array<{
-      id: string
-      user_id: string
-      event_id: string | null
-      ticket_type_id: string | null
-      amount: number
-      currency: string
-      payment_method: string
-      payment_status: string
-      razorpay_payment_id: string | null
-      razorpay_order_id: string | null
-      razorpay_signature: string | null
-      transaction_fee: number
-      net_amount: number | null
-      retry_attempts: number | null
-      last_retry_attempt: Date | null
-      failed_at: Date | null
-      error_code: string | null
-      error_description: string | null
-      completed_at: Date | null
-      refunded_at: Date | null
-      created_at: Date
-      updated_at: Date
-      event: any
-      user: any
-    }>>`
-      SELECT p.*,
-             jsonb_build_object(
-               'id', e.id,
-               'name', e.name,
-               'club', jsonb_build_object(
-                 'id', c.id,
-                 'name', c.name,
-                 'razorpay_key_secret', c.razorpay_key_secret
-               ),
-               'ticketTypes', COALESCE((
-                 SELECT jsonb_agg(jsonb_build_object('id', tt.id, 'price', tt.price))
-                 FROM ticket_types tt
-                 WHERE tt.event_id = e.id
-               ), '[]'::jsonb)
-             ) as event,
-             jsonb_build_object(
-               'id', u.id,
-               'name', u.name,
-               'email', u.email
-             ) as "user"
-      FROM payments p
-      LEFT JOIN events e ON p.event_id = e.id
-      LEFT JOIN clubs c ON e.club_id = c.id
-      LEFT JOIN users u ON p.user_id = u.id
-      WHERE p.razorpay_order_id = ${orderId}
-        AND p.user_id = ${session.user.id}
-      LIMIT 1
-    `
+    // Find the payment record
+    const payment = await prisma.payment.findFirst({
+      where: {
+        razorpayOrderId: razorpay_order_id,
+        paymentStatus: 'PENDING',
+        userId: session.user.id
+      },
+      include: {
+        paymentItems: true,
+        event: {
+          include: {
+            ticketTypes: true
+          }
+        },
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true
+          }
+        }
+      }
+    })
 
     if (!payment) {
       return NextResponse.json(
         { 
           success: false,
           error: "PAYMENT_NOT_FOUND",
-          message: "Payment record not found" 
+          message: "Payment not found or already processed" 
         },
         { status: 404 }
       )
     }
 
-    // Check if this is a retry attempt
-    if (isRetry) {
-      const lastAttempt = payment.last_retry_attempt
-      const attempts = payment.retry_attempts || 0
-      
-      // Check if max retries reached
-      if (attempts >= MAX_RETRY_ATTEMPTS) {
-        return NextResponse.json(
-          { 
-            success: false,
-            error: "MAX_RETRIES_EXCEEDED",
-            message: "Maximum number of retry attempts reached" 
-          },
-          { status: 400 }
-        )
-      }
-
-      // Check if enough time has passed since last attempt
-      if (lastAttempt) {
-        const timeSinceLastAttempt = Date.now() - new Date(lastAttempt).getTime()
-        if (timeSinceLastAttempt < RETRY_DELAY) {
-          return NextResponse.json(
-            { 
-              success: false,
-              error: "RETRY_TOO_SOON",
-              message: `Please wait ${Math.ceil((RETRY_DELAY - timeSinceLastAttempt) / (60 * 1000))} minutes before retrying` 
-            },
-            { status: 429 }
-          )
-        }
-      }
+    // Verify Razorpay signature
+    const razorpayWebhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET
+    if (!razorpayWebhookSecret) {
+      return NextResponse.json(
+        { 
+          success: false,
+          error: "CONFIGURATION_ERROR",
+          message: "Webhook secret not configured" 
+        },
+        { status: 500 }
+      )
     }
 
-    // Verify the payment signature
-    const hmac = crypto.createHmac('sha256', payment.event.club.razorpay_key_secret || '')
-    hmac.update(`${payment.razorpay_order_id}|${razorpay_payment_id}`)
-    const generatedSignature = hmac.digest('hex')
+    const expectedSignature = crypto
+      .createHmac('sha256', razorpayWebhookSecret)
+      .update(`${razorpay_order_id}|${razorpay_payment_id}`)
+      .digest('hex')
 
-    if (generatedSignature !== razorpay_signature) {
-      // Update payment status to failed using raw query to handle custom fields
-      await prisma.$executeRaw`
-        UPDATE payments 
-        SET 
-          payment_status = 'FAILED',
-          error_code = 'INVALID_SIGNATURE',
-          error_description = 'Payment signature verification failed',
-          failed_at = NOW(),
-          updated_at = NOW()
-        WHERE id = ${payment.id}
-      `
+    if (expectedSignature !== razorpay_signature) {
       return NextResponse.json(
         { 
           success: false,
           error: "INVALID_SIGNATURE",
-          message: "Payment verification failed" 
+          message: "Invalid payment signature" 
         },
         { status: 400 }
       )
     }
 
-    // Update payment status to completed using raw query to handle custom fields
-    await prisma.$executeRaw`
-      UPDATE payments 
-      SET 
-        razorpay_payment_id = ${razorpay_payment_id},
-        razorpay_signature = ${razorpay_signature},
-        payment_status = 'COMPLETED',
-        completed_at = NOW(),
-        updated_at = NOW(),
-        retry_attempts = 0,
-        last_retry_attempt = NULL,
-        error_code = NULL,
-        error_description = NULL
-      WHERE id = ${payment.id}
-    `
+    // Process payment and create tickets in a transaction
+    await prisma.$transaction(async (tx) => {
+      // Update payment status
+      await tx.payment.update({
+        where: { id: payment.id },
+        data: {
+          paymentStatus: 'COMPLETED',
+          razorpayPaymentId: razorpay_payment_id,
+          razorpaySignature: razorpay_signature,
+          completedAt: new Date(),
+          updatedAt: new Date()
+        }
+      })
 
-    // Create ticket if this is a ticket purchase
-    if (ticketTypeId && payment.event) {
-      const ticketType = payment.event.ticketTypes.find((tt: { id: string }) => tt.id === ticketTypeId)
-      
-      if (!ticketType) {
-        return NextResponse.json(
-          { 
-            success: false,
-            error: "INVALID_TICKET_TYPE",
-            message: "Invalid ticket type specified" 
-          },
-          { status: 400 }
-        )
+      // Calculate total amount paid (including platform fee)
+      const totalAmountPaid = Number(payment.amount);
+      const platformFee = Number(payment.transactionFee || 0);
+      const subtotalAmount = Number(payment.netAmount || totalAmountPaid - platformFee);
+
+      // Create tickets for each payment item
+      for (const item of payment.paymentItems) {
+        // Calculate the amount per ticket for this ticket type
+        const itemSubtotal = Number(item.totalPrice);
+        const itemPlatformFee = Math.round((itemSubtotal / subtotalAmount) * platformFee);
+        const itemTotalAmount = itemSubtotal + itemPlatformFee;
+        const amountPerTicket = itemTotalAmount / item.quantity;
+
+        // Generate unique ticket data for each ticket in the quantity
+        for (let i = 0; i < item.quantity; i++) {
+          const ticketNumber = `TKT-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}-${i}`;
+          const qrCodeData = `EVENT-${payment.eventId}-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+
+          // Get attendee information from registration data
+          let attendeeName = payment.user.name || null;
+          let attendeeEmail = payment.user.email || null;
+
+          if (registrationData?.attendeeInfo) {
+            attendeeName = registrationData.attendeeInfo.fullName || attendeeName;
+            attendeeEmail = registrationData.attendeeInfo.email || attendeeEmail;
+          }
+
+          await tx.ticket.create({
+            data: {
+              userId: payment.userId,
+              eventId: payment.eventId,
+              ticketTypeId: item.ticketTypeId,
+              paymentId: payment.id,
+              ticketNumber: ticketNumber,
+              qrCodeData: qrCodeData,
+              amountPaid: amountPerTicket, // Amount per ticket including platform fee
+              paymentMethod: payment.paymentMethod,
+              ticketStatus: 'ACTIVE',
+              quantity: 1,
+              attendeeName: attendeeName,
+              attendeeEmail: attendeeEmail
+            }
+          });
+        }
+
+        // Update ticket type sold count
+        await tx.ticketType.update({
+          where: { id: item.ticketTypeId },
+          data: { 
+            soldCount: { 
+              increment: item.quantity 
+            } 
+          }
+        });
       }
+    })
 
-      // Create ticket using raw query to handle custom fields
-      await prisma.$executeRaw`
-        INSERT INTO tickets (
-          event_id, 
-          user_id, 
-          ticket_type_id, 
-          payment_id, 
-          status, 
-          price, 
-          quantity, 
-          metadata, 
-          created_at, 
-          updated_at
-        ) VALUES (
-          ${payment.event_id}::uuid, 
-          ${payment.user_id}::uuid, 
-          ${ticketTypeId}::uuid, 
-          ${payment.id}::uuid, 
-          'CONFIRMED', 
-          ${ticketType.price * quantity}, 
-          ${quantity}, 
-          ${JSON.stringify({
-            payment_method: payment.payment_method,
-            transaction_id: razorpay_payment_id
-          })}::jsonb, 
-          NOW(), 
-          NOW()
-        )
-      `
-
-      // Update ticket type quantity using raw query
-      await prisma.$executeRaw`
-        UPDATE ticket_types 
-        SET 
-          quantity_sold = COALESCE(quantity_sold, 0) + ${quantity},
-          updated_at = NOW()
-        WHERE id = ${ticketTypeId}::uuid
-      `
+    // Calculate total tickets created
+    let totalTicketsCreated = 0;
+    for (const item of payment.paymentItems) {
+      totalTicketsCreated += item.quantity;
     }
+
+    console.log('Payment verification successful:', {
+      paymentId: payment.id,
+      userId: payment.userId,
+      eventId: payment.eventId,
+      totalAmountPaid: totalAmountPaid,
+      platformFee: platformFee,
+      subtotalAmount: subtotalAmount,
+      ticketsCreated: totalTicketsCreated
+    });
 
     return NextResponse.json({
       success: true,
       paymentId: razorpay_payment_id,
       orderId: razorpay_order_id,
       status: 'COMPLETED',
+      ticketCount: totalTicketsCreated,
       timestamp: new Date().toISOString()
     })
 
   } catch (error) {
     console.error("Payment verification error:", error)
-    
-    // Update payment status to failed
-    try {
-      const { orderId } = await request.json()
-      if (orderId) {
-        // Use raw SQL to update payment with new fields
-        await prisma.$executeRaw`
-          UPDATE payments 
-          SET 
-            payment_status = 'FAILED',
-            error_code = 'INTERNAL_ERROR',
-            error_description = ${error instanceof Error ? error.message : 'Unknown error'},
-            failed_at = NOW(),
-            retry_attempts = COALESCE(retry_attempts, 0) + 1,
-            last_retry_attempt = NOW(),
-            updated_at = NOW()
-          WHERE razorpay_order_id = ${orderId}
-        `
-      }
-    } catch (updateError) {
-      console.error("Failed to update payment status:", updateError)
-    }
-
     return NextResponse.json(
       { 
         success: false,
-        error: "INTERNAL_SERVER_ERROR",
-        message: "An error occurred while processing your payment" 
+        error: "VERIFICATION_FAILED",
+        message: error instanceof Error ? error.message : "Payment verification failed"
       },
       { status: 500 }
     )

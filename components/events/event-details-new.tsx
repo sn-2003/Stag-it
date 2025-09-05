@@ -40,6 +40,7 @@ interface Ticket {
   userId: string;
   eventId: string;
   ticketTypeId: string;
+  paymentId?: string | null;
   ticketNumber: string;
   qrCodeData: string;
   purchaseDate: string | Date;
@@ -47,6 +48,7 @@ interface Ticket {
   entryTime: string | Date | null;
   amountPaid: number;
   paymentMethod: string;
+  quantity: number;
   usedAt: string | Date | null;
   attendeeName?: string | null;
   attendeeEmail?: string | null;
@@ -90,6 +92,7 @@ interface Ticket {
   userId: string
   eventId: string
   ticketTypeId: string
+  paymentId?: string | null
   ticketNumber: string
   qrCodeData: string
   purchaseDate: Date | string
@@ -99,10 +102,10 @@ interface Ticket {
   paymentMethod: string
   quantity: number
   usedAt: Date | string | null
-  createdAt: Date | string
-  updatedAt: Date | string
   attendeeName?: string | null
   attendeeEmail?: string | null
+  createdAt: Date | string
+  updatedAt: Date | string
   ticketType?: {
     id: string
     name: string

@@ -52,87 +52,6 @@ interface WebhookPayload {
   }
 }
 
-// Handle failed payment event
-async function handleFailedPayment(payment: PaymentEntity) {
-  try {
-    const { id: razorpayPaymentId, order_id: razorpayOrderId, error } = payment
-    
-    // Update payment status in database
-    await prisma.payment.updateMany({
-      where: {
-        razorpayPaymentId,
-        razorpayOrderId,
-        paymentStatus: 'PENDING'
-      },
-      data: {
-        paymentStatus: 'FAILED',
-        errorCode: error?.code || 'UNKNOWN_ERROR',
-        errorDescription: error?.description || 'Payment failed',
-        failedAt: new Date(),
-        updatedAt: new Date()
-      }
-    })
-
-    // Get payment details for notification
-    const paymentDetails = await prisma.payment.findFirst({
-      where: {
-        razorpayPaymentId,
-        razorpayOrderId,
-      },
-      include: {
-        user: {
-          select: {
-            email: true,
-            name: true,
-          },
-        },
-        event: {
-          select: {
-            title: true,
-            club: {
-              select: {
-                name: true,
-              },
-            },
-          },
-        },
-      },
-    })
-
-    if (paymentDetails) {
-      // Log the payment failure (email sending can be implemented separately)
-      console.log('Payment failed:', {
-        to: paymentDetails.user?.email || 'unknown@example.com',
-        userName: paymentDetails.user?.name || 'User',
-        eventName: paymentDetails.event?.title || 'Unknown Event',
-        clubName: paymentDetails.event?.club?.name || 'Unknown Club',
-        amount: payment.amount / 100, // Convert to base unit
-        currency: payment.currency,
-        errorMessage: error?.description || 'Payment failed',
-        paymentId: razorpayPaymentId,
-      })
-    }
-
-    return { success: true, message: 'Payment marked as failed' }
-  } catch (error) {
-    console.error('Error handling failed payment:', error)
-    return { success: false, error: 'Failed to process payment failure' }
-  }
-}
-
-// Define the payment item type
-type PaymentItem = {
-  id: string;
-  paymentId: string;
-  ticketTypeId: string;
-  quantity: number;
-  unitPrice: number;
-  totalPrice: number;
-  createdAt: Date;
-  updatedAt: Date;
-};
-
-// Define the payment with relations type
 type PaymentWithRelations = {
   id: string;
   userId: string;
@@ -140,18 +59,41 @@ type PaymentWithRelations = {
   amount: number;
   currency: string;
   paymentMethod: string;
-  paymentStatus: string;
+  paymentStatus: PaymentStatus;
   razorpayPaymentId: string | null;
   razorpayOrderId: string | null;
-  paymentItems: PaymentItem[];
+  razorpaySignature: string | null;
+  transactionFee: number;
+  netAmount: number | null;
+  retryAttempts: number;
+  lastRetryAttempt: Date | null;
+  failedAt: Date | null;
+  errorCode: string | null;
+  errorDescription: string | null;
+  completedAt: Date | null;
+  refundedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+  paymentItems: Array<{
+    id: string;
+    paymentId: string;
+    ticketTypeId: string;
+    quantity: number;
+    unitPrice: number;
+    totalPrice: number;
+    createdAt: Date;
+    updatedAt: Date;
+  }>;
   user: {
     id: string;
     name: string | null;
-    email: string | null;
+    email: string;
   };
   event: {
     id: string;
     title: string;
+    eventDate: Date;
+    startTime: string;
     club: {
       id: string;
       name: string;
@@ -216,28 +158,55 @@ async function handleSuccessfulPayment(payment: PaymentEntity) {
         }
       });
 
+      // Calculate total amount paid (including platform fee)
+      const totalAmountPaid = Number(paymentRecord.amount);
+      const platformFee = Number(paymentRecord.transactionFee || 0);
+      const subtotalAmount = Number(paymentRecord.netAmount || totalAmountPaid - platformFee);
+
       // Create tickets for each payment item
       for (const item of paymentRecord.paymentItems) {
+        // Calculate the amount per ticket for this ticket type
+        // This distributes the total amount (including platform fee) proportionally
+        const itemSubtotal = Number(item.totalPrice);
+        const itemPlatformFee = Math.round((itemSubtotal / subtotalAmount) * platformFee);
+        const itemTotalAmount = itemSubtotal + itemPlatformFee;
+        const amountPerTicket = itemTotalAmount / item.quantity;
+
         // Generate unique ticket data for each ticket in the quantity
         for (let i = 0; i < item.quantity; i++) {
+          const ticketNumber = `TKT-${Date.now()}-${Math.floor(Math.random() * 10000)}-${i}`;
+          const qrCodeData = `EVENT-${paymentRecord.eventId}-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+
           const ticketData = {
             userId: paymentRecord.userId,
-            eventId: paymentRecord.eventId as string, // We've already checked this is not null
+            eventId: paymentRecord.eventId as string,
             ticketTypeId: item.ticketTypeId,
-            ticketNumber: `TKT-${Date.now()}-${Math.floor(Math.random() * 10000)}-${i}`,
-            qrCodeData: `EVENT-${paymentRecord.eventId}-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
-            amountPaid: item.unitPrice,
+            paymentId: paymentRecord.id,
+            ticketNumber: ticketNumber,
+            qrCodeData: qrCodeData,
+            amountPaid: amountPerTicket, // Amount per ticket including platform fee
             paymentMethod: paymentRecord.paymentMethod,
             quantity: 1,
             purchaseDate: now,
             ticketStatus: 'ACTIVE' as const,
-            paymentId: paymentRecord.id
+            attendeeName: paymentRecord.user.name || null,
+            attendeeEmail: paymentRecord.user.email || null
           };
 
           await tx.ticket.create({
             data: ticketData
           });
         }
+
+        // Update ticket type sold count
+        await tx.ticketType.update({
+          where: { id: item.ticketTypeId },
+          data: { 
+            soldCount: { 
+              increment: item.quantity 
+            } 
+          }
+        });
       }
 
       // Calculate total tickets created
@@ -250,9 +219,17 @@ async function handleSuccessfulPayment(payment: PaymentEntity) {
         paymentId: paymentRecord.id,
         userId: paymentRecord.userId,
         eventId: paymentRecord.eventId,
-        amount: payment.amount / 100, // Convert to base unit
+        totalAmountPaid: totalAmountPaid,
+        platformFee: platformFee,
+        subtotalAmount: subtotalAmount,
         currency: payment.currency,
-        ticketCount: ticketCount.toString()
+        ticketCount: ticketCount,
+        ticketsCreated: paymentRecord.paymentItems.map(item => ({
+          ticketTypeId: item.ticketTypeId,
+          quantity: item.quantity,
+          unitPrice: item.unitPrice,
+          totalPrice: item.totalPrice
+        }))
       })
     })
 
@@ -266,191 +243,151 @@ async function handleSuccessfulPayment(payment: PaymentEntity) {
 // Handle refund event
 async function handleRefund(refund: RefundEntity) {
   try {
-    const { payment_id: razorpayPaymentId } = refund
-    const now = new Date()
+    const { payment_id: razorpayPaymentId, amount: refundAmount } = refund;
 
-    // Update payment status in database
-    await prisma.payment.updateMany({
+    // Find the payment record
+    const paymentRecord = await prisma.payment.findFirst({
       where: {
         razorpayPaymentId,
         paymentStatus: 'COMPLETED'
       },
-      data: {
-        paymentStatus: 'REFUNDED',
-        refundedAt: now,
-        updatedAt: now
-      }
-    })
-
-    // Get payment details for notification
-    const paymentDetails = await prisma.payment.findFirst({
-      where: {
-        razorpayPaymentId,
-      },
       include: {
-        user: {
-          select: {
-            email: true,
-            name: true,
-          },
-        },
-        event: {
-          select: {
-            title: true,
-            club: {
-              select: {
-                name: true,
-              },
-            },
-          },
-        },
-      },
-    })
+        tickets: true
+      }
+    });
 
-    if (paymentDetails) {
-      // Log the refund (email sending can be implemented separately)
-      console.log('Refund processed:', {
-        to: paymentDetails.user?.email || 'unknown@example.com',
-        userName: paymentDetails.user?.name || 'User',
-        eventName: paymentDetails.event?.title || 'Unknown Event',
-        clubName: paymentDetails.event?.club?.name || 'Unknown Club',
-        amount: refund.amount / 100, // Convert to base unit
-        currency: paymentDetails.currency,
-        paymentId: razorpayPaymentId,
-        refundStatus: refund.status,
-      })
+    if (!paymentRecord) {
+      throw new Error('Payment not found for refund');
     }
 
-    return { success: true, message: 'Payment marked as refunded' }
+    // Update payment status to refunded
+    await prisma.payment.update({
+      where: { id: paymentRecord.id },
+      data: {
+        paymentStatus: 'REFUNDED',
+        refundedAt: new Date(),
+        updatedAt: new Date()
+      }
+    });
+
+    // Update all tickets to cancelled status
+    await prisma.ticket.updateMany({
+      where: {
+        paymentId: paymentRecord.id
+      },
+      data: {
+        ticketStatus: 'CANCELLED',
+        updatedAt: new Date()
+      }
+    });
+
+    // Decrement sold count for ticket types
+    for (const ticket of paymentRecord.tickets) {
+      await prisma.ticketType.update({
+        where: { id: ticket.ticketTypeId },
+        data: {
+          soldCount: { decrement: 1 }
+        }
+      });
+    }
+
+    console.log('Refund processed successfully:', {
+      paymentId: paymentRecord.id,
+      refundAmount: refundAmount / 100,
+      ticketsCancelled: paymentRecord.tickets.length
+    });
+
+    return { success: true, message: 'Refund processed successfully' }
   } catch (error) {
     console.error('Error handling refund:', error)
     return { success: false, error: 'Failed to process refund' }
   }
 }
 
-// Verify the webhook signature
-function verifyWebhookSignature(
-  webhookBody: string,
-  signature: string,
-  secret: string
-): boolean {
-  try {
-    const expectedSignature = crypto
-      .createHmac("sha256", secret)
-      .update(webhookBody)
-      .digest("hex")
+// Verify Razorpay signature
+function verifySignature(payload: string, signature: string, secret: string): boolean {
+  const expectedSignature = crypto
+    .createHmac('sha256', secret)
+    .update(payload)
+    .digest('hex');
 
-    // Use timingSafeEqual to prevent timing attacks
-    return crypto.timingSafeEqual(
-      Buffer.from(signature),
-      Buffer.from(expectedSignature)
-    )
-  } catch (error) {
-    console.error('Error verifying webhook signature:', error)
-    return false
-  }
+  return crypto.timingSafeEqual(
+    Buffer.from(signature, 'hex'),
+    Buffer.from(expectedSignature, 'hex')
+  );
 }
 
 export async function POST(request: Request) {
-  // Handle CORS preflight
-  if (request.method === 'OPTIONS') {
-    return new NextResponse(null, {
-      status: 204,
-      headers: {
-        'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Methods': 'POST, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, x-razorpay-signature',
-      },
-    })
-  }
   try {
-    const WEBHOOK_SECRET = process.env.RAZORPAY_WEBHOOK_SECRET
-    if (!WEBHOOK_SECRET) {
-      console.error("RAZORPAY_WEBHOOK_SECRET is not set")
-      return NextResponse.json(
-        { error: "Server configuration error" },
-        { status: 500 }
-      )
-    }
-
-    // Get the raw body and headers
-    const payload = await request.text()
-    const headersList = await headers()
-    const signature = headersList.get("x-razorpay-signature")
+    const body = await request.text();
+    const signature = headers().get('x-razorpay-signature');
 
     if (!signature) {
-      return NextResponse.json(
-        { error: "Missing signature" },
-        { status: 400 }
-      )
+      console.error('Missing Razorpay signature');
+      return NextResponse.json({ error: 'Missing signature' }, { status: 400 });
     }
 
-    // Verify the webhook signature
-    const isSignatureValid = verifyWebhookSignature(payload, signature, WEBHOOK_SECRET)
-
-    if (!isSignatureValid) {
-      return NextResponse.json(
-        { error: "Invalid signature" },
-        { status: 400 }
-      )
+    // Verify webhook signature
+    const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
+    if (!webhookSecret) {
+      console.error('RAZORPAY_WEBHOOK_SECRET not configured');
+      return NextResponse.json({ error: 'Webhook secret not configured' }, { status: 500 });
     }
 
-    // Parse the webhook payload
-    const event: WebhookPayload = JSON.parse(payload)
-    const { event: eventType, payload: eventPayload } = event
+    if (!verifySignature(body, signature, webhookSecret)) {
+      console.error('Invalid webhook signature');
+      return NextResponse.json({ error: 'Invalid signature' }, { status: 400 });
+    }
 
-    console.log(`Received webhook event: ${eventType}`, eventPayload)
+    const payload: WebhookPayload = JSON.parse(body);
+    console.log('Received webhook event:', payload.event);
 
     // Handle different webhook events
-    try {
-      switch (eventType) {
-        case 'payment.failed':
-          if (eventPayload.payment) {
-            await handleFailedPayment(eventPayload.payment.entity)
+    switch (payload.event) {
+      case 'payment.captured':
+        if (payload.payload.payment?.entity) {
+          const result = await handleSuccessfulPayment(payload.payload.payment.entity);
+          if (result.success) {
+            return NextResponse.json({ success: true, message: result.message });
+          } else {
+            return NextResponse.json({ error: result.error }, { status: 400 });
           }
-          break
-        
-        case 'payment.captured':
-          if (eventPayload.payment) {
-            await handleSuccessfulPayment(eventPayload.payment.entity)
+        }
+        break;
+
+      case 'payment_link.paid':
+        if (payload.payload.payment_link?.entity?.payment) {
+          const result = await handleSuccessfulPayment(payload.payload.payment_link.entity.payment);
+          if (result.success) {
+            return NextResponse.json({ success: true, message: result.message });
+          } else {
+            return NextResponse.json({ error: result.error }, { status: 400 });
           }
-          break
-        
-        case 'payment_link.paid':
-          if (eventPayload.payment_link) {
-            await handleSuccessfulPayment(eventPayload.payment_link.entity.payment)
+        }
+        break;
+
+      case 'payment.refunded':
+        if (payload.payload.refund?.entity) {
+          const result = await handleRefund(payload.payload.refund.entity);
+          if (result.success) {
+            return NextResponse.json({ success: true, message: result.message });
+          } else {
+            return NextResponse.json({ error: result.error }, { status: 400 });
           }
-          break
-        
-        case 'refund.processed':
-          if (eventPayload.refund) {
-            await handleRefund(eventPayload.refund.entity)
-          }
-          break
-        
-        default:
-          console.log(`Unhandled event type: ${eventType}`)
-      }
-    } catch (error) {
-      console.error(`Error processing ${eventType} event:`, error)
-      // Don't fail the webhook, just log the error
+        }
+        break;
+
+      default:
+        console.log('Unhandled webhook event:', payload.event);
+        return NextResponse.json({ success: true, message: 'Event not handled' });
     }
 
-    return NextResponse.json(
-      { success: true },
-      {
-        headers: {
-          'Access-Control-Allow-Origin': '*',
-          'Access-Control-Allow-Methods': 'POST, OPTIONS',
-          'Access-Control-Allow-Headers': 'Content-Type, x-razorpay-signature',
-        },
-      }
-    )
+    return NextResponse.json({ success: true, message: 'Webhook processed' });
   } catch (error) {
-    console.error('Error processing webhook:', error)
+    console.error('Webhook processing error:', error);
     return NextResponse.json(
-      { error: 'Error processing webhook' },
+      { error: 'Internal server error' },
       { status: 500 }
-    )
+    );
   }
 }
