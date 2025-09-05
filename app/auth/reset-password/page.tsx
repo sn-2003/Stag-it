@@ -113,11 +113,11 @@ function ResetPasswordContent() {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <div className="text-center">
-          <h2 className="text-2xl font-bold text-red-600">Invalid or Expired Link</h2>
-          <p className="mt-2">The password reset link is invalid or has expired.</p>
+          <h2 className="text-2xl font-bold text-red-600 dark:text-red-400">Invalid or Expired Link</h2>
+          <p className="mt-2 text-gray-900 dark:text-gray-100">The password reset link is invalid or has expired.</p>
           <Link 
             href="/auth/forgot-password" 
-            className="mt-4 inline-block text-indigo-600 hover:text-indigo-500"
+            className="mt-4 inline-block text-indigo-600 hover:text-indigo-500 dark:text-indigo-400 dark:hover:text-indigo-300"
           >
             Request a new reset link
           </Link>
@@ -130,11 +130,11 @@ function ResetPasswordContent() {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <div className="text-center">
-          <h2 className="text-2xl font-bold text-green-600">Password Reset Successful!</h2>
-          <p className="mt-2">You will be redirected to the login page shortly.</p>
+          <h2 className="text-2xl font-bold text-green-600 dark:text-green-500">Password Reset Successful!</h2>
+          <p className="mt-2 text-white-900 dark:text-gray-100">You will be redirected to the login page shortly.</p>
           <Link 
             href="/auth/login" 
-            className="mt-4 inline-block text-indigo-600 hover:text-indigo-500"
+            className="mt-4 inline-block text-indigo-600 hover:text-indigo-500 dark:text-indigo-400 dark:hover:text-indigo-300"
           >
             Go to Login
           </Link>
@@ -147,10 +147,10 @@ function ResetPasswordContent() {
     <div className="flex min-h-screen flex-col items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
       <div className="w-full max-w-md space-y-8">
         <div className="text-center">
-          <h2 className="mt-6 text-3xl font-extrabold text-gray-900">
+          <h2 className="mt-6 text-3xl font-extrabold text-white-900">
             Reset your password
           </h2>
-          <p className="mt-2 text-sm text-gray-600">
+          <p className="mt-2 text-sm text-white-600">
             Enter your new password below.
           </p>
         </div>
@@ -170,7 +170,7 @@ function ResetPasswordContent() {
                 placeholder="New password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="relative block w-full appearance-none rounded-md border border-gray-300 px-3 py-2 text-gray-900 placeholder-gray-500 focus:z-10 focus:border-indigo-500 focus:outline-none focus:ring-indigo-500 sm:text-sm"
+                className="relative block w-full appearance-none rounded-md border border-gray-300 px-3 py-2 text-white placeholder-gray-400 bg-gray-800/50 backdrop-blur-sm focus:z-10 focus:border-indigo-500 focus:outline-none focus:ring-indigo-500 sm:text-sm"
               />
             </div>
             <div>
@@ -186,7 +186,7 @@ function ResetPasswordContent() {
                 placeholder="Confirm new password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                className="relative block w-full appearance-none rounded-md border border-gray-300 px-3 py-2 text-gray-900 placeholder-gray-500 focus:z-10 focus:border-indigo-500 focus:outline-none focus:ring-indigo-500 sm:text-sm"
+                className="relative block w-full appearance-none rounded-md border border-gray-300 px-3 py-2 text-white placeholder-gray-400 bg-gray-800/50 backdrop-blur-sm focus:z-10 focus:border-indigo-500 focus:outline-none focus:ring-indigo-500 sm:text-sm"
               />
             </div>
           </div>
@@ -195,7 +195,7 @@ function ResetPasswordContent() {
             <Button
               type="submit"
               disabled={isLoading}
-              className="group relative flex w-full justify-center rounded-md border border-transparent bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
+              className="group relative flex w-full justify-center rounded-md border border-transparent bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:bg-indigo-700 dark:hover:bg-indigo-600"
             >
               {isLoading ? 'Resetting...' : 'Reset Password'}
             </Button>
