@@ -91,21 +91,21 @@ export async function POST(request: NextRequest) {
             const ticketNumber = `TKT-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}-${i}`;
             const qrCodeData = `EVENT-${payment.eventId}-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
 
+            const ticketData: Prisma.TicketCreateInput = {
+              user: { connect: { id: payment.userId } },
+              event: { connect: { id: payment.eventId! } },
+              ticketType: { connect: { id: item.ticketTypeId } },
+              payment: { connect: { id: payment.id } },
+              ticketNumber: ticketNumber,
+              qrCodeData: qrCodeData,
+              amountPaid: amountPerTicket,
+              paymentMethod: payment.paymentMethod,
+              ticketStatus: "ACTIVE",
+              quantity: 1
+            };
+            
             const ticket = await tx.ticket.create({
-              data: {
-                userId: payment.userId,
-                eventId: payment.eventId!,
-                ticketTypeId: item.ticketTypeId,
-                payments: {
-                  connect: { id: payment.id }
-                },
-                ticketNumber: ticketNumber,
-                qrCodeData: qrCodeData,
-                amountPaid: amountPerTicket, // Amount per ticket including platform fee
-                paymentMethod: payment.paymentMethod,
-                ticketStatus: "ACTIVE",
-                quantity: 1
-              },
+              data: ticketData
             })
           }
 

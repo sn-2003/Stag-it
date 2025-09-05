@@ -205,7 +205,7 @@ model Ticket {
   attendeeName   String?      // Attendee name for this specific ticket
   attendeeEmail  String?      // Attendee email for this specific ticket
   createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
+  updatedAt      DateTime     @updatedAt @default(now())
 
   user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   event          Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)

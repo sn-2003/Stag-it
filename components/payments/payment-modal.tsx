@@ -67,13 +67,19 @@ export default function PaymentModal({
     setPaymentStep("processing")
 
     try {
+      if (!ticketType) {
+        throw new Error("Ticket type is required");
+      }
+
       // Create payment link
       const { paymentUrl } = await getPaymentLink({
-        amount: finalAmount,
         eventId: event.id,
         userId: userProfile.userId || userProfile.id,
-        ticketTypeId: ticketType?.id,
-        quantity,
+        tickets: [{
+          ticketTypeId: ticketType.id,
+          quantity,
+          price: ticketType.price
+        }],
         userProfile: {
           name: userProfile.fullName || "",
           email: userProfile.email || "",

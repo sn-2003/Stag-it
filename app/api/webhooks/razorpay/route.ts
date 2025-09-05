@@ -115,7 +115,7 @@ async function handleSuccessfulPayment(payment: PaymentEntity) {
           razorpayPaymentId,
           razorpayOrderId,
           paymentStatus: 'PENDING',
-          eventId: { not: null } // Ensure eventId is not null
+          eventId: { not: undefined } // Ensure eventId is not null
         },
         include: {
           paymentItems: true,
@@ -320,7 +320,8 @@ function verifySignature(payload: string, signature: string, secret: string): bo
 export async function POST(request: Request) {
   try {
     const body = await request.text();
-    const signature = headers().get('x-razorpay-signature');
+    const headersList = await headers();
+    const signature = headersList.get('x-razorpay-signature') || '';
 
     if (!signature) {
       console.error('Missing Razorpay signature');
