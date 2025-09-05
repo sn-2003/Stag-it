@@ -202,16 +202,16 @@ model Ticket {
   paymentMethod  String?
   quantity       Int          @default(1)
   usedAt         DateTime?
-  attendeeName   String?      @map("attendee_name")
-  attendeeEmail  String?      @map("attendee_email")
-  paymentId      String?      @map("payment_id")
-  createdAt      DateTime     @default(now()) @map("created_at")
-  updatedAt      DateTime     @updatedAt @map("updated_at")
+  attendeeName   String?      // Attendee name for this specific ticket
+  attendeeEmail  String?      // Attendee email for this specific ticket
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
 
   user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   event          Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
   ticketType     TicketType   @relation(fields: [ticketTypeId], references: [id], onDelete: Cascade)
-  payments       Payment[]    @relation("TicketToPayment")
+  paymentId      String?      @map("payment_id")
+  payment        Payment?     @relation("TicketToPayment", fields: [paymentId], references: [id], onDelete: SetNull)
 
   @@map("tickets")
 }
@@ -248,7 +248,7 @@ model Payment {
   user                  User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   event                 Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
   paymentItems          PaymentItem[]
-  tickets               Ticket[]
+  tickets               Ticket[]      @relation("TicketToPayment")
 
   @@map("payments")
 }

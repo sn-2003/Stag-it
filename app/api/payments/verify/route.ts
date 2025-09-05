@@ -91,23 +91,22 @@ export async function POST(request: NextRequest) {
             const ticketNumber = `TKT-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}-${i}`;
             const qrCodeData = `EVENT-${payment.eventId}-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
 
-            // Create the ticket with all required fields
-            await tx.ticket.create({
+            const ticket = await tx.ticket.create({
               data: {
                 userId: payment.userId,
                 eventId: payment.eventId!,
                 ticketTypeId: item.ticketTypeId,
+                payments: {
+                  connect: { id: payment.id }
+                },
                 ticketNumber: ticketNumber,
                 qrCodeData: qrCodeData,
                 amountPaid: amountPerTicket, // Amount per ticket including platform fee
                 paymentMethod: payment.paymentMethod,
                 ticketStatus: "ACTIVE",
-                quantity: 1,
-                payments: {
-                  connect: { id: payment.id }
-                }
+                quantity: 1
               },
-            });
+            })
           }
 
           // Update ticket type sold count
