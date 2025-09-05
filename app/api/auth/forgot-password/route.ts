@@ -61,7 +61,7 @@ export async function POST(request: Request) {
       
       try {
         const response = await resend.emails.send({
-          from: 'Stag-it <noreply@yourdomain.com>', // Update with your verified domain in Resend
+          from: 'Stag-it <noreply@stag-it.in>', // Update with your verified domain in Resend
           to: email,
           subject: 'Password Reset Request',
           html: `

@@ -335,7 +335,7 @@ export async function POST(request: Request) {
     }
     
     // Add callback URLs
-    const baseUrl = process.env.NEXTAUTH_URL || 'https://yourdomain.com';
+    const baseUrl = process.env.NEXTAUTH_URL || 'https://stag-it.in';
     params.append('callback_url', `${baseUrl}/api/payments/webhook`);
     params.append('redirect', 'true');
     
