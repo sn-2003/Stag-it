@@ -408,20 +408,7 @@ const EventRegistration = ({ event, userProfile, onClose, onSubmit }: EventRegis
                   />
                 </div>
                 
-                <div className="space-y-2 md:col-span-2">
-                  <Label htmlFor="special_requirements" className="text-gray-300">
-                    Special Requirements
-                  </Label>
-                  <Textarea
-                    id="special_requirements"
-                    value={formData.special_requirements}
-                    onChange={(e) => handleInputChange("special_requirements", e.target.value)}
-                    className="bg-white/10 border-purple-500/50 text-white"
-                    placeholder="Any dietary restrictions, accessibility needs, etc."
-                    rows={3}
-                    disabled={isLoading}
-                  />
-                </div>
+                
               </div>
             </div>
 

@@ -647,7 +647,7 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
                 <span>{formatTime(event.startTime)}</span>
               </div>
               <div className="flex items-center gap-2">
-                <DollarSign className="w-4 h-4" />
+                
                 <span className="text-green-400 font-semibold">
                   {event.ticketTypes && event.ticketTypes.length > 0 
                     ? `From ₹${Math.min(...event.ticketTypes.map(tt => tt.price))}`
@@ -787,19 +787,13 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
                             )}
                           </div>
                           <div className="mt-3">
-                            {ticketType.maxQuantity && ticketType.soldCount >= ticketType.maxQuantity ? (
-                              <Button disabled className="w-full bg-gray-600 cursor-not-allowed">
-                                Sold Out
-                              </Button>
-                            ) : (
-                              <Button 
-                                onClick={() => handleBuyClick(ticketType.id)}
-                                className="w-full bg-gradient-to-r from-purple-500 to-pink-600 hover:from-purple-600 hover:to-pink-700 text-white transition-all duration-300 transform hover:scale-105"
-                              >
-                                Buy Now
-                              </Button>
-                            )}
-                          </div>
+  {ticketType.maxQuantity && ticketType.soldCount >= ticketType.maxQuantity && (
+    <Button disabled className="w-full bg-gray-600 cursor-not-allowed">
+      Sold Out
+    </Button>
+  )}
+</div>
+
                         </div>
                       ))}
                     </div>
