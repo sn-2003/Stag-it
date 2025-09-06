@@ -184,162 +184,170 @@ export default async function ClubDetailsPage({ params }: { params: { id: string
           </div>
         </Card>
 
-        {/* Content */}
-        {/* Gallery Section */}
-        <section className="mt-12">
-          
-          <GallerySection 
-            images={galleryImages.map(img => ({
-              ...img,
-              createdAt: img.createdAt.toISOString(),
-              updatedAt: img.updatedAt.toISOString()
-            }))} 
-            clubId={club.id} 
-            isOwner={isOwner} 
-          />
-        </section>
+        {/* Main Content */}
+        <div className="mt-12 space-y-8">
+          {/* Top Section: About and Venue Info - Side by Side on Desktop */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {/* About Section - Full width on mobile, 2/3 on desktop */}
+            <div className="lg:col-span-2">
+              <Card className="bg-black/40 border-white/10 backdrop-blur-xl rounded-3xl overflow-hidden h-full">
+                <CardHeader className="pb-2">
+                  <CardTitle className="flex items-center gap-2 text-white">About</CardTitle>
+                </CardHeader>
+                <CardContent className="pt-0">
+                  {club.description ? (
+                    <p className="text-gray-300 leading-relaxed whitespace-pre-line">{club.description}</p>
+                  ) : (
+                    <p className="text-gray-400 italic">No description available.</p>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-8">
-          {/* Left: About + Events */}
-          <div className="lg:col-span-2 space-y-6">
-            <Card className="bg-black/40 border-white/10 backdrop-blur-xl rounded-3xl overflow-hidden">
-              <CardHeader className="pb-2">
-                <CardTitle className="flex items-center gap-2 text-white">About</CardTitle>
-              </CardHeader>
-              <CardContent className="pt-0">
-                {club.description ? (
-                  <p className="text-gray-300 leading-relaxed whitespace-pre-line">{club.description}</p>
-                ) : (
-                  <p className="text-gray-400 italic">No description available.</p>
-                )}
-              </CardContent>
-            </Card>
-
-            <Card className="bg-black/40 border-white/10 backdrop-blur-xl rounded-3xl overflow-hidden">
-              <CardHeader className="pb-2 flex items-center justify-between">
-                <CardTitle className="text-white">Upcoming Events</CardTitle>
-                <Link href={`/events?club=${club.id}`}>
-                  <Button variant="outline" size="sm" className="border-purple-500/50 text-purple-300 hover:bg-purple-500/10 hover:border-purple-400 bg-transparent rounded-xl">
-                    View All
-                  </Button>
-                </Link>
-              </CardHeader>
-              <CardContent>
-                {club.events.length > 0 ? (
-                  <div className="grid sm:grid-cols-2 gap-4">
-                    {club.events.map((event: {
-                      id: string;
-                      title: string;
-                      imageUrl: string | null;
-                      eventDate: string | Date;
-                      startTime: string;
-                      club: {
-                        name: string;
-                      };
-                    }) => (
-                      <Link key={event.id} href={`/events/${event.id}`} className="group">
-                        <Card className="group bg-black/40 border-white/10 backdrop-blur-xl rounded-2xl overflow-hidden hover:bg-black/60 transition-all duration-500 hover:scale-105 hover:shadow-2xl hover:shadow-purple-500/25">
-                          <div className="relative h-40 bg-gradient-to-br from-purple-500/20 to-pink-500/20 overflow-hidden">
-                            {event.imageUrl && typeof event.imageUrl === 'string' ? (
-                              <Image src={event.imageUrl} alt={event.title} fill className="object-cover group-hover:scale-110 transition-transform duration-700" />
-                            ) : (
-                              <div className="flex items-center justify-center h-full">
-                                <Calendar className="w-12 h-12 text-purple-400/50" />
-                              </div>
-                            )}
-                            <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
-                            <div className="absolute bottom-3 left-3 right-3">
-                              <h3 className="text-white font-semibold group-hover:text-purple-300 transition-colors text-lg line-clamp-1">{event.title}</h3>
-                              <div className="mt-1 flex items-center gap-2 text-xs text-gray-300">
-                                <Calendar className="w-3 h-3" />
-                                <span>{new Date(event.eventDate).toLocaleDateString()}</span>
-                                <span>•</span>
-                                <span>{event.startTime}</span>
-                              </div>
-                            </div>
-                          </div>
-                          <CardContent className="p-4 flex items-center justify-between">
-                            <div className="flex items-center gap-2 text-sm text-gray-300">
-                              {event.club.name}
-                            </div>
-                            <Button size="sm" className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white rounded-lg">
-                              View
-                            </Button>
-                          </CardContent>
-                        </Card>
-                      </Link>
-                    ))}
+            {/* Venue Information - Full width on mobile, 1/3 on desktop */}
+            <div>
+              <Card className="bg-black/40 border-white/10 backdrop-blur-xl rounded-3xl overflow-hidden h-full">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-white">Venue Information</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="flex items-start gap-3">
+                    <MapPin className="w-4 h-4 text-purple-300 mt-1 flex-shrink-0" />
+                    <div>
+                      <p className="text-gray-300">{club.address}</p>
+                      {(clubWithMapLink.mapLink || club.address) && (
+                        <a 
+                          href={clubWithMapLink.mapLink || `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(club.address)}`} 
+                          target="_blank" 
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-blue-400 hover:text-blue-300 mt-1 text-sm"
+                        >
+                          <Map className="w-3.5 h-3.5" />
+                          <span>{clubWithMapLink.mapLink ? 'View on Map' : 'Get Directions'}</span>
+                        </a>
+                      )}
+                    </div>
                   </div>
-                ) : (
-                  <div className="text-center py-10">
-                    <Calendar className="w-8 h-8 mx-auto text-gray-500 mb-2" />
-                    <p className="text-gray-400">No upcoming events scheduled</p>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+                  {club.phone && (
+                    <a href={`tel:${club.phone}`} className="flex items-center gap-3 text-gray-300 hover:text-white transition-colors">
+                      <Phone className="w-4 h-4 text-purple-300" />
+                      <span>{club.phone}</span>
+                    </a>
+                  )}
+                  {club.email && (
+                    <a href={`mailto:${club.email}`} className="flex items-center gap-3 text-gray-300 hover:text-white transition-colors">
+                      <Mail className="w-4 h-4 text-purple-300" />
+                      <span>{club.email}</span>
+                    </a>
+                  )}
+                  {club.websiteUrl && (
+                    <a
+                      href={club.websiteUrl.startsWith('http') ? club.websiteUrl : `https://${club.websiteUrl}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-3 text-gray-300 hover:text-white transition-colors"
+                    >
+                      <Globe className="w-4 h-4 text-purple-300" />
+                      <span>{club.websiteUrl.replace(/^https?:\/\//, '')}</span>
+                    </a>
+                  )}
+                  {club.instagramHandle && (
+                    <a
+                      href={`https://instagram.com/${club.instagramHandle.replace('@', '')}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-3 text-gray-300 hover:text-white transition-colors"
+                    >
+                      <Instagram className="w-4 h-4 text-pink-300" />
+                      <span>@{club.instagramHandle.replace('@', '')}</span>
+                    </a>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
           </div>
 
-          {/* Right: Contact/Info */}
-          <div className="space-y-6">
-            <Card className="bg-black/40 border-white/10 backdrop-blur-xl rounded-3xl overflow-hidden">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-white">Venue Information</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="flex items-start gap-3">
-                  <MapPin className="w-4 h-4 text-purple-300 mt-1 flex-shrink-0" />
-                  <div>
-                    <p className="text-gray-300">{club.address}</p>
-                    {(clubWithMapLink.mapLink || club.address) && (
-                      <a 
-                        href={clubWithMapLink.mapLink || `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(club.address)}`} 
-                        target="_blank" 
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-blue-400 hover:text-blue-300 mt-1 text-sm"
-                      >
-                        <Map className="w-3.5 h-3.5" />
-                        <span>{clubWithMapLink.mapLink ? 'View on Map' : 'Get Directions'}</span>
-                      </a>
-                    )}
-                  </div>
-                </div>
-                {club.phone && (
-                  <a href={`tel:${club.phone}`} className="flex items-center gap-3 text-gray-300 hover:text-white transition-colors">
-                    <Phone className="w-4 h-4 text-purple-300" />
-                    <span>{club.phone}</span>
-                  </a>
-                )}
-                {club.email && (
-                  <a href={`mailto:${club.email}`} className="flex items-center gap-3 text-gray-300 hover:text-white transition-colors">
-                    <Mail className="w-4 h-4 text-purple-300" />
-                    <span>{club.email}</span>
-                  </a>
-                )}
-                {club.websiteUrl && (
-                  <a
-                    href={club.websiteUrl.startsWith('http') ? club.websiteUrl : `https://${club.websiteUrl}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-3 text-gray-300 hover:text-white transition-colors"
-                  >
-                    <Globe className="w-4 h-4 text-purple-300" />
-                    <span>{club.websiteUrl.replace(/^https?:\/\//, '')}</span>
-                  </a>
-                )}
-                {club.instagramHandle && (
-                  <a
-                    href={`https://instagram.com/${club.instagramHandle.replace('@', '')}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-3 text-gray-300 hover:text-white transition-colors"
-                  >
-                    <Instagram className="w-4 h-4 text-pink-300" />
-                    <span>@{club.instagramHandle.replace('@', '')}</span>
-                  </a>
-                )}
-              </CardContent>
-            </Card>
+          {/* Bottom Section: Gallery and Upcoming Events - Side by Side on Desktop */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Gallery Section */}
+            <div>
+              <GallerySection 
+                images={galleryImages.map(img => ({
+                  ...img,
+                  createdAt: img.createdAt.toISOString(),
+                  updatedAt: img.updatedAt.toISOString()
+                }))} 
+                clubId={club.id} 
+                isOwner={isOwner} 
+              />
+            </div>
+
+            {/* Upcoming Events */}
+            <div>
+              <Card className="bg-black/40 border-white/10 backdrop-blur-xl rounded-3xl overflow-hidden h-full">
+                <CardHeader className="pb-2 flex items-center justify-between">
+                  <CardTitle className="text-white">Upcoming Events</CardTitle>
+                  <Link href={`/events?club=${club.id}`}>
+                    <Button variant="outline" size="sm" className="border-purple-500/50 text-purple-300 hover:bg-purple-500/10 hover:border-purple-400 bg-transparent rounded-xl">
+                      View All
+                    </Button>
+                  </Link>
+                </CardHeader>
+                <CardContent>
+                  {club.events.length > 0 ? (
+                    <div className="grid gap-4">
+                      {club.events.map((event: {
+                        id: string;
+                        title: string;
+                        imageUrl: string | null;
+                        eventDate: string | Date;
+                        startTime: string;
+                        club: {
+                          name: string;
+                        };
+                      }) => (
+                        <Link key={event.id} href={`/events/${event.id}`} className="group">
+                          <Card className="group bg-black/40 border-white/10 backdrop-blur-xl rounded-2xl overflow-hidden hover:bg-black/60 transition-all duration-500 hover:scale-105 hover:shadow-2xl hover:shadow-purple-500/25">
+                            <div className="relative h-40 bg-gradient-to-br from-purple-500/20 to-pink-500/20 overflow-hidden">
+                              {event.imageUrl && typeof event.imageUrl === 'string' ? (
+                                <Image src={event.imageUrl} alt={event.title} fill className="object-cover group-hover:scale-110 transition-transform duration-700" />
+                              ) : (
+                                <div className="flex items-center justify-center h-full">
+                                  <Calendar className="w-12 h-12 text-purple-400/50" />
+                                </div>
+                              )}
+                              <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
+                              <div className="absolute bottom-3 left-3 right-3">
+                                <h3 className="text-white font-semibold group-hover:text-purple-300 transition-colors text-lg line-clamp-1">{event.title}</h3>
+                                <div className="mt-1 flex items-center gap-2 text-xs text-gray-300">
+                                  <Calendar className="w-3 h-3" />
+                                  <span>{new Date(event.eventDate).toLocaleDateString()}</span>
+                                  <span>•</span>
+                                  <span>{event.startTime}</span>
+                                </div>
+                              </div>
+                            </div>
+                            <CardContent className="p-4 flex items-center justify-between">
+                              <div className="flex items-center gap-2 text-sm text-gray-300">
+                                {event.club.name}
+                              </div>
+                              <Button size="sm" className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white rounded-lg">
+                                View
+                              </Button>
+                            </CardContent>
+                          </Card>
+                        </Link>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-center py-10">
+                      <Calendar className="w-8 h-8 mx-auto text-gray-500 mb-2" />
+                      <p className="text-gray-400">No upcoming events scheduled</p>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
           </div>
         </div>
       </div>
