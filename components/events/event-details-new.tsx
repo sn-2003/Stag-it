@@ -525,8 +525,19 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
     })
   }
 
-  const isEventPast = new Date(event.eventDate) < new Date()
-  const isEventToday = new Date(event.eventDate).toDateString() === new Date().toDateString()
+  // Create a new date object that combines the event date with its start time
+  const getEventDateTime = () => {
+    const eventDate = new Date(event.eventDate);
+    const [hours, minutes] = event.startTime.toString().split(':').map(Number);
+    eventDate.setHours(hours, minutes, 0, 0);
+    return eventDate;
+  };
+
+  const eventDateTime = getEventDateTime();
+  const currentDateTime = new Date();
+  
+  const isEventPast = eventDateTime < currentDateTime;
+  const isEventToday = new Date(event.eventDate).toDateString() === currentDateTime.toDateString()
 
   const containerClasses = "min-h-screen bg-gradient-to-br from-slate-950 via-black to-slate-900 text-white";
   const contentWrapperClasses = "relative z-10 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8";
