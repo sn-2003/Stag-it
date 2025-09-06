@@ -18,6 +18,7 @@ interface Club {
   description: string
   address: string
   location: string
+  mapLink?: string
   phone: string
   email: string
   websiteUrl?: string
@@ -43,6 +44,7 @@ export function ClubProfile({ club }: ClubProfileProps) {
     description: club.description,
     address: club.address,
     location: club.location,
+    mapLink: club.mapLink || "",
     phone: club.phone,
     email: club.email,
     websiteUrl: club.websiteUrl || "",
@@ -104,7 +106,7 @@ export function ClubProfile({ club }: ClubProfileProps) {
       const capacity = formData.capacity ? parseInt(formData.capacity) || 0 : 0
       
       const response = await fetch(`/api/club/${club.id}`, {
-        method: "PUT",
+        method: "PATCH",
         headers: {
           "Content-Type": "application/json",
         },
@@ -277,6 +279,22 @@ export function ClubProfile({ club }: ClubProfileProps) {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="mapLink">Map Link</Label>
+                  <div className="relative">
+                    <MapPin className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+                    <Input
+                      id="mapLink"
+                      type="url"
+                      name="mapLink"
+                      value={formData.mapLink}
+                      onChange={handleChange}
+                      placeholder="https://maps.app.goo.gl/..."
+                      className="pl-10"
+                    />
+                  </div>
+                  <p className="mt-1 text-xs text-gray-500">Paste a Google Maps link for precise directions</p>
+                </div>
                 <div className="space-y-2">
                   <Label htmlFor="phone">Phone</Label>
                   <Input

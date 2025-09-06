@@ -30,7 +30,8 @@ import {
   Sparkles,
   Crown,
   Shield,
-  CreditCard
+  CreditCard,
+  Image as ImageIcon
 } from "lucide-react"
 import { EventManagement } from "./event-management"
 import { ClubProfile } from "./club-profile"
@@ -241,6 +242,14 @@ export function ClubDashboard({ club }: ClubDashboardProps) {
               >
                 <Settings className="h-4 w-4 mr-2" />
                 Club Settings
+              </Button>
+              <Button
+                onClick={() => window.location.href = `/club/dashboard/${club.id}/gallery`}
+                variant="outline"
+                className="border-purple-500/50 text-purple-400 hover:bg-purple-500/10 hover:border-purple-400 bg-transparent rounded-xl px-6 py-3 backdrop-blur-sm transition-all duration-300 hover:scale-105"
+              >
+                <ImageIcon className="h-4 w-4 mr-2" />
+                Gallery
               </Button>
               <Button 
                 onClick={() => setShowCreateModal(true)}

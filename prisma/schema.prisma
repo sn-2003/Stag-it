@@ -90,6 +90,7 @@ model Club {
   logoUrl              String?
   coverImageUrl        String?
   menuPdfUrl           String?
+  mapLink              String?           @map("map_link")
   musicGenres          String[]
   dressCode            String?
   ageRestriction       Int               @default(18)
@@ -115,6 +116,7 @@ model Club {
 
   owner                User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   events               Event[]
+  galleryImages        ClubGalleryImage[]
 
   @@map("clubs")
 }
@@ -283,6 +285,21 @@ model UserPreference {
   user                    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("user_preferences")
+}
+
+model ClubGalleryImage {
+  id          String   @id @default(cuid())
+  clubId      String
+  imageUrl    String
+  caption     String?
+  isFeatured  Boolean  @default(false)
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  club        Club     @relation(fields: [clubId], references: [id], onDelete: Cascade)
+
+  @@map("club_gallery_images")
 }
 
 model Waitlist {

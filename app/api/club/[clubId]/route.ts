@@ -7,6 +7,20 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: { clubId: string } }
 ) {
+  return handleClubUpdate(request, params.clubId);
+}
+
+export async function PATCH(
+  request: NextRequest,
+  { params }: { params: { clubId: string } }
+) {
+  return handleClubUpdate(request, params.clubId);
+}
+
+async function handleClubUpdate(
+  request: NextRequest,
+  clubId: string
+) {
   try {
     const session = await getServerSession(authOptions)
 
@@ -17,7 +31,7 @@ export async function PUT(
     // Verify club ownership
     const club = await prisma.club.findFirst({
       where: {
-        id: params.clubId,
+        id: clubId,
         ownerId: session.user.id
       }
     })
@@ -29,7 +43,7 @@ export async function PUT(
     const updateData = await request.json()
 
     const updatedClub = await prisma.club.update({
-      where: { id: params.clubId },
+      where: { id: clubId },
       data: updateData
     })
 
