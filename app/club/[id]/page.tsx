@@ -27,7 +27,7 @@ interface ClubWithEvents extends Club {
   _count: {
     events: number;
   };
-  mapLink?: string;
+  mapLink: string | null;
 }
 
 export default async function ClubDetailsPage({ params }: { params: { id: string } }) {
@@ -253,13 +253,18 @@ export default async function ClubDetailsPage({ params }: { params: { id: string
                   )}
                   {club.instagramHandle && (
                     <a
-                      href={`https://instagram.com/${club.instagramHandle.replace('@', '')}`}
+                      href={club.instagramHandle.startsWith('http') ? club.instagramHandle : `https://instagram.com/${club.instagramHandle.replace('@', '')}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex items-center gap-3 text-gray-300 hover:text-white transition-colors"
+                      className="flex items-center gap-3 text-gray-300 hover:text-white transition-colors group"
+                      title={club.instagramHandle.startsWith('@') ? club.instagramHandle : `@${club.instagramHandle.replace(/^.*\//, '').replace('@', '')}`}
                     >
-                      <Instagram className="w-4 h-4 text-pink-300" />
-                      <span>@{club.instagramHandle.replace('@', '')}</span>
+                      <Instagram className="w-4 h-4 text-pink-300 flex-shrink-0" />
+                      <span className="text-pink-400">
+                        {club.instagramHandle.includes('instagram.com/') 
+                          ? club.instagramHandle.split('instagram.com/')[1].split('/')[0].split('?')[0].replace('@', '') 
+                          : club.instagramHandle.replace('@', '')}
+                      </span>
                     </a>
                   )}
                 </CardContent>
