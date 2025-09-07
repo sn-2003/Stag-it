@@ -199,23 +199,14 @@ export default async function DashboardPage({ searchParams }: PageProps) {
       websiteUrl: true,
       instagramHandle: true,
       licenseNumber: true,
-      _count: {
-        select: {
-          events: {
-            where: {
-              status: 'PUBLISHED',
-              eventDate: {
-                gte: new Date()
-              }
-            }
-          }
-        }
-      }
+      ownerId: true,
+      verificationStatus: true,
+      createdAt: true,
+      updatedAt: true,
     },
-    take: 6,
     orderBy: {
-      createdAt: 'desc'
-    }
+      createdAt: 'desc',
+    },
   }
 
   // Apply location filter to clubs query
