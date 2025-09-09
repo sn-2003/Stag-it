@@ -204,7 +204,7 @@ export default function EventsListing({
           return a.title.localeCompare(b.title)
         case "date":
         default:
-          return new Date(a.eventDate).getTime() - new Date(b.eventDate).getTime()
+          return new Date(b.eventDate).getTime() - new Date(a.eventDate).getTime()
       }
     })
   }
