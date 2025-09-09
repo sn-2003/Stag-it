@@ -31,8 +31,8 @@ export default function TermsAndConditions() {
                 <p className="font-medium text-foreground/90">Company Information:</p>
                 <p className="mt-2 text-foreground/80">
                   Stag It<br />
-                  Bagru, Jaipur<br />
-                  Rajasthan 303007, India<br />
+                  Charoda, Bhilai<br />
+                  Chhatisgarh 490025, India<br />
                   Email: nikhil24112003@gmail.com<br />
                   Phone: +91 7999121826
                 </p>
@@ -189,7 +189,7 @@ export default function TermsAndConditions() {
               <div id="law" className="mt-12">
                 <h2 className="text-2xl font-semibold mb-4">10. Governing Law</h2>
                 <p className="text-foreground/90">
-                  These Legal Terms and your use of the Services are governed by and construed in accordance with the laws of India. You agree to submit to the exclusive jurisdiction of the courts located in Jaipur, Rajasthan for the resolution of any disputes.
+                  These Legal Terms and your use of the Services are governed by and construed in accordance with the laws of India. You agree to submit to the exclusive jurisdiction of the courts located in India for the resolution of any disputes.
                 </p>
               </div>
 
@@ -201,7 +201,7 @@ export default function TermsAndConditions() {
                 </p>
                 <ol className="list-decimal pl-6 mt-2 space-y-2">
                   <li><strong>Informal Negotiations:</strong> The parties agree to first attempt to resolve any dispute, claim, or controversy arising out of or relating to these Legal Terms by informal negotiations between the parties.</li>
-                  <li><strong>Binding Arbitration:</strong> If the parties are unable to resolve the dispute through informal negotiations, the dispute shall be finally and exclusively resolved by binding arbitration in Jaipur, Rajasthan, under the Arbitration and Conciliation Act, 1996.</li>
+                  <li><strong>Binding Arbitration:</strong> If the parties are unable to resolve the dispute through informal negotiations, the dispute shall be finally and exclusively resolved by binding arbitration in India, under the Arbitration and Conciliation Act, 1996.</li>
                   <li><strong>Restrictions:</strong> The parties agree that any arbitration shall be limited to the dispute between the parties individually. There is no right or authority for any dispute to be brought in a purported representative capacity.</li>
                   <li><strong>Exceptions to Informal Negotiations and Arbitration:</strong> The parties agree that the following disputes are not subject to the above provisions concerning informal negotiations and binding arbitration: (a) any disputes seeking to enforce or protect intellectual property rights, and (b) any claim for injunctive relief.</li>
                 </ol>
@@ -249,8 +249,8 @@ export default function TermsAndConditions() {
                 <div className="mt-4 p-4 bg-muted/30 rounded-lg">
                   <p className="font-medium">Stag It</p>
                   <p className="mt-2">
-                    Bagru, Jaipur<br />
-                    Rajasthan 303007<br />
+                    Charoda, Bhilai<br />
+                    Chhattisgarh 490025<br />
                     India
                   </p>
                   <p className="mt-2">
