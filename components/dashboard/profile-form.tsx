@@ -1,31 +1,49 @@
 "use client"
 
 import type React from "react"
-
-import { useState } from "react"
+import { useState, useEffect } from "react"
+import { useRouter } from "next/navigation"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
-import { User, Camera, Save, ArrowLeft, Settings, Music, Heart } from "lucide-react"
+import { toast } from "sonner"
+import { User, Camera, Save, ArrowLeft, Settings, Music, Heart, Loader2 } from "lucide-react"
 import Link from "next/link"
 import Image from "next/image"
 
 interface ProfileFormProps {
-  user: any
-  profile: any
-  preferences: any
+  user: {
+    id: string
+    name?: string | null
+    email?: string | null
+    image?: string | null
+  }
+  profile: {
+    fullName?: string
+    phone?: string | null
+    dateOfBirth?: string | null
+    gender?: 'MALE' | 'FEMALE' | 'OTHER' | null
+    location?: string | null
+    bio?: string | null
+    interests?: string[]
+  }
+  preferences: {
+    preferredMusicGenres?: string[]
+    preferredEventTypes?: string[]
+    maxTicketPrice?: number
+    preferredLocations?: string[]
+  } | null
 }
 
 export default function ProfileForm({ user, profile, preferences }: ProfileFormProps) {
+  const router = useRouter()
   const [isLoading, setIsLoading] = useState(false)
-  const [error, setError] = useState("")
-  const [success, setSuccess] = useState("")
   const [formData, setFormData] = useState({
     fullName: profile?.fullName || "",
     phone: profile?.phone || "",
-    dateOfBirth: profile?.dateOfBirth || "",
+    dateOfBirth: profile?.dateOfBirth?.split('T')[0] || "", // Format date for input[type="date"]
     gender: profile?.gender || "",
     location: profile?.location || "",
     bio: profile?.bio || "",
@@ -38,6 +56,25 @@ export default function ProfileForm({ user, profile, preferences }: ProfileFormP
     maxTicketPrice: preferences?.maxTicketPrice || 2000,
     preferredLocations: preferences?.preferredLocations || [],
   })
+
+  // Reset form when profile data changes
+  useEffect(() => {
+    setFormData({
+      fullName: profile?.fullName || "",
+      phone: profile?.phone || "",
+      dateOfBirth: profile?.dateOfBirth?.split('T')[0] || "",
+      gender: profile?.gender || "",
+      location: profile?.location || "",
+      bio: profile?.bio || "",
+      interests: profile?.interests || [],
+    })
+    setPreferencesData({
+      preferredMusicGenres: preferences?.preferredMusicGenres || [],
+      preferredEventTypes: preferences?.preferredEventTypes || [],
+      maxTicketPrice: preferences?.maxTicketPrice || 2000,
+      preferredLocations: preferences?.preferredLocations || [],
+    })
+  }, [profile, preferences])
 
   const musicGenres = [
     "Hip-Hop",
@@ -81,8 +118,6 @@ export default function ProfileForm({ user, profile, preferences }: ProfileFormP
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setIsLoading(true)
-    setError("")
-    setSuccess("")
 
     try {
       const response = await fetch("/api/user/profile", {
@@ -91,20 +126,30 @@ export default function ProfileForm({ user, profile, preferences }: ProfileFormP
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          profile: formData,
+          profile: {
+            ...formData,
+            // Ensure empty strings are converted to null for optional fields
+            phone: formData.phone || null,
+            location: formData.location || null,
+            bio: formData.bio || null,
+          },
           preferences: preferencesData,
         }),
       })
 
-      if (response.ok) {
-        setSuccess("Profile updated successfully!")
-      } else {
-        const data = await response.json()
+      const data = await response.json()
+
+      if (!response.ok) {
         throw new Error(data.error || "Failed to update profile")
       }
+
+      toast.success("Profile updated successfully!")
+      
+      // Refresh the page to get the latest data
+      router.refresh()
     } catch (error) {
       console.error("Error updating profile:", error)
-      setError(error instanceof Error ? error.message : "Failed to update profile")
+      toast.error(error instanceof Error ? error.message : "Failed to update profile")
     } finally {
       setIsLoading(false)
     }
@@ -137,25 +182,14 @@ export default function ProfileForm({ user, profile, preferences }: ProfileFormP
               Basic Information
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4">
-            {error && (
-              <div className="bg-red-500/10 border border-red-500/50 text-red-400 px-4 py-3 rounded-lg">
-                {error}
-              </div>
-            )}
-            
-            {success && (
-              <div className="bg-green-500/10 border border-green-500/50 text-green-400 px-4 py-3 rounded-lg">
-                {success}
-              </div>
-            )}
-
-            <div className="flex items-center gap-6 mb-6">
+          <CardContent className="space-y-6">
+            {/* Profile Picture */}
+            <div className="flex items-center gap-6">
               <div className="relative">
                 <div className="w-20 h-20 bg-gradient-to-br from-pink-500/20 to-purple-500/20 rounded-full flex items-center justify-center">
-                  {profile?.profile_image_url ? (
+                  {user?.image ? (
                     <Image
-                      src={profile.profile_image_url || "/placeholder.svg"}
+                      src={user.image}
                       alt="Profile"
                       width={80}
                       height={80}
@@ -179,10 +213,11 @@ export default function ProfileForm({ user, profile, preferences }: ProfileFormP
               </div>
             </div>
 
+            {/* Form Fields */}
             <div className="grid md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="fullName" className="text-gray-300">
-                  Full Name
+                  Full Name *
                 </Label>
                 <Input
                   id="fullName"
@@ -190,20 +225,26 @@ export default function ProfileForm({ user, profile, preferences }: ProfileFormP
                   onChange={(e) => handleInputChange("fullName", e.target.value)}
                   className="bg-white/10 border-purple-500/50 text-white"
                   placeholder="Enter your full name"
+                  required
+                  minLength={2}
+                  maxLength={100}
                 />
               </div>
+
               <div className="space-y-2">
                 <Label htmlFor="phone" className="text-gray-300">
                   Phone Number
                 </Label>
                 <Input
                   id="phone"
+                  type="tel"
                   value={formData.phone}
                   onChange={(e) => handleInputChange("phone", e.target.value)}
                   className="bg-white/10 border-purple-500/50 text-white"
-                  placeholder="+91 9876543210"
+                  placeholder="+91 1234567890"
                 />
               </div>
+
               <div className="space-y-2">
                 <Label htmlFor="dateOfBirth" className="text-gray-300">
                   Date of Birth
@@ -214,8 +255,10 @@ export default function ProfileForm({ user, profile, preferences }: ProfileFormP
                   value={formData.dateOfBirth}
                   onChange={(e) => handleInputChange("dateOfBirth", e.target.value)}
                   className="bg-white/10 border-purple-500/50 text-white"
+                  max={new Date().toISOString().split('T')[0]}
                 />
               </div>
+
               <div className="space-y-2">
                 <Label htmlFor="gender" className="text-gray-300">
                   Gender
@@ -227,11 +270,12 @@ export default function ProfileForm({ user, profile, preferences }: ProfileFormP
                   className="w-full h-10 px-3 bg-white/10 border border-purple-500/50 text-white rounded-md focus:border-pink-400 focus:ring-2 focus:ring-pink-400/20"
                 >
                   <option value="">Select gender</option>
-                  <option value="male">Male</option>
-                  <option value="female">Female</option>
-                  <option value="other">Other</option>
+                  <option value="MALE">Male</option>
+                  <option value="FEMALE">Female</option>
+                  <option value="OTHER">Other</option>
                 </select>
               </div>
+
               <div className="space-y-2 md:col-span-2">
                 <Label htmlFor="location" className="text-gray-300">
                   Location
@@ -244,6 +288,7 @@ export default function ProfileForm({ user, profile, preferences }: ProfileFormP
                   placeholder="City, State"
                 />
               </div>
+
               <div className="space-y-2 md:col-span-2">
                 <Label htmlFor="bio" className="text-gray-300">
                   Bio
@@ -258,6 +303,7 @@ export default function ProfileForm({ user, profile, preferences }: ProfileFormP
                 />
               </div>
             </div>
+
           </CardContent>
         </Card>
 
@@ -355,12 +401,12 @@ export default function ProfileForm({ user, profile, preferences }: ProfileFormP
         <div className="flex justify-end">
           <Button
             type="submit"
+            className="bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-700 hover:to-purple-700 text-white"
             disabled={isLoading}
-            className="bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white px-8 py-3 transition-all duration-300 transform hover:scale-105"
           >
             {isLoading ? (
               <>
-                <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin mr-2" />
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                 Saving...
               </>
             ) : (

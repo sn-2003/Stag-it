@@ -13,30 +13,51 @@ export default async function ProfilePage() {
 
   // Get user profile using email from session
   if (!session.user.email) {
-    redirect("/auth/login");
-  }
-
-  const profile = await prisma.user.findUnique({
-    where: { email: session.user.email },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      image: true,
-      isClubOwner: true,
-      createdAt: true,
-      updatedAt: true
-    }
-  })
-
-  if (!profile) {
     redirect("/auth/login")
   }
 
-  // Get user preferences
-  const preferences = await prisma.userPreference.findUnique({
-    where: { userId: profile.id }
+  // Fetch user with preferences
+  const user = await prisma.user.findUnique({
+    where: { email: session.user.email },
+    include: {
+      preferences: true,
+    },
   })
+
+  if (!user) {
+    redirect("/auth/login")
+  }
+
+  // Transform the data to match the ProfileForm props
+  const profile = {
+    fullName: user.name || "",
+    phone: user.phone || "",
+    dateOfBirth: user.dateOfBirth ? new Date(user.dateOfBirth).toISOString().split('T')[0] : "",
+    gender: (user.gender as 'MALE' | 'FEMALE' | 'OTHER' | null) || null,
+    location: user.location || "",
+    bio: user.bio || "",
+    interests: user.interests || [],
+  }
+
+  const preferences = user.preferences ? {
+    preferredMusicGenres: Array.isArray(user.preferences.preferredMusicGenres) 
+      ? user.preferences.preferredMusicGenres 
+      : [],
+    preferredEventTypes: Array.isArray(user.preferences.preferredEventTypes) 
+      ? user.preferences.preferredEventTypes 
+      : [],
+    maxTicketPrice: user.preferences.maxTicketPrice 
+      ? Number(user.preferences.maxTicketPrice) 
+      : 2000,
+    preferredLocations: Array.isArray(user.preferences.preferredLocations) 
+      ? user.preferences.preferredLocations 
+      : [],
+  } : {
+    preferredMusicGenres: [],
+    preferredEventTypes: [],
+    maxTicketPrice: 2000,
+    preferredLocations: [],
+  }
 
   return (
     <div className="min-h-screen bg-black text-white">
@@ -48,7 +69,16 @@ export default async function ProfilePage() {
       </div>
 
       <div className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <ProfileForm user={session.user} profile={profile} preferences={preferences} />
+        <ProfileForm 
+          user={{
+            id: user.id,
+            name: user.name,
+            email: user.email,
+            image: user.image
+          }} 
+          profile={profile} 
+          preferences={preferences} 
+        />
       </div>
     </div>
   )

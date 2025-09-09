@@ -2,44 +2,120 @@ import { NextRequest, NextResponse } from "next/server"
 import { getServerSession } from "next-auth/next"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
+import { z } from "zod"
+
+// Define validation schemas
+const profileSchema = z.object({
+  fullName: z.string().min(2, "Full name must be at least 2 characters").max(100),
+  phone: z.string().min(10, "Phone number must be at least 10 characters").optional(),
+  dateOfBirth: z.string().optional(),
+  gender: z.enum(['MALE', 'FEMALE', 'OTHER']).optional(),
+  location: z.string().optional(),
+  bio: z.string().max(500).optional(),
+  interests: z.array(z.string()).optional(),
+})
+
+const preferencesSchema = z.object({
+  preferredMusicGenres: z.array(z.string()).optional(),
+  preferredEventTypes: z.array(z.string()).optional(),
+  maxTicketPrice: z.number().min(0).optional(),
+  preferredLocations: z.array(z.string()).optional(),
+})
 
 export async function PUT(request: NextRequest) {
   try {
     const session = await getServerSession(authOptions)
 
-    if (!session?.user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    if (!session?.user?.id) {
+      return NextResponse.json(
+        { error: "You must be logged in to update your profile" },
+        { status: 401 }
+      )
     }
 
-    const { profile, preferences } = await request.json()
+    const body = await request.json()
+    
+    if (!body.profile || !body.preferences) {
+      return NextResponse.json(
+        { error: "Profile and preferences data are required" },
+        { status: 400 }
+      )
+    }
 
-    // Update user profile
-    const updatedUser = await prisma.user.update({
-      where: { id: session.user.id },
-      data: {
-        fullName: profile.fullName,
-        phone: profile.phone,
-        dateOfBirth: profile.dateOfBirth ? new Date(profile.dateOfBirth) : null,
-        gender: profile.gender?.toUpperCase(),
-        location: profile.location,
-        bio: profile.bio,
-        interests: profile.interests,
-      }
+    // Validate request data
+    const profileData = profileSchema.safeParse(body.profile)
+    const preferencesData = preferencesSchema.safeParse(body.preferences)
+
+    if (!profileData.success) {
+      return NextResponse.json(
+        { error: "Invalid profile data", details: profileData.error.format() },
+        { status: 400 }
+      )
+    }
+
+    if (!preferencesData.success) {
+      return NextResponse.json(
+        { error: "Invalid preferences data", details: preferencesData.error.format() },
+        { status: 400 }
+      )
+    }
+
+    // Update user profile in a transaction
+    const [updatedUser] = await prisma.$transaction([
+      prisma.user.update({
+        where: { id: session.user.id },
+        data: {
+          name: profileData.data.fullName,
+          fullName: profileData.data.fullName,
+          phone: profileData.data.phone || null,
+          dateOfBirth: profileData.data.dateOfBirth ? new Date(profileData.data.dateOfBirth) : null,
+          gender: profileData.data.gender,
+          location: profileData.data.location || null,
+          bio: profileData.data.bio || null,
+          interests: profileData.data.interests || [],
+        },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          image: true,
+          fullName: true,
+          phone: true,
+          dateOfBirth: true,
+          gender: true,
+          location: true,
+          bio: true,
+          interests: true,
+        },
+      }),
+      prisma.userPreference.upsert({
+        where: { userId: session.user.id },
+        update: preferencesData.data,
+        create: {
+          userId: session.user.id,
+          ...preferencesData.data,
+        },
+      }),
+    ])
+
+    return NextResponse.json({
+      success: true,
+      user: updatedUser,
+      message: "Profile updated successfully",
     })
-
-    // Update or create user preferences
-    await prisma.userPreference.upsert({
-      where: { userId: session.user.id },
-      update: preferences,
-      create: {
-        userId: session.user.id,
-        ...preferences,
-      }
-    })
-
-    return NextResponse.json({ success: true, user: updatedUser })
   } catch (error) {
     console.error("Error updating profile:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    
+    if (error instanceof z.ZodError) {
+      return NextResponse.json(
+        { error: "Validation failed", details: error.format() },
+        { status: 400 }
+      )
+    }
+
+    return NextResponse.json(
+      { error: "An error occurred while updating your profile. Please try again." },
+      { status: 500 }
+    )
   }
 }
