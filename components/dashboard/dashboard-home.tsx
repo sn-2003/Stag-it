@@ -224,6 +224,13 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
                 Home
                 <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gradient-to-r from-purple-600 to-pink-600 group-hover:w-full transition-all duration-300" />
               </Link>
+              <Link 
+                href="/about" 
+                className="text-gray-300 hover:text-white transition-colors duration-300 relative group"
+              >
+                About Us
+                <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gradient-to-r from-purple-600 to-pink-600 group-hover:w-full transition-all duration-300" />
+              </Link>
               {user ? (
                 <>
                   <Link
@@ -311,6 +318,13 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
                   onClick={() => setIsMenuOpen(false)}
                 >
                   Home
+                </Link>
+                <Link 
+                  href="/about" 
+                  className="text-gray-300 hover:text-white transition-colors duration-300 p-2"
+                  onClick={() => setIsMenuOpen(false)}
+                >
+                  About Us
                 </Link>
                 {user ? (
                   <>
