@@ -104,14 +104,37 @@ export function StagMatchmaking() {
   const [showFilters, setShowFilters] = useState(false)
   const [selectedMatch, setSelectedMatch] = useState<StagMatch | null>(null)
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null)
-
-  if (!session?.user) {
-    return <div>Please sign in to access matchmaking</div>;
-  }
-
+  
+  // Derive values from session after hooks
   const userGender = session?.user?.gender || null
   const isGirl = userGender === 'FEMALE'
   const isBoy = userGender === 'MALE'
+
+  const handleSaveSettings = async (updatedSettings: UserSettings) => {
+    try {
+      setLoading(true);
+      const response = await fetch('/api/stag/settings', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(updatedSettings),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to save settings');
+      }
+
+      const data = await response.json();
+      setSettings(data.settings);
+      toast.success('Settings saved successfully');
+    } catch (error) {
+      console.error('Error saving settings:', error);
+      toast.error('Failed to save settings');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
     if (session?.user) {
@@ -357,15 +380,17 @@ export function StagMatchmaking() {
         {isGirl && (
           <TabsContent value="browse" className="space-y-6">
             <div className="flex items-center justify-between">
-              <h2 className="text-xl font-semibold text-white">Browse Requests</h2>
-              <Button
-                onClick={() => setShowFilters(!showFilters)}
-                variant="outline"
-                className="border-white/20 text-white hover:bg-white/10"
-              >
-                <Filter className="w-4 h-4 mr-2" />
-                Filters
-              </Button>
+              <h2 className="text-2xl font-bold text-white">Stag Matchmaking</h2>
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="sm" onClick={() => setShowFilters(true)}>
+                  <Filter className="w-4 h-4 mr-2" />
+                  Filters
+                </Button>
+                <StagSettings 
+                  settings={settings} 
+                  onSettingsUpdate={handleSaveSettings}
+                />
+              </div>
             </div>
 
             {showFilters && (
