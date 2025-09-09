@@ -41,7 +41,7 @@ export default function PrivacyPolicy() {
               <li><strong>Affiliate</strong> means an entity that controls, is controlled by or is under common control with a party.</li>
               <li><strong>Company</strong> (referred to as either "the Company", "We", "Us" or "Our" in this Agreement) refers to Stag It.</li>
               <li><strong>Cookies</strong> are small files that are placed on Your computer, mobile device or any other device by a website.</li>
-              <li><strong>Country</strong> refers to: Rajasthan, India</li>
+              <li><strong>Country</strong> refers to: India</li>
               <li><strong>Device</strong> means any device that can access the Service such as a computer, a cellphone or a digital tablet.</li>
               <li><strong>Personal Data</strong> is any information that relates to an identified or identifiable individual.</li>
               <li><strong>Service</strong> refers to the Website.</li>
