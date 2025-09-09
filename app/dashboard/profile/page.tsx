@@ -12,6 +12,10 @@ export default async function ProfilePage() {
   }
 
   // Get user profile using email from session
+  if (!session.user.email) {
+    redirect("/auth/login");
+  }
+
   const profile = await prisma.user.findUnique({
     where: { email: session.user.email },
     select: {

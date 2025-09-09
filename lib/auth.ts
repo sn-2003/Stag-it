@@ -1,9 +1,30 @@
-import NextAuth, { type NextAuthOptions, type User } from "next-auth";
-import type { JWT } from "next-auth/jwt";
+import NextAuth, { type NextAuthOptions, type User, type DefaultSession } from "next-auth";
+import type { DefaultJWT } from "next-auth/jwt"
 import CredentialsProvider from "next-auth/providers/credentials"
 import { PrismaAdapter } from "@next-auth/prisma-adapter"
 import { prisma } from "@/lib/prisma"
 import bcrypt from "bcryptjs"
+
+// Extend the built-in session types
+declare module "next-auth" {
+  interface Session extends DefaultSession {
+    user: {
+      id: string;
+      gender?: 'MALE' | 'FEMALE' | 'OTHER' | null;
+    } & DefaultSession['user'];
+  }
+}
+
+// Define custom JWT type
+type JWT = DefaultJWT & {
+  id: string;
+  gender?: 'MALE' | 'FEMALE' | 'OTHER' | null;
+}
+
+// Validate environment variables
+if (!process.env.NEXTAUTH_SECRET) {
+  throw new Error('NEXTAUTH_SECRET is not defined in environment variables');
+}
 
 export const authOptions: NextAuthOptions = {
   debug: process.env.NODE_ENV === 'development',
@@ -44,8 +65,9 @@ export const authOptions: NextAuthOptions = {
         return {
           id: user.id,
           email: user.email,
-          name: user.fullName || user.name,
-          image: user.profileImageUrl || user.image,
+          name: user.fullName || user.name || null,
+          image: user.profileImageUrl || user.image || null,
+          gender: user.gender || null
         }
       }
     })
@@ -64,20 +86,25 @@ export const authOptions: NextAuthOptions = {
     newUser: "/auth/signup",
   },
   callbacks: {
-        async jwt({ token, user }: { token: JWT; user?: User }) {
+    async jwt({ token, user }) {
       // Initial sign in
       if (user) {
-        token.id = user.id;
-        token.email = user.email;
-        token.name = user.name;
+        const typedToken = token as JWT;
+        typedToken.id = user.id;
+        typedToken.email = user.email;
+        typedToken.name = user.name;
+        typedToken.gender = (user as any).gender;
+        return typedToken;
       }
-      return token;
+      return token as JWT;
     },
-        async session({ session, token }: { session: any; token: JWT }) {
-      if (token && session.user) {
-        session.user.id = token.id as string;
-        session.user.email = token.email as string;
-        session.user.name = token.name as string || null;
+    async session({ session, token }) {
+      const typedToken = token as JWT;
+      if (session.user) {
+        session.user.id = typedToken.id;
+        session.user.email = typedToken.email!;
+        session.user.name = typedToken.name;
+        session.user.gender = typedToken.gender;
       }
       return session;
     }
