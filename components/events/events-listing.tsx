@@ -333,27 +333,29 @@ export default function EventsListing({
             </div>
           </div>
 
-          {/* Category Filters - Horizontal Scrollable */}
-          <div className="relative mb-6">
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-slate-950 to-transparent z-10 pointer-events-none" />
-              <div className="absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-slate-950 to-transparent z-10 pointer-events-none" />
-              <div className="overflow-x-auto scrollbar-hide pb-3">
-                <div className="inline-flex space-x-3 min-w-max px-4">
-                  {eventCategories.map((category) => (
-                  <button
-                    key={category.id}
-                    onClick={() => handleCategoryChange(category.id)}
-                    className={`px-5 py-2.5 rounded-2xl text-sm font-medium whitespace-nowrap transition-all duration-300 flex items-center gap-2 backdrop-blur-sm ${
-                      selectedCategory === category.id
-                        ? `bg-gradient-to-r ${category.color} text-white shadow-lg`
-                        : "bg-black/40 text-gray-300 hover:bg-white/20 hover:text-white border border-white/10"
-                    }`}
-                  >
-                    <span className="text-lg">{category.icon}</span>
-                    {category.name}
-                  </button>
-                  ))}
+          {/* Category Filters - Hidden but kept in code */}
+          <div style={{ display: 'none' }}>
+            <div className="relative mb-6">
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-slate-950 to-transparent z-10 pointer-events-none" />
+                <div className="absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-slate-950 to-transparent z-10 pointer-events-none" />
+                <div className="overflow-x-auto scrollbar-hide pb-3">
+                  <div className="inline-flex space-x-3 min-w-max px-4">
+                    {eventCategories.map((category) => (
+                    <button
+                      key={category.id}
+                      onClick={() => handleCategoryChange(category.id)}
+                      className={`px-5 py-2.5 rounded-2xl text-sm font-medium whitespace-nowrap transition-all duration-300 flex items-center gap-2 backdrop-blur-sm ${
+                        selectedCategory === category.id
+                          ? `bg-gradient-to-r ${category.color} text-white shadow-lg`
+                          : "bg-black/40 text-gray-300 hover:bg-white/20 hover:text-white border border-white/10"
+                      }`}
+                    >
+                      <span className="text-lg">{category.icon}</span>
+                      {category.name}
+                    </button>
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>
