@@ -137,6 +137,8 @@ interface Event {
   status?: string;
   dressCode?: string | null;
   musicGenre?: string | null;
+  paymentMethod?: 'RAZORPAY' | 'WHATSAPP';
+  whatsappNumber?: string | null;
   categories?: Array<{
     category: {
       id: string;
@@ -309,6 +311,7 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
       // Debug logging
       console.log('processPayment - registrationData:', registrationData);
       console.log('processPayment - event.ticketTypes:', event.ticketTypes);
+      console.log('processPayment - event.paymentMethod:', event.paymentMethod);
       
       // Validate all ticket types
       const validatedTickets = [];
@@ -331,20 +334,38 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
       // Create order with registration data
       const requestBody = {
         eventId: registrationData.eventId,
-        tickets: registrationData.tickets, // Send all tickets
+        userId: session?.user?.id,
+        tickets: registrationData.tickets.map((ticket: any) => ({
+          ticketTypeId: ticket.ticketTypeId,
+          quantity: ticket.quantity || 1
+        })),
         amount: totalAmount,
-        attendeeInfo: registrationData.attendeeInfo,
-        guests: registrationData.guests,
+        userProfile: {
+          name: registrationData.attendeeInfo.fullName,
+          email: registrationData.attendeeInfo.email,
+          phone: registrationData.attendeeInfo.phone
+        },
+        // Include additional data as metadata
         metadata: {
           eventTitle: event.title,
           ticketTypes: validatedTickets.map(t => t.ticketType.name).join(', '),
-          totalAmount: totalAmount
+          totalAmount: totalAmount,
+          paymentMethod: event.paymentMethod,
+          subtotalAmount,
+          platformFee,
+          platformFeeRate: registrationData.platformFeeRate,
+          guests: registrationData.guests
         }
       };
       
       console.log('processPayment - sending to API:', requestBody);
       
-      const response = await fetch('/api/payments/create-order', {
+      // Use different API endpoint based on payment method
+      const apiEndpoint = event.paymentMethod === 'WHATSAPP' 
+        ? '/api/payments/create-whatsapp-payment'
+        : '/api/payments/create-order';
+      
+      const response = await fetch(apiEndpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -353,16 +374,72 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
         body: JSON.stringify(requestBody),
       });
 
-      const orderData = await response.json();
+      const responseData = await response.json();
       
       console.log('processPayment - API response status:', response.status);
-      console.log('processPayment - API response data:', orderData);
+      console.log('processPayment - API response data:', responseData);
 
       if (!response.ok) {
-        console.error('processPayment - API error:', orderData);
-        throw new Error(orderData.error || orderData.message || 'Failed to create order');
+        console.error('processPayment - API error:', responseData);
+        throw new Error(responseData.error || responseData.message || 'Failed to process payment');
       }
 
+      // Handle WhatsApp payment flow
+      if (event.paymentMethod === 'WHATSAPP') {
+        console.log('WhatsApp payment response data:', responseData);
+        
+        // Try to get WhatsApp number from response first, then fall back to event data
+        const whatsappNumber = responseData.whatsappNumber || event.whatsappNumber || event.club?.phone;
+        
+        // Build detailed message with ticket and payment information
+        const ticketDetails = registrationData.tickets.map((ticket: any) => {
+          const ticketType = event.ticketTypes?.find(tt => tt.id === ticket.ticketTypeId);
+          return `• ${ticket.quantity}x ${ticketType?.name || 'Ticket'}: ₹${ticketType?.price || 0} x ${ticket.quantity} = ₹${(ticketType?.price || 0) * ticket.quantity}`;
+        }).join('\n');
+        
+        const message = `Hi! I'd like to purchase tickets for *${event.title}*.
+        
+*Ticket Details:*
+${ticketDetails}
+
+*Subtotal:* ₹${registrationData.subtotalAmount}
+*Platform Fee (3%):* ₹${registrationData.platformFee}
+*Total Amount:* ₹${registrationData.totalAmount}
+
+*Attendee Information:*
+• Name: ${registrationData.attendeeInfo.fullName}
+• Email: ${registrationData.attendeeInfo.email}
+• Phone: ${registrationData.attendeeInfo.phone}
+
+Booking from Stag-It`;
+        
+        console.log('WhatsApp payment details:', { whatsappNumber, message, eventWhatsApp: event.whatsappNumber, clubPhone: event.club?.phone });
+        
+        if (!whatsappNumber) {
+          console.error('No WhatsApp number found in response or event data');
+          throw new Error('No WhatsApp number available for this event. Please contact the event organizer.');
+        }
+        
+        // Format WhatsApp number (remove any non-digit characters)
+        const formattedNumber = whatsappNumber.replace(/\D/g, '');
+        const whatsappUrl = `https://wa.me/${formattedNumber}?text=${encodeURIComponent(message)}`;
+        
+        console.log('Opening WhatsApp URL:', whatsappUrl);
+        window.open(whatsappUrl, '_blank');
+        
+        // Show success message
+        toast.success('Opening WhatsApp to complete your payment. Please contact the organizer with the payment details.');
+        
+        // Close the modal after a delay
+        setTimeout(() => {
+          setShowPaymentModal(false);
+          router.push(`/dashboard/tickets`);
+        }, 3000);
+        
+        return;
+      }
+      
+      // Handle Razorpay payment flow
       const razorpayKeyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
       if (!razorpayKeyId) {
         console.error('Razorpay key is not configured. Please check your environment variables.');
@@ -370,8 +447,8 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
       }
 
       // Ensure amount is a number and in paise
-      const amountInPaise = orderData.amount && !isNaN(Number(orderData.amount))
-        ? Number(orderData.amount)
+      const amountInPaise = responseData.amount && !isNaN(Number(responseData.amount))
+        ? Number(responseData.amount)
         : Math.round(totalAmount * 100);
 
       // Load Razorpay script if not already loaded
@@ -387,10 +464,10 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
       const paymentOptions = {
         key: razorpayKeyId,
         amount: amountInPaise,
-        currency: orderData.currency || 'INR',
+        currency: responseData.currency || 'INR',
         name: 'Stag-it',
         description: `${validatedTickets.map(t => `${t.quantity}x ${t.ticketType.name}`).join(', ')} for ${event.title} (Subtotal: ₹${subtotalAmount}, Platform Fee: ₹${platformFee})`,
-        order_id: orderData.id,
+        order_id: responseData.id,
         prefill: {
           name: registrationData.attendeeInfo.fullName,
           email: registrationData.attendeeInfo.email,
@@ -419,7 +496,7 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
                 razorpay_payment_id: response.razorpay_payment_id,
                 razorpay_order_id: response.razorpay_order_id,
                 razorpay_signature: response.razorpay_signature,
-                orderId: orderData.id,
+                orderId: responseData.id,
                 registrationData: registrationData
               }),
             });
@@ -476,7 +553,9 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
     }
   };
 
-  const isOwner = session?.user?.id === event.club.ownerId
+  const isOwner = session?.user?.id && event?.club?.ownerId 
+    ? session.user.id === event.club.ownerId 
+    : false
 
   const handleUpdateEvent = (updatedEvent: Event) => {
     setEvent(updatedEvent)
@@ -634,19 +713,21 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
           
           {/* Event Info Overlay */}
           <div className="absolute bottom-0 left-0 right-0 p-6 bg-gradient-to-t from-black/90 to-transparent">
-            <div className="flex items-center gap-2 mb-2">
-              {event.club.logoUrl && (
-                <Image
-                  src={event.club.logoUrl}
-                  alt={event.club.name}
-                  width={32}
-                  height={32}
-                  className="rounded-full"
-                />
-              )}
-              <span className="text-purple-400 font-medium">{event.club.name}</span>
-              {event.club.isVerified && <Star className="w-4 h-4 text-yellow-400" />}
-            </div>
+            {event.club && (
+              <div className="flex items-center gap-2 mb-2">
+                {event.club.logoUrl && (
+                  <Image
+                    src={event.club.logoUrl}
+                    alt={event.club.name}
+                    width={32}
+                    height={32}
+                    className="w-8 h-8 rounded-full object-cover"
+                  />
+                )}
+                <span className="text-white font-medium">{event.club.name}</span>
+                {event.club.isVerified && <Star className="w-4 h-4 text-yellow-400" />}
+              </div>
+            )}
             <h1 className="text-3xl md:text-4xl font-bold text-white mb-2">{event.title}</h1>
             <div className="flex flex-wrap items-center gap-4 text-gray-300">
               <div className="flex items-center gap-2">
@@ -735,15 +816,15 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
                     </div>
                     <div>
                       <p className="text-sm text-gray-400">Venue</p>
-                      <p className="text-white font-medium">{event.club.name}</p>
-                      <p className="text-sm text-gray-400">{event.club.location}</p>
+                      <p className="text-white font-medium">{event.club?.name || 'Venue not specified'}</p>
+                      <p className="text-sm text-gray-400">{event.club?.location || ''}</p>
                     </div>
                   </div>
                   
                   
                 </div>
 
-                {event.club.musicGenres && event.club.musicGenres.length > 0 && (
+                {Array.isArray(event.club?.musicGenres) && event.club.musicGenres.length > 0 && (
                   <div className="mt-4 flex items-start gap-3">
                     <div className="p-2 bg-purple-500/10 rounded-lg">
                       <Music className="w-5 h-5 text-purple-400" />
@@ -751,7 +832,7 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
                     <div>
                       <p className="text-sm text-gray-400">Music Genres</p>
                       <p className="text-white font-medium">
-                        {event.club.musicGenres.join(', ')}
+                        {event.club?.musicGenres?.join(', ') || ''}
                       </p>
                     </div>
                   </div>

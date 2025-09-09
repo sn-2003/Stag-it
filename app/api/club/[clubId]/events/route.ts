@@ -71,7 +71,35 @@ export async function POST(
       return NextResponse.json({ error: "Club not found or unauthorized" }, { status: 404 })
     }
 
-    const { title, description, eventDate, startTime, maxCapacity, eventType, imageUrl, ticketTypes, categories = [] } = await request.json()
+    const { 
+      title, 
+      description, 
+      eventDate, 
+      startTime, 
+      maxCapacity, 
+      eventType, 
+      imageUrl, 
+      ticketTypes, 
+      categories = [],
+      paymentMethod = 'RAZORPAY',
+      whatsappNumber = null
+    } = await request.json()
+    
+    // Validate payment method
+    if (!['RAZORPAY', 'WHATSAPP'].includes(paymentMethod)) {
+      return NextResponse.json(
+        { error: "Invalid payment method. Must be 'RAZORPAY' or 'WHATSAPP'" }, 
+        { status: 400 }
+      );
+    }
+    
+    // Validate WhatsApp number if payment method is WhatsApp
+    if (paymentMethod === 'WHATSAPP' && !whatsappNumber) {
+      return NextResponse.json(
+        { error: "WhatsApp number is required when payment method is WhatsApp" }, 
+        { status: 400 }
+      );
+    }
 
     // Validate required fields
     if (!title || !eventDate || !startTime) {
@@ -129,32 +157,48 @@ export async function POST(
     endDateTime.setHours(endDateTime.getHours() + 3);
     const endTime = endDateTime.toTimeString().slice(0, 5);
 
-    // Create event with ticket types and categories in a transaction
+    // Create event with ticket types and categories in a transaction with increased timeout
     const event = await prisma.$transaction(async (prisma) => {
-      // First, find or create categories
-      const categoryConnections = await Promise.all(
-        normalizedCategories.map(async (categoryName: string) => {
-          // First try to find the category
-          let category = await prisma.category.findUnique({
-            where: { name: categoryName }
-          });
-          
-          // If not found, create it
-          if (!category) {
-            category = await prisma.category.create({
-              data: { 
-                name: categoryName,
-                description: categoryName // Using name as description for now
-              }
-            });
-          }
-          
-          return { categoryId: category.id };
-        })
-      );
+      // First, find all categories that already exist
+      const existingCategories = await prisma.category.findMany({
+        where: {
+          name: { in: normalizedCategories }
+        }
+      });
+
+      // Find categories that need to be created
+      const existingCategoryNames = new Set(existingCategories.map(c => c.name));
+      const categoriesToCreate = normalizedCategories
+        .filter(name => !existingCategoryNames.has(name))
+        .map(name => ({
+          name,
+          description: name // Using name as description for now
+        }));
+
+      // Create any missing categories in a single operation
+      if (categoriesToCreate.length > 0) {
+        await prisma.category.createMany({
+          data: categoriesToCreate,
+          skipDuplicates: true
+        });
+      }
+
+      // Get all categories (existing + newly created)
+      const allCategories = await prisma.category.findMany({
+        where: {
+          name: { in: normalizedCategories }
+        }
+      });
+
+      // Create category connections
+      const categoryConnections = allCategories
+        .filter(category => normalizedCategories.includes(category.name))
+        .map(category => ({
+          categoryId: category.id
+        }));
 
       // Create the event with categories and ticket types in a single transaction
-const newEvent = await prisma.event.create({
+      const newEvent = await prisma.event.create({
         data: {
           clubId: params.clubId,
           title,
@@ -166,6 +210,8 @@ const newEvent = await prisma.event.create({
           eventType: eventTypeValue,
           imageUrl: imageUrl || null,
           status: "PUBLISHED",
+          paymentMethod,
+          whatsappNumber: paymentMethod === 'WHATSAPP' ? whatsappNumber : null,
           categories: {
             create: categoryConnections.map(conn => ({
               assignedAt: new Date(),
@@ -196,11 +242,24 @@ const newEvent = await prisma.event.create({
       });
 
       return newEvent;
+    }, {
+      timeout: 10000, // 10 seconds
     });
 
     return NextResponse.json(event);
-  } catch (error) {
+  } catch (error: any) {
     console.error("Error creating event:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    
+    if (error.code === 'P2028') {
+      return NextResponse.json(
+        { error: "Operation timed out. Please try again with fewer categories or ticket types." },
+        { status: 408 } // 408 Request Timeout
+      );
+    }
+    
+    return NextResponse.json(
+      { error: error.message || "Internal server error" },
+      { status: error.code ? 400 : 500 }
+    )
   }
 }

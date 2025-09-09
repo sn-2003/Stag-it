@@ -26,23 +26,14 @@ export async function GET(
       return NextResponse.json({ error: "Club not found or unauthorized" }, { status: 404 })
     }
 
-    // Get all registrations for this club's events
+    // Get all registrations for this club's events with payment information
     const registrations = await prisma.ticket.findMany({
       where: {
         event: {
           clubId: params.clubId
         }
       },
-      select: {
-        id: true,
-        ticketNumber: true,
-        ticketStatus: true,
-        purchaseDate: true,
-        usedAt: true,
-        amountPaid: true,
-        paymentMethod: true,
-        qrCodeData: true,
-        entryTime: true,
+      include: {
         user: {
           select: {
             id: true,
@@ -56,7 +47,6 @@ export async function GET(
             id: true,
             title: true,
             eventDate: true,
-            // ticketPrice is not a field in the Event model, using ticketTypes instead
             ticketTypes: {
               select: {
                 price: true
@@ -73,16 +63,13 @@ export async function GET(
             description: true
           }
         },
-        payments: {
+        payment: {
           select: {
             id: true,
             amount: true,
             paymentStatus: true,
-            paymentMethod: true
-          },
-          take: 1,
-          orderBy: {
-            createdAt: 'desc'
+            paymentMethod: true,
+            createdAt: true
           }
         }
       },
@@ -115,11 +102,12 @@ export async function GET(
           qrCodeData: ticket.qrCodeData,
           entryTime: ticket.entryTime
         },
-        payment: ticket.payments[0] || {
+        payment: ticket.payment || {
           id: '',
           amount: ticket.amountPaid,
           paymentStatus: 'COMPLETED',
-          paymentMethod: ticket.paymentMethod || 'unknown'
+          paymentMethod: ticket.paymentMethod || 'unknown',
+          createdAt: ticket.purchaseDate
         }
       };
     });

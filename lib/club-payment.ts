@@ -23,9 +23,10 @@ export const createPaymentLink = async (clubId: string, options: PaymentLinkOpti
   const club = await prisma.club.findUnique({
     where: { id: clubId },
     select: {
-      razorpay_payment_link: true,
-      is_payment_enabled: true,
-      name: true
+      razorpayKeyId: true,
+      isPaymentEnabled: true,
+      name: true,
+      razorpayAccountId: true
     }
   })
 
@@ -33,11 +34,11 @@ export const createPaymentLink = async (clubId: string, options: PaymentLinkOpti
     throw new Error("Club not found")
   }
 
-  if (!club.is_payment_enabled) {
+  if (!club.isPaymentEnabled) {
     throw new Error("Payments are not enabled for this club")
   }
 
-  if (!club.razorpay_payment_link) {
+  if (!club.razorpayAccountId) {
     throw new Error("This club has not set up payment processing")
   }
 
@@ -46,16 +47,29 @@ export const createPaymentLink = async (clubId: string, options: PaymentLinkOpti
     data: {
       userId,
       eventId,
-      ticketTypeId: ticketTypeId || undefined,
       amount,
       currency: "INR",
-      paymentMethod: "razorpay_link",
-      paymentStatus: "PENDING"
+      paymentMethod: "razorpay",
+      paymentStatus: "PENDING",
+      ...(ticketTypeId ? {
+        paymentItems: {
+          create: {
+            ticketTypeId,
+            quantity,
+            unitPrice: amount / quantity, // Assuming amount is total for all tickets
+            totalPrice: amount
+          }
+        }
+      } : {})
+    },
+    include: {
+      paymentItems: true
     }
   })
 
-  // Add payment ID to the Razorpay payment link
-  const paymentUrl = new URL(club.razorpay_payment_link)
+  // Construct Razorpay payment link
+  const razorpayPaymentLink = `https://checkout.razorpay.com/v1/checkout.html?key=${club.razorpayKeyId}&amount=${amount * 100}&currency=INR&order_id=${payment.id}`
+  const paymentUrl = new URL(razorpayPaymentLink)
   paymentUrl.searchParams.append("payment_id", payment.id)
   paymentUrl.searchParams.append("event_id", eventId)
   paymentUrl.searchParams.append("user_id", userId)

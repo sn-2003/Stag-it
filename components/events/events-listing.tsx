@@ -30,7 +30,7 @@ import { useRouter } from "next/navigation"
 import { useLocation } from "@/hooks/use-location"
 import { LocationSelector } from "@/components/ui/location-selector"
 
-interface Event {
+export interface Event {
   id: string
   title: string
   description: string | null
@@ -204,7 +204,7 @@ export default function EventsListing({
           return a.title.localeCompare(b.title)
         case "date":
         default:
-          return new Date(a.eventDate).getTime() - new Date(b.eventDate).getTime()
+          return new Date(b.eventDate).getTime() - new Date(a.eventDate).getTime()
       }
     })
   }
@@ -270,6 +270,28 @@ export default function EventsListing({
     return event.ticketPrice
   }
 
+  const isEventEnded = (event: Event) => {
+    const now = new Date()
+    // Create a new date object for the event date
+    const eventDate = new Date(event.eventDate)
+    
+    // If the event date is in the past, it's definitely ended
+    if (eventDate < now) return true
+    
+    // If we have an end time, check if the current time is after the end time
+    if (event.endTime) {
+      const [hours, minutes] = String(event.endTime).split(':').map(Number)
+      const endDateTime = new Date(eventDate)
+      endDateTime.setHours(hours, minutes, 0, 0)
+      return now > endDateTime
+    }
+    
+    // If no end time, check if the current date is after the event date
+    const endOfDay = new Date(eventDate)
+    endOfDay.setHours(23, 59, 59, 999)
+    return now > endOfDay
+  }
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-950 via-black to-slate-900 text-white">
       {/* Advanced Background Effects */}
@@ -333,27 +355,29 @@ export default function EventsListing({
             </div>
           </div>
 
-          {/* Category Filters - Horizontal Scrollable */}
-          <div className="relative mb-6">
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-slate-950 to-transparent z-10 pointer-events-none" />
-              <div className="absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-slate-950 to-transparent z-10 pointer-events-none" />
-              <div className="overflow-x-auto scrollbar-hide pb-3">
-                <div className="inline-flex space-x-3 min-w-max px-4">
-                  {eventCategories.map((category) => (
-                  <button
-                    key={category.id}
-                    onClick={() => handleCategoryChange(category.id)}
-                    className={`px-5 py-2.5 rounded-2xl text-sm font-medium whitespace-nowrap transition-all duration-300 flex items-center gap-2 backdrop-blur-sm ${
-                      selectedCategory === category.id
-                        ? `bg-gradient-to-r ${category.color} text-white shadow-lg`
-                        : "bg-black/40 text-gray-300 hover:bg-white/20 hover:text-white border border-white/10"
-                    }`}
-                  >
-                    <span className="text-lg">{category.icon}</span>
-                    {category.name}
-                  </button>
-                  ))}
+          {/* Category Filters - Hidden but kept in code */}
+          <div style={{ display: 'none' }}>
+            <div className="relative mb-6">
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-slate-950 to-transparent z-10 pointer-events-none" />
+                <div className="absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-slate-950 to-transparent z-10 pointer-events-none" />
+                <div className="overflow-x-auto scrollbar-hide pb-3">
+                  <div className="inline-flex space-x-3 min-w-max px-4">
+                    {eventCategories.map((category) => (
+                    <button
+                      key={category.id}
+                      onClick={() => handleCategoryChange(category.id)}
+                      className={`px-5 py-2.5 rounded-2xl text-sm font-medium whitespace-nowrap transition-all duration-300 flex items-center gap-2 backdrop-blur-sm ${
+                        selectedCategory === category.id
+                          ? `bg-gradient-to-r ${category.color} text-white shadow-lg`
+                          : "bg-black/40 text-gray-300 hover:bg-white/20 hover:text-white border border-white/10"
+                      }`}
+                    >
+                      <span className="text-lg">{category.icon}</span>
+                      {category.name}
+                    </button>
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>
@@ -519,14 +543,18 @@ export default function EventsListing({
                   viewMode === "list" ? "flex flex-row" : ""
                 }`}
               >
-                {/* Recommended badge */}
-                {isRecommended(event) && (
+                {/* Event status badges */}
+                {isEventEnded(event) ? (
+                  <div className="absolute top-4 left-4 z-10 bg-red-600 text-white px-3 py-1 rounded-full text-xs font-medium flex items-center gap-1 backdrop-blur-sm">
+                    <Clock className="w-3 h-3" />
+                    Ended
+                  </div>
+                ) : isRecommended(event) && (
                   <div className="absolute top-4 left-4 z-10 bg-gradient-to-r from-pink-500 to-purple-600 text-white px-3 py-1 rounded-full text-xs font-medium flex items-center gap-1 backdrop-blur-sm">
                     <Heart className="w-3 h-3" />
                     Recommended
                   </div>
                 )}
-
                 <div className={`relative bg-gradient-to-br from-purple-500/20 to-pink-500/20 overflow-hidden ${
                   viewMode === "list" ? "w-48 h-32" : "h-48"
                 }`}>

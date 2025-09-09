@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { X, CreditCard, Smartphone, Wallet, Shield, CheckCircle, AlertCircle, Loader2 } from "lucide-react"
+import { X, CreditCard, Smartphone, Wallet, Shield, CheckCircle, AlertCircle, Loader2, MessageCircle } from "lucide-react"
 import { getPaymentLink } from "@/lib/payment"
 
 interface TicketType {
@@ -71,78 +71,150 @@ export default function PaymentModal({
         throw new Error("Ticket type is required");
       }
 
-      // Create payment link
-      const { paymentUrl } = await getPaymentLink({
-        eventId: event.id,
-        userId: userProfile.userId || userProfile.id,
-        tickets: [{
-          ticketTypeId: ticketType.id,
-          quantity,
-          price: ticketType.price
-        }],
-        userProfile: {
-          name: userProfile.fullName || "",
-          email: userProfile.email || "",
-          phone: userProfile.phone || "",
-        },
-      })
+      // Always use the event's payment method regardless of the method parameter
+      if (event.paymentMethod === 'WHATSAPP') {
+        // Handle WhatsApp payment flow
+        const whatsappNumber = event.whatsappNumber || event.club?.phone;
+        if (!whatsappNumber) {
+          throw new Error("No WhatsApp number available for this event");
+        }
 
-      // Open payment link in new tab
-      window.open(paymentUrl, '_blank')
-      
-      // Poll for payment completion
-      const checkPayment = async () => {
-        try {
-          const response = await fetch(`/api/payments/check-status?eventId=${event.id}&userId=${userProfile.userId || userProfile.id}`)
-          if (response.ok) {
-            const data = await response.json()
-            if (data.status === 'success') {
-              setPaymentStep("success")
-              onSuccess(data.payment)
-              return true
-            } else if (data.status === 'failed') {
-              setError(data.error || "Payment failed")
-              setPaymentStep("failed")
-              return true
+        // Create a payment record
+        const response = await fetch('/api/payments/create-whatsapp-payment', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            eventId: event.id,
+            userId: userProfile.userId || userProfile.id,
+            tickets: [{
+              ticketTypeId: ticketType.id,
+              quantity,
+              price: ticketType.price
+            }],
+            userProfile: {
+              name: userProfile.fullName || "",
+              email: userProfile.email || "",
+              phone: userProfile.phone || "",
+            },
+          }),
+        });
+
+        if (!response.ok) {
+          const error = await response.json();
+          throw new Error(error.message || "Failed to create WhatsApp payment");
+        }
+
+        const { paymentId } = await response.json();
+        
+        // Format WhatsApp message
+        const message = encodeURIComponent(
+          `Hi, I would like to book ${quantity} ${ticketType.name} ticket(s) for ${event.title}.\n` +
+          `Total Amount: ₹${ticketType.price * quantity}\n` +
+          `Name: ${userProfile.fullName || 'Not provided'}\n` +
+          `Email: ${userProfile.email || 'Not provided'}\n` +
+          `Phone: ${userProfile.phone || 'Not provided'}`
+        );
+        
+        // Open WhatsApp with pre-filled message
+        window.open(`https://wa.me/${whatsappNumber}?text=${message}`, '_blank');
+        
+        // Mark as success since we can't track WhatsApp payments automatically
+        setPaymentStep("success");
+        onSuccess({ id: paymentId, status: 'PENDING' });
+        
+      } else {
+        // Handle Razorpay payment flow
+        const { paymentUrl } = await getPaymentLink({
+          eventId: event.id,
+          userId: userProfile.userId || userProfile.id,
+          tickets: [{
+            ticketTypeId: ticketType.id,
+            quantity,
+            price: ticketType.price
+          }],
+          userProfile: {
+            name: userProfile.fullName || "",
+            email: userProfile.email || "",
+            phone: userProfile.phone || "",
+          },
+        });
+
+        // Open payment link in new tab
+        window.open(paymentUrl, '_blank');
+        
+        // Poll for payment completion
+        const checkPayment = async () => {
+          try {
+            const response = await fetch(`/api/payments/check-status?eventId=${event.id}&userId=${userProfile.userId || userProfile.id}`);
+            if (response.ok) {
+              const data = await response.json();
+              if (data.status === 'success') {
+                setPaymentStep("success");
+                onSuccess(data.payment);
+                return true;
+              } else if (data.status === 'failed') {
+                setError(data.error || "Payment failed");
+                setPaymentStep("failed");
+                return true;
+              }
             }
+            return false;
+          } catch (error) {
+            console.error("Error checking payment status:", error);
+            return false;
           }
-          return false
-        } catch (error) {
-          console.error("Error checking payment status:", error)
-          return false
-        }
+        };
+
+        // Check every 5 seconds for payment completion
+        const interval = setInterval(async () => {
+          const isComplete = await checkPayment();
+          if (isComplete) {
+            clearInterval(interval);
+          }
+        }, 5000);
+
+        // Stop checking after 30 minutes
+        setTimeout(() => {
+          clearInterval(interval);
+        }, 30 * 60 * 1000);
       }
-
-      // Check every 5 seconds for payment completion
-      const interval = setInterval(async () => {
-        const isComplete = await checkPayment()
-        if (isComplete) {
-          clearInterval(interval)
-        }
-      }, 5000)
-
-      // Stop checking after 30 minutes
-      setTimeout(() => {
-        clearInterval(interval)
-      }, 30 * 60 * 1000)
-
     } catch (error: any) {
-      console.error("Payment error:", error)
-      setError(error.message || "Failed to process payment")
-      setPaymentStep("failed")
+      console.error("Payment error:", error);
+      setError(error.message || "Failed to process payment");
+      setPaymentStep("failed");
     } finally {
-      setIsLoading(false)
+      setIsLoading(false);
     }
   }
 
   const renderPaymentStep = () => {
+    // If payment method is WhatsApp, skip directly to WhatsApp flow
+    if (event.paymentMethod === 'WHATSAPP' && paymentStep === 'select') {
+      handlePayment('whatsapp');
+    }
+    
     switch (paymentStep) {
       case "processing":
         return (
           <div className="text-center py-8">
-            <div className="w-16 h-16 border-4 border-pink-500/30 border-t-pink-500 rounded-full animate-spin mx-auto mb-4" />
-            <h3 className="text-xl font-semibold text-white mb-2">Processing Payment</h3>
-            <p className="text-gray-400">Please complete the payment in the popup window</p>
+            {event.paymentMethod === 'WHATSAPP' ? (
+              <>
+                <div className="w-16 h-16 bg-green-500/10 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <MessageCircle className="w-8 h-8 text-green-400" />
+                </div>
+                <h3 className="text-xl font-semibold text-white mb-2">Contacting via WhatsApp</h3>
+                <p className="text-gray-400 mb-4">Please complete your booking by messaging us on WhatsApp</p>
+                <p className="text-sm text-gray-500">If you weren't redirected, please check your browser's popup settings</p>
+              </>
+            ) : (
+              <>
+                <div className="w-16 h-16 border-4 border-pink-500/30 border-t-pink-500 rounded-full animate-spin mx-auto mb-4" />
+                <h3 className="text-xl font-semibold text-white mb-2">Processing Payment</h3>
+                <p className="text-gray-400">Please complete the payment in the popup window</p>
+              </>
+            )}
           </div>
         )
 
@@ -206,25 +278,52 @@ export default function PaymentModal({
                 </div>
               </div>
 
-              <Button 
-                onClick={() => handlePayment('checkout')} 
-                className="w-full"
-                disabled={isLoading}
-              >
-                {isLoading ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Processing...
-                  </>
-                ) : (
-                  'Proceed to Payment'
-                )}
-              </Button>
+              {event.paymentMethod === 'WHATSAPP' ? (
+                <Button 
+                  onClick={() => handlePayment('whatsapp')} 
+                  className="w-full bg-green-600 hover:bg-green-700"
+                  disabled={isLoading}
+                >
+                  {isLoading ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Preparing...
+                    </>
+                  ) : (
+                    <>
+                      <MessageCircle className="w-4 h-4 mr-2" />
+                      Contact via WhatsApp
+                    </>
+                  )}
+                </Button>
+              ) : (
+                <Button 
+                  onClick={() => handlePayment('checkout')} 
+                  className="w-full"
+                  disabled={isLoading}
+                >
+                  {isLoading ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Processing...
+                    </>
+                  ) : (
+                    'Proceed to Payment'
+                  )}
+                </Button>
+              )}
               
-              <div className="flex items-center justify-center text-xs text-muted-foreground">
-                <Shield className="h-4 w-4 mr-2" />
-                Secure payment powered by Razorpay
-              </div>
+              {event.paymentMethod === 'WHATSAPP' ? (
+                <div className="flex items-center justify-center text-xs text-muted-foreground">
+                  <Shield className="h-4 w-4 mr-2 text-green-500" />
+                  Secure booking via WhatsApp
+                </div>
+              ) : (
+                <div className="flex items-center justify-center text-xs text-muted-foreground">
+                  <Shield className="h-4 w-4 mr-2" />
+                  Secure payment powered by Razorpay
+                </div>
+              )}
               <div className="flex items-center gap-2 text-sm text-gray-400 bg-white/5 rounded-lg p-3">
                 <Shield className="w-4 h-4 text-green-400" />
                 <span>Your payment is secured with 256-bit SSL encryption</span>
