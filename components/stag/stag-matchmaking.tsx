@@ -114,7 +114,7 @@ export function StagMatchmaking() {
     try {
       setLoading(true);
       const response = await fetch('/api/stag/settings', {
-        method: 'POST',
+        method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
         },
@@ -293,7 +293,8 @@ export function StagMatchmaking() {
     )
   }
 
-  if (!settings?.isMatchmakingEnabled) {
+  // Show enable banner if matchmaking is disabled and not already on settings tab
+  if (!settings?.isMatchmakingEnabled && activeTab !== 'settings') {
     return (
       <Card className="bg-black/40 border-white/10 backdrop-blur-xl rounded-3xl overflow-hidden">
         <CardContent className="p-12 text-center">
