@@ -411,7 +411,7 @@ ${ticketDetails}
 • Email: ${registrationData.attendeeInfo.email}
 • Phone: ${registrationData.attendeeInfo.phone}
 
-`;
+Booking from Stag-It`;
         
         console.log('WhatsApp payment details:', { whatsappNumber, message, eventWhatsApp: event.whatsappNumber, clubPhone: event.club?.phone });
         
@@ -553,7 +553,9 @@ ${ticketDetails}
     }
   };
 
-  const isOwner = session?.user?.id === event.club.ownerId
+  const isOwner = session?.user?.id && event?.club?.ownerId 
+    ? session.user.id === event.club.ownerId 
+    : false
 
   const handleUpdateEvent = (updatedEvent: Event) => {
     setEvent(updatedEvent)
@@ -711,19 +713,21 @@ ${ticketDetails}
           
           {/* Event Info Overlay */}
           <div className="absolute bottom-0 left-0 right-0 p-6 bg-gradient-to-t from-black/90 to-transparent">
-            <div className="flex items-center gap-2 mb-2">
-              {event.club.logoUrl && (
-                <Image
-                  src={event.club.logoUrl}
-                  alt={event.club.name}
-                  width={32}
-                  height={32}
-                  className="rounded-full"
-                />
-              )}
-              <span className="text-purple-400 font-medium">{event.club.name}</span>
-              {event.club.isVerified && <Star className="w-4 h-4 text-yellow-400" />}
-            </div>
+            {event.club && (
+              <div className="flex items-center gap-2 mb-2">
+                {event.club.logoUrl && (
+                  <Image
+                    src={event.club.logoUrl}
+                    alt={event.club.name}
+                    width={32}
+                    height={32}
+                    className="w-8 h-8 rounded-full object-cover"
+                  />
+                )}
+                <span className="text-white font-medium">{event.club.name}</span>
+                {event.club.isVerified && <Star className="w-4 h-4 text-yellow-400" />}
+              </div>
+            )}
             <h1 className="text-3xl md:text-4xl font-bold text-white mb-2">{event.title}</h1>
             <div className="flex flex-wrap items-center gap-4 text-gray-300">
               <div className="flex items-center gap-2">
@@ -812,15 +816,15 @@ ${ticketDetails}
                     </div>
                     <div>
                       <p className="text-sm text-gray-400">Venue</p>
-                      <p className="text-white font-medium">{event.club.name}</p>
-                      <p className="text-sm text-gray-400">{event.club.location}</p>
+                      <p className="text-white font-medium">{event.club?.name || 'Venue not specified'}</p>
+                      <p className="text-sm text-gray-400">{event.club?.location || ''}</p>
                     </div>
                   </div>
                   
                   
                 </div>
 
-                {event.club.musicGenres && event.club.musicGenres.length > 0 && (
+                {Array.isArray(event.club?.musicGenres) && event.club.musicGenres.length > 0 && (
                   <div className="mt-4 flex items-start gap-3">
                     <div className="p-2 bg-purple-500/10 rounded-lg">
                       <Music className="w-5 h-5 text-purple-400" />
@@ -828,7 +832,7 @@ ${ticketDetails}
                     <div>
                       <p className="text-sm text-gray-400">Music Genres</p>
                       <p className="text-white font-medium">
-                        {event.club.musicGenres.join(', ')}
+                        {event.club?.musicGenres?.join(', ') || ''}
                       </p>
                     </div>
                   </div>

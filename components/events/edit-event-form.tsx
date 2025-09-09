@@ -34,6 +34,8 @@ interface Event {
   eventType: string
   ageRestriction: number
   imageUrl?: string | null
+  paymentMethod?: 'RAZORPAY' | 'WHATSAPP'
+  whatsappNumber?: string | null
   ticketTypes?: Array<{
     id: string
     name: string
@@ -43,7 +45,6 @@ interface Event {
     soldCount: number
   }>
   club: Club
-  // Add isAcceptingResponses field
   isAcceptingResponses?: boolean
 }
 
@@ -68,14 +69,58 @@ export default function EditEventForm({ event, onCancel, onSuccess }: EditEventF
 
   const formatDateForInput = (date: string | Date) => {
     if (!date) return ''
-    const d = new Date(date)
-    return d.toISOString().split('T')[0]
+    try {
+      // Handle both string and Date objects
+      const d = typeof date === 'string' && date.includes('T') 
+        ? new Date(date) 
+        : new Date(date)
+      
+      // Ensure we have a valid date
+      if (isNaN(d.getTime())) return ''
+      
+      // Format as YYYY-MM-DD for date input
+      const year = d.getFullYear()
+      const month = String(d.getMonth() + 1).padStart(2, '0')
+      const day = String(d.getDate()).padStart(2, '0')
+      
+      return `${year}-${month}-${day}`
+    } catch (error) {
+      console.error('Error formatting date:', error)
+      return ''
+    }
   }
 
   const formatTimeForInput = (time: string | Date) => {
     if (!time) return ''
-    const t = new Date(time)
-    return t.toTimeString().slice(0, 5)
+    try {
+      // Handle both string and Date objects
+      let t: Date
+      if (typeof time === 'string') {
+        // Handle time strings like '14:30' or '2:30 PM'
+        if (time.includes(':')) {
+          const [hours, minutes] = time.split(':')
+          t = new Date()
+          t.setHours(parseInt(hours, 10))
+          t.setMinutes(parseInt(minutes, 10))
+        } else {
+          t = new Date(time)
+        }
+      } else {
+        t = new Date(time)
+      }
+      
+      // Ensure we have a valid time
+      if (isNaN(t.getTime())) return ''
+      
+      // Format as HH:MM for time input
+      const hours = String(t.getHours()).padStart(2, '0')
+      const minutes = String(t.getMinutes()).padStart(2, '0')
+      
+      return `${hours}:${minutes}`
+    } catch (error) {
+      console.error('Error formatting time:', error)
+      return ''
+    }
   }
 
   const [formData, setFormData] = useState({
@@ -88,6 +133,8 @@ export default function EditEventForm({ event, onCancel, onSuccess }: EditEventF
     maxCapacity: event.maxCapacity?.toString() || '',
     eventType: event.eventType,
     ageRestriction: event.ageRestriction.toString(),
+    paymentMethod: event.paymentMethod || 'RAZORPAY',
+    whatsappNumber: event.whatsappNumber || '',
   })
 
   const handleImageUpload = async (file: File) => {
@@ -114,10 +161,11 @@ export default function EditEventForm({ event, onCancel, onSuccess }: EditEventF
     }
   }
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
-    const { name, value } = e.target
+    const { name, value, type } = e.target as HTMLInputElement
+    
     setFormData(prev => ({
       ...prev,
-      [name]: value
+      [name]: type === 'checkbox' ? (e.target as HTMLInputElement).checked : value
     }))
   }
 
@@ -139,7 +187,9 @@ export default function EditEventForm({ event, onCancel, onSuccess }: EditEventF
           maxCapacity: formData.maxCapacity ? parseInt(formData.maxCapacity) : null,
           ageRestriction: parseInt(formData.ageRestriction),
           endTime: formData.endTime || null,
-          imageUrl: eventImageUrl || null
+          imageUrl: eventImageUrl || null,
+          paymentMethod: formData.paymentMethod,
+          whatsappNumber: formData.paymentMethod === 'WHATSAPP' ? formData.whatsappNumber : null
         }),
       })
 
@@ -292,6 +342,44 @@ export default function EditEventForm({ event, onCancel, onSuccess }: EditEventF
             placeholder="Upload event cover image"
             aspectRatio="video"
           />
+        </div>
+
+        <div className="space-y-2 md:col-span-2 border-t pt-4">
+          <h3 className="text-lg font-medium">Payment Settings</h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+            <div className="space-y-2">
+              <Label htmlFor="paymentMethod">Payment Method</Label>
+              <select
+                id="paymentMethod"
+                name="paymentMethod"
+                value={formData.paymentMethod}
+                onChange={handleChange}
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                required
+              >
+                <option value="RAZORPAY">Razorpay (Online Payment)</option>
+                <option value="WHATSAPP">WhatsApp Payment</option>
+              </select>
+            </div>
+
+            {formData.paymentMethod === 'WHATSAPP' && (
+              <div className="space-y-2">
+                <Label htmlFor="whatsappNumber">WhatsApp Number</Label>
+                <Input
+                  id="whatsappNumber"
+                  name="whatsappNumber"
+                  type="tel"
+                  placeholder="e.g., 919876543210"
+                  value={formData.whatsappNumber || ''}
+                  onChange={handleChange}
+                  required={formData.paymentMethod === 'WHATSAPP'}
+                />
+                <p className="text-sm text-muted-foreground">
+                  This number will be used for payment confirmation
+                </p>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

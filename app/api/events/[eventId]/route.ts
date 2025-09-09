@@ -30,20 +30,31 @@ export async function PUT(
       return new NextResponse('Unauthorized', { status: 403 });
     }
 
+    // Prepare the update data
+    const updateData: any = {
+      title: data.title,
+      description: data.description,
+      eventDate: new Date(data.eventDate),
+      startTime: data.startTime,
+      endTime: data.endTime,
+      maxCapacity: data.maxCapacity ? parseInt(data.maxCapacity) : null,
+      eventType: data.eventType,
+      ageRestriction: parseInt(data.ageRestriction),
+      imageUrl: data.imageUrl,
+      paymentMethod: data.paymentMethod || 'RAZORPAY',
+    };
+
+    // Only include whatsappNumber if payment method is WHATSAPP
+    if (data.paymentMethod === 'WHATSAPP' && data.whatsappNumber) {
+      updateData.whatsappNumber = data.whatsappNumber;
+    } else {
+      updateData.whatsappNumber = null;
+    }
+
     // Update the event
     const updatedEvent = await prisma.event.update({
       where: { id: eventId },
-      data: {
-        title: data.title,
-        description: data.description,
-        eventDate: new Date(data.eventDate),
-        startTime: data.startTime,
-        endTime: data.endTime,
-        maxCapacity: data.maxCapacity ? parseInt(data.maxCapacity) : null,
-        eventType: data.eventType,
-        ageRestriction: parseInt(data.ageRestriction),
-        imageUrl: data.imageUrl,
-      },
+      data: updateData,
     });
 
     return NextResponse.json(updatedEvent);
