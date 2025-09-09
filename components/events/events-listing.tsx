@@ -30,7 +30,7 @@ import { useRouter } from "next/navigation"
 import { useLocation } from "@/hooks/use-location"
 import { LocationSelector } from "@/components/ui/location-selector"
 
-interface Event {
+export interface Event {
   id: string
   title: string
   description: string | null
@@ -268,6 +268,28 @@ export default function EventsListing({
       return Math.min(...event.ticketTypes.map(tt => tt.price))
     }
     return event.ticketPrice
+  }
+
+  const isEventEnded = (event: Event) => {
+    const now = new Date()
+    // Create a new date object for the event date
+    const eventDate = new Date(event.eventDate)
+    
+    // If the event date is in the past, it's definitely ended
+    if (eventDate < now) return true
+    
+    // If we have an end time, check if the current time is after the end time
+    if (event.endTime) {
+      const [hours, minutes] = String(event.endTime).split(':').map(Number)
+      const endDateTime = new Date(eventDate)
+      endDateTime.setHours(hours, minutes, 0, 0)
+      return now > endDateTime
+    }
+    
+    // If no end time, check if the current date is after the event date
+    const endOfDay = new Date(eventDate)
+    endOfDay.setHours(23, 59, 59, 999)
+    return now > endOfDay
   }
 
   return (
@@ -521,14 +543,18 @@ export default function EventsListing({
                   viewMode === "list" ? "flex flex-row" : ""
                 }`}
               >
-                {/* Recommended badge */}
-                {isRecommended(event) && (
+                {/* Event status badges */}
+                {isEventEnded(event) ? (
+                  <div className="absolute top-4 left-4 z-10 bg-red-600 text-white px-3 py-1 rounded-full text-xs font-medium flex items-center gap-1 backdrop-blur-sm">
+                    <Clock className="w-3 h-3" />
+                    Ended
+                  </div>
+                ) : isRecommended(event) && (
                   <div className="absolute top-4 left-4 z-10 bg-gradient-to-r from-pink-500 to-purple-600 text-white px-3 py-1 rounded-full text-xs font-medium flex items-center gap-1 backdrop-blur-sm">
                     <Heart className="w-3 h-3" />
                     Recommended
                   </div>
                 )}
-
                 <div className={`relative bg-gradient-to-br from-purple-500/20 to-pink-500/20 overflow-hidden ${
                   viewMode === "list" ? "w-48 h-32" : "h-48"
                 }`}>
