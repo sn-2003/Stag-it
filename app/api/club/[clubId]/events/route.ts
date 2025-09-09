@@ -71,7 +71,35 @@ export async function POST(
       return NextResponse.json({ error: "Club not found or unauthorized" }, { status: 404 })
     }
 
-    const { title, description, eventDate, startTime, maxCapacity, eventType, imageUrl, ticketTypes, categories = [] } = await request.json()
+    const { 
+      title, 
+      description, 
+      eventDate, 
+      startTime, 
+      maxCapacity, 
+      eventType, 
+      imageUrl, 
+      ticketTypes, 
+      categories = [],
+      paymentMethod = 'RAZORPAY',
+      whatsappNumber = null
+    } = await request.json()
+    
+    // Validate payment method
+    if (!['RAZORPAY', 'WHATSAPP'].includes(paymentMethod)) {
+      return NextResponse.json(
+        { error: "Invalid payment method. Must be 'RAZORPAY' or 'WHATSAPP'" }, 
+        { status: 400 }
+      );
+    }
+    
+    // Validate WhatsApp number if payment method is WhatsApp
+    if (paymentMethod === 'WHATSAPP' && !whatsappNumber) {
+      return NextResponse.json(
+        { error: "WhatsApp number is required when payment method is WhatsApp" }, 
+        { status: 400 }
+      );
+    }
 
     // Validate required fields
     if (!title || !eventDate || !startTime) {
@@ -182,6 +210,8 @@ export async function POST(
           eventType: eventTypeValue,
           imageUrl: imageUrl || null,
           status: "PUBLISHED",
+          paymentMethod,
+          whatsappNumber: paymentMethod === 'WHATSAPP' ? whatsappNumber : null,
           categories: {
             create: categoryConnections.map(conn => ({
               assignedAt: new Date(),

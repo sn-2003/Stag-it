@@ -49,6 +49,8 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: Cr
     time: "",
     capacity: "",
     categories: [] as string[],
+    paymentMethod: "RAZORPAY",
+    whatsappNumber: "",
   })
   const [newCategory, setNewCategory] = useState("")
   const [ticketTypes, setTicketTypes] = useState<TicketType[]>([
@@ -114,6 +116,13 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: Cr
       setLoading(false)
       return
     }
+
+    // Validate WhatsApp number if payment method is WhatsApp
+    if (formData.paymentMethod === "WHATSAPP" && !formData.whatsappNumber) {
+      setError("Please provide a WhatsApp number for payment confirmation")
+      setLoading(false)
+      return
+    }
     // Validate ticket types
     const validTicketTypes = ticketTypes.filter(tt => tt.name && tt.price)
     if (validTicketTypes.length === 0) {
@@ -144,6 +153,8 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: Cr
             price: parseFloat(ticket.price),
             maxQuantity: ticket.maxQuantity ? parseInt(ticket.maxQuantity) : null
           })),
+          paymentMethod: formData.paymentMethod,
+          whatsappNumber: formData.paymentMethod === "WHATSAPP" ? formData.whatsappNumber : null,
         }),
       })
 
@@ -187,6 +198,8 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: Cr
           time: "",
           capacity: "",
           categories: [],
+          paymentMethod: "RAZORPAY",
+          whatsappNumber: "",
         })
         setEventImageUrl("")
         setEventImageFile(null)
@@ -304,6 +317,58 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: Cr
                     </div>
                   )}
                 </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-6">
+            <div className="space-y-2">
+              <Label>Payment Method *</Label>
+              <div className="space-y-3">
+                <div className="flex items-center space-x-4">
+                  <label className="flex items-center space-x-2 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="paymentMethod"
+                      value="RAZORPAY"
+                      checked={formData.paymentMethod === "RAZORPAY"}
+                      onChange={() => setFormData(prev => ({ ...prev, paymentMethod: "RAZORPAY" }))} 
+                      className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-600 bg-gray-700"
+                    />
+                    <span className="text-gray-300">Online Payment (Razorpay)</span>
+                  </label>
+                  <label className="flex items-center space-x-2 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="paymentMethod"
+                      value="WHATSAPP"
+                      checked={formData.paymentMethod === "WHATSAPP"}
+                      onChange={() => setFormData(prev => ({ ...prev, paymentMethod: "WHATSAPP" }))} 
+                      className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-600 bg-gray-700"
+                    />
+                    <span className="text-gray-300">WhatsApp Payment</span>
+                  </label>
+                </div>
+                {formData.paymentMethod === "WHATSAPP" && (
+                  <div className="mt-2">
+                    <Label htmlFor="whatsappNumber" className="text-sm font-medium text-gray-300">
+                      WhatsApp Number *
+                    </Label>
+                    <Input
+                      id="whatsappNumber"
+                      name="whatsappNumber"
+                      type="tel"
+                      value={formData.whatsappNumber}
+                      onChange={handleChange}
+                      placeholder="+91 XXXXXXXXXX"
+                      className="mt-1 bg-gray-800 border-gray-700"
+                      required={formData.paymentMethod === "WHATSAPP"}
+                    />
+                    <p className="mt-1 text-xs text-gray-400">
+                      This number will be used for payment confirmation messages
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
           </div>
