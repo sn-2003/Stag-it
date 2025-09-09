@@ -19,7 +19,7 @@ export async function GET(request: Request) {
       )
     }
 
-    // Get the latest payment for this user and event
+    // Get the latest payment for this user and event with related data
     const payment = await prisma.payment.findFirst({
       where: {
         id: paymentId || undefined,
@@ -42,18 +42,35 @@ export async function GET(request: Request) {
             },
           },
         },
-        ticketType: {
-          select: {
-            id: true,
-            name: true,
-            price: true,
+        paymentItems: {
+          include: {
+            ticketType: {
+              select: {
+                id: true,
+                name: true,
+                price: true,
+              },
+            },
           },
+          take: 1, // Get just the first ticket type for simplicity
         },
         user: {
           select: {
             id: true,
             name: true,
             email: true,
+          },
+        },
+        tickets: {
+          take: 1, // Get just the first ticket for user details
+          include: {
+            ticketType: {
+              select: {
+                id: true,
+                name: true,
+                price: true,
+              },
+            },
           },
         },
       },
@@ -66,7 +83,12 @@ export async function GET(request: Request) {
       )
     }
 
-    // Return the current payment status
+    // Get the first ticket type from either payment items or tickets
+    const ticketType = payment.paymentItems[0]?.ticketType || 
+                     payment.tickets[0]?.ticketType || 
+                     { id: '', name: 'Unknown', price: 0 };
+
+    // Return the current payment status with formatted data
     return NextResponse.json({
       status: payment.paymentStatus.toLowerCase(),
       payment: {
@@ -81,8 +103,16 @@ export async function GET(request: Request) {
         failedAt: payment.failedAt,
         refundedAt: payment.refundedAt,
         event: payment.event,
-        ticketType: payment.ticketType,
-        user: payment.user,
+        ticketType: {
+          id: ticketType.id,
+          name: ticketType.name,
+          price: ticketType.price,
+        },
+        user: {
+          id: payment.user.id,
+          name: payment.user.name,
+          email: payment.user.email,
+        },
       },
     })
   } catch (error) {

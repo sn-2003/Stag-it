@@ -127,6 +127,7 @@ export async function POST(request: NextRequest) {
       const totalAmountPaid = Number(payment.amount);
       const platformFee = Number(payment.transactionFee || 0);
       const subtotalAmount = Number(payment.netAmount || totalAmountPaid - platformFee);
+      let totalTicketsCreated = 0;
 
       // Create tickets for each payment item
       for (const item of payment.paymentItems) {
@@ -174,35 +175,34 @@ export async function POST(request: NextRequest) {
           data: { 
             soldCount: { 
               increment: item.quantity 
-            } 
+            },
+            updatedAt: new Date()
           }
         });
+
+        totalTicketsCreated += item.quantity;
       }
-    })
 
-    // Calculate total tickets created
-    let totalTicketsCreated = 0;
-    for (const item of payment.paymentItems) {
-      totalTicketsCreated += item.quantity;
-    }
+      // Log the successful payment verification
+      console.log('Payment verification successful:', {
+        paymentId: payment.id,
+        userId: payment.userId,
+        eventId: payment.eventId,
+        totalAmountPaid: totalAmountPaid,
+        platformFee: platformFee,
+        subtotalAmount: subtotalAmount,
+        ticketsCreated: totalTicketsCreated
+      });
 
-    console.log('Payment verification successful:', {
-      paymentId: payment.id,
-      userId: payment.userId,
-      eventId: payment.eventId,
-      totalAmountPaid: totalAmountPaid,
-      platformFee: platformFee,
-      subtotalAmount: subtotalAmount,
-      ticketsCreated: totalTicketsCreated
-    });
-
-    return NextResponse.json({
-      success: true,
-      paymentId: razorpay_payment_id,
-      orderId: razorpay_order_id,
-      status: 'COMPLETED',
-      ticketCount: totalTicketsCreated,
-      timestamp: new Date().toISOString()
+      // Return the success response
+      return NextResponse.json({
+        success: true,
+        paymentId: razorpay_payment_id,
+        orderId: razorpay_order_id,
+        status: 'COMPLETED',
+        ticketCount: totalTicketsCreated,
+        timestamp: new Date().toISOString()
+      });
     })
 
   } catch (error) {
