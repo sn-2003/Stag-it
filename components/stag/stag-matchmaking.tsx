@@ -105,6 +105,10 @@ export function StagMatchmaking() {
   const [selectedMatch, setSelectedMatch] = useState<StagMatch | null>(null)
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null)
 
+  if (!session?.user) {
+    return <div>Please sign in to access matchmaking</div>;
+  }
+
   const userGender = session?.user?.gender || null
   const isGirl = userGender === 'FEMALE'
   const isBoy = userGender === 'MALE'
@@ -577,7 +581,7 @@ export function StagMatchmaking() {
                       
                       {lastMessage ? (
                         <p className="text-gray-400 text-sm line-clamp-2">
-                          {lastMessage.senderId === session.user.id ? "You: " : ""}
+                          {lastMessage.senderId === session?.user?.id ? "You: " : ""}
                           {lastMessage.message}
                         </p>
                       ) : (

@@ -7,6 +7,7 @@ declare module "next-auth" {
       email: string
       name?: string | null
       image?: string | null
+      gender?: 'MALE' | 'FEMALE' | 'OTHER' | null
     }
   }
 
@@ -15,6 +16,7 @@ declare module "next-auth" {
     email: string
     name?: string | null
     image?: string | null
+    gender?: 'MALE' | 'FEMALE' | 'OTHER' | null
   }
 }
 

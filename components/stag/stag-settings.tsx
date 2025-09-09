@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -47,10 +47,12 @@ export function StagSettings({ settings, onSettingsUpdate }: StagSettingsProps) 
     }
   )
 
-  const userGender = session?.user?.gender
-  const isGirl = userGender === 'FEMALE'
+  // Get user gender from session data
+  const user = session?.user as { gender?: string } | undefined
+  const isGirl = user?.gender === 'FEMALE'
 
-  useState(() => {
+  // Fetch clubs on component mount
+  useEffect(() => {
     fetchClubs()
   }, [])
 
@@ -123,9 +125,28 @@ export function StagSettings({ settings, onSettingsUpdate }: StagSettingsProps) 
             </div>
             <Switch
               checked={formData.isMatchmakingEnabled}
-              onCheckedChange={(checked) => 
-                setFormData(prev => ({ ...prev, isMatchmakingEnabled: checked }))
-              }
+              onCheckedChange={async (checked) => {
+                const newSettings = { ...formData, isMatchmakingEnabled: checked };
+                setFormData(newSettings);
+                try {
+                  const response = await fetch('/api/stag/settings', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(newSettings)
+                  });
+                  const data = await response.json();
+                  if (data.success) {
+                    onSettingsUpdate(data.settings);
+                    toast.success("Matchmaking " + (checked ? "enabled" : "disabled"));
+                  }
+                } catch (error) {
+                  console.error("Error updating settings:", error);
+                  toast.error("Failed to update settings");
+                  // Revert the UI if save fails
+                  setFormData(prev => ({ ...prev, isMatchmakingEnabled: !checked }));
+                }
+              }}
+              disabled={loading}
             />
           </div>
 
