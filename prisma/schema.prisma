@@ -1,0 +1,472 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+  password      String?
+  fullName      String?
+  phone         String?
+  dateOfBirth   DateTime?
+  gender        Gender?
+  profileImageUrl String?
+  bio           String?
+  location      String?
+  interests     String[]
+  isClubOwner   Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts      Account[]
+  sessions      Session[]
+  clubs         Club[]
+  tickets       Ticket[]
+  payments      Payment[]
+  preferences   UserPreference?
+  resetPasswordToken   String?   @db.Text
+  resetPasswordExpires DateTime?
+  
+  // Stag matchmaking relations
+  stagRequests         StagRequest[]
+  stagMatchesAsGirl    StagMatch[]       @relation("StagMatchGirl")
+  stagMatchesAsBoy     StagMatch[]       @relation("StagMatchBoy")
+  stagMatchesEnded     StagMatch[]       @relation("StagMatchEndedBy")
+  stagChats            StagChat[]
+  stagSettings         StagUserSettings?
+  stagRequestLimits    StagRequestLimit[]
+
+  @@map("users")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Club {
+  id                   String            @id @default(cuid())
+  ownerId              String
+  name                 String
+  description          String?
+  location             String
+  address              String
+  phone                String?
+  email                String?
+  websiteUrl           String?
+  instagramHandle      String?
+  logoUrl              String?
+  coverImageUrl        String?
+  menuPdfUrl           String?
+  mapLink              String?           @map("map_link")
+  musicGenres          String[]
+  dressCode            String?
+  ageRestriction       Int               @default(18)
+  capacity             Int?
+  isVerified           Boolean           @default(false)
+  verificationStatus   VerificationStatus @default(PENDING)
+  licenseNumber        String?
+  
+  // Payment Integration
+  razorpayKeyId             String?   @map("razorpay_key_id")
+  razorpayKeySecret         String?   @map("razorpay_key_secret")
+
+  // Razorpay OAuth Integration
+  razorpayAccountId         String?   @unique @map("razorpay_account_id")
+  razorpayAccessToken       String?   @map("razorpay_access_token")
+  razorpayRefreshToken      String?   @map("razorpay_refresh_token")
+  razorpayTokenExpiresAt   DateTime? @map("razorpay_token_expires_at")
+  razorpayOauthSetupComplete Boolean  @default(false) @map("razorpay_oauth_setup_complete")
+  isPaymentEnabled        Boolean   @default(false) @map("is_payment_enabled")
+  
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+
+  owner                User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  events               Event[]
+  galleryImages        ClubGalleryImage[]
+  stagRequests         StagRequest[]
+
+  @@map("clubs")
+}
+
+model Event {
+  id                   String      @id @default(cuid())
+  clubId               String
+  title                String
+  description          String?
+  eventDate            DateTime
+  startTime            String
+  endTime              String?
+  maxCapacity          Int?
+  currentRegistrations Int         @default(0)
+  eventType            EventType   @default(REGULAR)
+  musicGenre           String?
+  dressCode            String?
+  ageRestriction       Int         @default(18)
+  imageUrl             String?
+  isActive             Boolean     @default(true)
+  status               EventStatus @default(DRAFT)
+  createdAt            DateTime    @default(now())
+  updatedAt            DateTime    @updatedAt
+
+  club                 Club              @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  ticketTypes          TicketType[]
+  tickets              Ticket[]
+  payments             Payment[]
+  categories           EventCategory[]
+
+  @@map("events")
+}
+
+model Category {
+  id          String          @id @default(cuid())
+  name        String          @unique
+  description String?
+  events      EventCategory[]
+  
+  @@map("categories")
+}
+
+model EventCategory {
+  eventId     String
+  categoryId  String
+  assignedAt  DateTime @default(now())
+  
+  event       Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  category    Category  @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  
+  @@id([eventId, categoryId])
+  @@map("event_categories")
+}
+
+model TicketType {
+  id          String  @id @default(cuid())
+  eventId     String
+  name        String  // e.g., "Stag", "Couple", "Ladies"
+  description String?
+  price       Decimal @db.Decimal(10, 2)
+  maxQuantity Int?    // Maximum tickets available for this type
+  soldCount   Int     @default(0)
+  isActive    Boolean @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  event       Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  tickets     Ticket[]
+  paymentItems PaymentItem[]
+
+  @@map("ticket_types")
+}
+
+model Ticket {
+  id             String       @id @default(cuid())
+  userId         String
+  eventId        String
+  ticketTypeId   String
+  ticketNumber   String       @unique
+  qrCodeData     String       @unique
+  purchaseDate   DateTime     @default(now())
+  ticketStatus   TicketStatus @default(ACTIVE)
+  entryTime      DateTime?
+  amountPaid     Decimal      @db.Decimal(10, 2)
+  paymentMethod  String?
+  quantity       Int          @default(1)
+  usedAt         DateTime?
+  attendeeName   String?      // Attendee name for this specific ticket
+  attendeeEmail  String?      // Attendee email for this specific ticket
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt @default(now())
+
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event          Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  ticketType     TicketType   @relation(fields: [ticketTypeId], references: [id], onDelete: Cascade)
+  paymentId      String?      @map("payment_id")
+  payment        Payment?     @relation("TicketToPayment", fields: [paymentId], references: [id], onDelete: SetNull)
+
+  @@map("tickets")
+}
+
+model Payment {
+  id                     String        @id @default(cuid())
+  userId                 String
+  eventId                String
+  amount                 Decimal       @db.Decimal(10, 2)
+  currency               String        @default("INR")
+  paymentMethod          String
+  paymentStatus          PaymentStatus @default(PENDING)
+  razorpayPaymentId      String?
+  razorpayOrderId        String?
+  razorpaySignature      String?
+  transactionFee         Decimal       @default(0) @db.Decimal(10, 2)
+  netAmount              Decimal?      @db.Decimal(10, 2)
+  
+  // Retry and error tracking
+  retryAttempts         Int           @default(0)
+  lastRetryAttempt      DateTime?
+  failedAt              DateTime?
+  errorCode             String?       // Store the error code from payment gateway
+  errorDescription      String?       // Human-readable error message
+  
+  // Payment timing
+  completedAt           DateTime?
+  refundedAt            DateTime?
+  
+  // System timestamps
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  user                  User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event                 Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  paymentItems          PaymentItem[]
+  tickets               Ticket[]      @relation("TicketToPayment")
+
+  @@map("payments")
+}
+
+model PaymentItem {
+  id             String   @id @default(cuid())
+  paymentId      String
+  ticketTypeId   String
+  quantity       Int
+  unitPrice      Decimal  @db.Decimal(10, 2)
+  totalPrice     Decimal  @db.Decimal(10, 2)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  payment        Payment    @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  ticketType     TicketType @relation(fields: [ticketTypeId], references: [id], onDelete: Restrict)
+
+  @@map("payment_items")
+}
+
+model UserPreference {
+  id                      String   @id @default(cuid())
+  userId                  String   @unique
+  preferredMusicGenres    String[]
+  preferredEventTypes     String[]
+  maxTicketPrice          Decimal? @db.Decimal(10, 2)
+  preferredLocations      String[]
+  notificationPreferences Json     @default("{\"email\": true, \"push\": true, \"sms\": false}")
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  user                    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_preferences")
+}
+
+model ClubGalleryImage {
+  id          String   @id @default(cuid())
+  clubId      String
+  imageUrl    String
+  caption     String?
+  isFeatured  Boolean  @default(false)
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  club        Club     @relation(fields: [clubId], references: [id], onDelete: Cascade)
+
+  @@map("club_gallery_images")
+}
+
+model Waitlist {
+  id          String   @id @default(cuid())
+  email       String   @unique
+  source      String   @default("landing-page")
+  userAgent   String?
+  referrer    String?
+  ipAddress   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("waitlist")
+}
+
+model StagRequest {
+  id                String            @id @default(cuid())
+  userId            String
+  preferredClubId   String?
+  note              String?           @db.Text
+  latitude          Float?
+  longitude         Float?
+  location          String?
+  isActive          Boolean           @default(true)
+  expiresAt         DateTime
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  preferredClub     Club?             @relation(fields: [preferredClubId], references: [id], onDelete: SetNull)
+  matches           StagMatch[]       @relation("StagRequestMatches")
+
+  @@map("stag_requests")
+}
+
+model StagMatch {
+  id                String            @id @default(cuid())
+  requestId         String
+  girlUserId        String
+  boyUserId         String
+  status            StagMatchStatus   @default(PENDING)
+  matchedAt         DateTime          @default(now())
+  endedAt           DateTime?
+  endedBy           String?
+  endReason         String?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  request           StagRequest       @relation("StagRequestMatches", fields: [requestId], references: [id], onDelete: Cascade)
+  girl              User              @relation("StagMatchGirl", fields: [girlUserId], references: [id], onDelete: Cascade)
+  boy               User              @relation("StagMatchBoy", fields: [boyUserId], references: [id], onDelete: Cascade)
+  endedByUser       User?             @relation("StagMatchEndedBy", fields: [endedBy], references: [id], onDelete: SetNull)
+  chats             StagChat[]
+
+  @@unique([requestId, girlUserId])
+  @@map("stag_matches")
+}
+
+model StagChat {
+  id                String            @id @default(cuid())
+  matchId           String
+  senderId          String
+  message           String            @db.Text
+  messageType       StagMessageType   @default(TEXT)
+  isRead            Boolean           @default(false)
+  readAt            DateTime?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  match             StagMatch         @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  sender            User              @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@map("stag_chats")
+}
+
+model StagUserSettings {
+  id                String            @id @default(cuid())
+  userId            String            @unique
+  isMatchmakingEnabled Boolean        @default(false)
+  maxDistance       Int               @default(10) // in kilometers
+  minAge            Int               @default(18)
+  maxAge            Int               @default(35)
+  hideFullName      Boolean           @default(true)
+  hideContact       Boolean           @default(true)
+  hideLocation      Boolean           @default(true)
+  allowedClubIds    String[]          @default([])
+  blockedUserIds    String[]          @default([])
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("stag_user_settings")
+}
+
+model StagRequestLimit {
+  id                String            @id @default(cuid())
+  userId            String
+  date              DateTime          @db.Date
+  requestCount      Int               @default(0)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@map("stag_request_limits")
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum VerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum EventType {
+  REGULAR
+  SPECIAL
+  PRIVATE
+}
+
+enum EventStatus {
+  DRAFT
+  PUBLISHED
+  CANCELLED
+  COMPLETED
+}
+
+enum TicketStatus {
+  ACTIVE
+  USED
+  CANCELLED
+  REFUNDED
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+enum StagMatchStatus {
+  PENDING
+  MATCHED
+  ENDED
+  BLOCKED
+}
+
+enum StagMessageType {
+  TEXT
+  SYSTEM
+  LOCATION
+}

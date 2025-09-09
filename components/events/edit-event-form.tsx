@@ -1,0 +1,320 @@
+"use client"
+
+import { useState, useEffect } from "react"
+import { useRouter } from "next/navigation"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
+import { Label } from "@/components/ui/label"
+import { FileUpload } from "@/components/ui/file-upload"
+import { toast } from "sonner"
+import { Loader2 } from "lucide-react"
+
+interface Club {
+  id: string
+  name: string
+  logoUrl?: string
+  location: string
+  phone?: string
+  musicGenres?: string[]
+  isVerified: boolean
+  ownerId: string
+}
+
+interface Event {
+  id: string
+  title: string
+  description: string | null
+  eventDate: string | Date
+  startTime: string | Date
+  endTime?: string | Date | null
+  ticketPrice: number
+  maxCapacity?: number | null
+  currentRegistrations: number
+  eventType: string
+  ageRestriction: number
+  imageUrl?: string | null
+  ticketTypes?: Array<{
+    id: string
+    name: string
+    description?: string | null
+    price: number
+    maxQuantity?: number | null
+    soldCount: number
+  }>
+  club: Club
+  // Add isAcceptingResponses field
+  isAcceptingResponses?: boolean
+}
+
+interface EditEventFormProps {
+  event: Event
+  onCancel: () => void
+  onSuccess: (updatedEvent: Event) => void
+}
+
+export default function EditEventForm({ event, onCancel, onSuccess }: EditEventFormProps) {
+  const router = useRouter()
+  const [loading, setLoading] = useState(false)
+  const [eventImageUrl, setEventImageUrl] = useState(event.imageUrl || "")
+  
+  // Keep eventImageUrl in sync with the event prop
+  useEffect(() => {
+    if (event.imageUrl) {
+      setEventImageUrl(event.imageUrl)
+    }
+  }, [event.imageUrl])
+
+
+  const formatDateForInput = (date: string | Date) => {
+    if (!date) return ''
+    const d = new Date(date)
+    return d.toISOString().split('T')[0]
+  }
+
+  const formatTimeForInput = (time: string | Date) => {
+    if (!time) return ''
+    const t = new Date(time)
+    return t.toTimeString().slice(0, 5)
+  }
+
+  const [formData, setFormData] = useState({
+    title: event.title,
+    description: event.description || '',
+    eventDate: formatDateForInput(event.eventDate),
+    startTime: formatTimeForInput(event.startTime),
+    endTime: event.endTime ? formatTimeForInput(event.endTime) : '',
+    ticketPrice: event.ticketPrice.toString(),
+    maxCapacity: event.maxCapacity?.toString() || '',
+    eventType: event.eventType,
+    ageRestriction: event.ageRestriction.toString(),
+  })
+
+  const handleImageUpload = async (file: File) => {
+    try {
+      const formData = new FormData()
+      formData.append('file', file)
+      formData.append('eventId', event.id)
+
+      const response = await fetch('/api/upload/event-image', {
+        method: 'POST',
+        body: formData
+      })
+
+      const result = await response.json()
+
+      if (result.success) {
+        setEventImageUrl(result.imageUrl)
+        return { success: true, url: result.imageUrl }
+      } else {
+        return { success: false, error: result.error }
+      }
+    } catch (error) {
+      return { success: false, error: 'Upload failed' }
+    }
+  }
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+    const { name, value } = e.target
+    setFormData(prev => ({
+      ...prev,
+      [name]: value
+    }))
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setLoading(true)
+    
+    try {
+      const response = await fetch(`/api/events/${event.id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          ...formData,
+          eventDate: new Date(formData.eventDate).toISOString(),
+          startTime: formData.startTime,
+          ticketPrice: parseFloat(formData.ticketPrice),
+          maxCapacity: formData.maxCapacity ? parseInt(formData.maxCapacity) : null,
+          ageRestriction: parseInt(formData.ageRestriction),
+          endTime: formData.endTime || null,
+          imageUrl: eventImageUrl || null
+        }),
+      })
+
+      if (!response.ok) {
+        const errorData = await response.json()
+        throw new Error(errorData.message || 'Failed to update event')
+      }
+
+      const updatedEvent = await response.json()
+      // Ensure eventDate is properly typed as string | Date
+      const normalizedEvent = {
+        ...updatedEvent,
+        eventDate: new Date(updatedEvent.eventDate)
+      }
+      
+      toast.success('Event updated successfully')
+      onSuccess(normalizedEvent as Event)
+      router.refresh()
+    } catch (error: any) {
+      console.error('Error updating event:', error)
+      toast.error(error.message || 'Failed to update event. Please try again.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="space-y-2">
+          <Label htmlFor="title">Event Title</Label>
+          <Input
+            id="title"
+            name="title"
+            value={formData.title}
+            onChange={handleChange}
+            required
+          />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="eventType">Event Type</Label>
+          <select
+            id="eventType"
+            name="eventType"
+            value={formData.eventType}
+            onChange={handleChange}
+            className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+            required
+          >
+            <option value="PARTY">Party</option>
+            <option value="LIVE_MUSIC">Live Music</option>
+            <option value="THEME_NIGHT">Theme Night</option>
+            <option value="OTHER">Other</option>
+          </select>
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="eventDate">Date</Label>
+          <Input
+            id="eventDate"
+            name="eventDate"
+            type="date"
+            value={formData.eventDate}
+            onChange={handleChange}
+            required
+          />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="startTime">Start Time</Label>
+          <Input
+            id="startTime"
+            name="startTime"
+            type="time"
+            value={formData.startTime}
+            onChange={handleChange}
+            required
+          />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="endTime">End Time (Optional)</Label>
+          <Input
+            id="endTime"
+            name="endTime"
+            type="time"
+            value={formData.endTime}
+            onChange={handleChange}
+          />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="ticketPrice">Ticket Price (₹)</Label>
+          <Input
+            id="ticketPrice"
+            name="ticketPrice"
+            type="number"
+            step="0.01"
+            min="0"
+            value={formData.ticketPrice}
+            onChange={handleChange}
+            required
+          />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="maxCapacity">Max Capacity (Optional)</Label>
+          <Input
+            id="maxCapacity"
+            name="maxCapacity"
+            type="number"
+            min="1"
+            value={formData.maxCapacity}
+            onChange={handleChange}
+          />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="ageRestriction">Minimum Age</Label>
+          <Input
+            id="ageRestriction"
+            name="ageRestriction"
+            type="number"
+            min="18"
+            max="100"
+            value={formData.ageRestriction}
+            onChange={handleChange}
+            required
+          />
+        </div>
+
+
+        <div className="space-y-2 md:col-span-2">
+          <Label htmlFor="description">Description</Label>
+          <Textarea
+            id="description"
+            name="description"
+            value={formData.description}
+            onChange={handleChange}
+            rows={4}
+          />
+        </div>
+
+        <div className="space-y-2 md:col-span-2">
+          <Label>Event Image</Label>
+          <FileUpload
+            onUpload={handleImageUpload}
+            currentImageUrl={eventImageUrl}
+            placeholder="Upload event cover image"
+            aspectRatio="video"
+          />
+        </div>
+      </div>
+
+      <div className="flex justify-end space-x-4 pt-4">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={onCancel}
+          disabled={loading}
+        >
+          Cancel
+        </Button>
+        <Button type="submit" disabled={loading}>
+          {loading ? (
+            <>
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              Updating...
+            </>
+          ) : (
+            'Update Event'
+          )}
+        </Button>
+      </div>
+    </form>
+  )
+}

@@ -1,0 +1,206 @@
+import { NextRequest, NextResponse } from "next/server"
+import { getServerSession } from "next-auth/next"
+import { authOptions } from "@/lib/auth"
+import { prisma } from "@/lib/prisma"
+import { Prisma, PrismaClient } from "@prisma/client"
+import { Decimal } from "@prisma/client/runtime/library"
+
+export async function GET(
+  request: NextRequest,
+  { params }: { params: { clubId: string } }
+) {
+  try {
+    const session = await getServerSession(authOptions)
+
+    if (!session?.user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+
+    // Verify club ownership
+    const club = await prisma.club.findFirst({
+      where: {
+        id: params.clubId,
+        ownerId: session.user.id
+      }
+    })
+
+    if (!club) {
+      return NextResponse.json({ error: "Club not found or unauthorized" }, { status: 404 })
+    }
+
+    const events = await prisma.event.findMany({
+      where: { clubId: params.clubId },
+      include: {
+        ticketTypes: true,
+        _count: {
+          select: {
+            tickets: true
+          }
+        }
+      },
+      orderBy: { eventDate: 'desc' }
+    })
+
+    return NextResponse.json(events)
+  } catch (error) {
+    console.error("Error fetching events:", error)
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+  }
+}
+
+export async function POST(
+  request: NextRequest,
+  { params }: { params: { clubId: string } }
+) {
+  try {
+    const session = await getServerSession(authOptions)
+
+    if (!session?.user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+
+    // Verify club ownership
+    const club = await prisma.club.findFirst({
+      where: {
+        id: params.clubId,
+        ownerId: session.user.id
+      }
+    })
+
+    if (!club) {
+      return NextResponse.json({ error: "Club not found or unauthorized" }, { status: 404 })
+    }
+
+    const { title, description, eventDate, startTime, maxCapacity, eventType, imageUrl, ticketTypes, categories = [] } = await request.json()
+
+    // Validate required fields
+    if (!title || !eventDate || !startTime) {
+      return NextResponse.json({ error: "Title, event date, and start time are required" }, { status: 400 })
+    }
+
+    // Validate ticket types
+    if (!ticketTypes || ticketTypes.length === 0) {
+      return NextResponse.json({ error: "At least one ticket type is required" }, { status: 400 })
+    }
+
+    // Validate categories
+    if (!Array.isArray(categories) || categories.length === 0) {
+      return NextResponse.json({ error: "At least one category is required" }, { status: 400 })
+    }
+    
+    // Validate category names
+    const invalidCategories = categories.filter(
+      (category: string) => !category || typeof category !== 'string' || category.trim().length === 0 || category.length > 50
+    )
+    
+    if (invalidCategories.length > 0) {
+      return NextResponse.json({ error: "Invalid category names provided" }, { status: 400 })
+    }
+    
+    // Normalize category names (trim and capitalize first letter)
+    const normalizedCategories = categories.map((category: string) => {
+      const trimmed = category.trim()
+      return trimmed.charAt(0).toUpperCase() + trimmed.slice(1).toLowerCase()
+    })
+
+    // Map form category to Prisma EventType enum
+    type EventType = 'REGULAR' | 'SPECIAL' | 'PRIVATE'
+    
+    const categoryToEventType: Record<string, EventType> = {
+      'party': 'SPECIAL',
+      'live music': 'SPECIAL',
+      'theme night': 'SPECIAL',
+      'college fest': 'SPECIAL',
+      'dj night': 'REGULAR',
+      'karaoke': 'REGULAR',
+      'stand-up comedy': 'SPECIAL',
+      'dance night': 'REGULAR'
+    }
+    
+    const normalizedCategory = eventType?.toLowerCase().trim()
+    const eventTypeValue: EventType = categoryToEventType[normalizedCategory] || 'REGULAR'
+
+    // Calculate end time (3 hours after start time by default)
+    const startDateTime = new Date(eventDate);
+    const [hours, minutes] = startTime.split(':').map(Number);
+    startDateTime.setHours(hours, minutes, 0, 0);
+    
+    const endDateTime = new Date(startDateTime);
+    endDateTime.setHours(endDateTime.getHours() + 3);
+    const endTime = endDateTime.toTimeString().slice(0, 5);
+
+    // Create event with ticket types and categories in a transaction
+    const event = await prisma.$transaction(async (prisma) => {
+      // First, find or create categories
+      const categoryConnections = await Promise.all(
+        normalizedCategories.map(async (categoryName: string) => {
+          // First try to find the category
+          let category = await prisma.category.findUnique({
+            where: { name: categoryName }
+          });
+          
+          // If not found, create it
+          if (!category) {
+            category = await prisma.category.create({
+              data: { 
+                name: categoryName,
+                description: categoryName // Using name as description for now
+              }
+            });
+          }
+          
+          return { categoryId: category.id };
+        })
+      );
+
+      // Create the event with categories and ticket types in a single transaction
+const newEvent = await prisma.event.create({
+        data: {
+          clubId: params.clubId,
+          title,
+          description,
+          eventDate: new Date(eventDate),
+          startTime,
+          endTime,
+          maxCapacity: Number(maxCapacity) || 100, // Default to 100 if not provided
+          eventType: eventTypeValue,
+          imageUrl: imageUrl || null,
+          status: "PUBLISHED",
+          categories: {
+            create: categoryConnections.map(conn => ({
+              assignedAt: new Date(),
+              category: {
+                connect: { id: conn.categoryId }
+              }
+            }))
+          },
+          // Create ticket types
+          ticketTypes: {
+            create: ticketTypes.map((ticket: { name: string; description?: string; price: string | number; maxQuantity?: string | number }) => ({
+              name: ticket.name,
+              description: ticket.description || '',
+              price: new Decimal(ticket.price || 0),
+              maxQuantity: ticket.maxQuantity ? Number(ticket.maxQuantity) : null,
+              isActive: true
+            }))
+          }
+        },
+        include: {
+          categories: {
+            include: {
+              category: true
+            }
+          },
+          ticketTypes: true
+        }
+      });
+
+      return newEvent;
+    });
+
+    return NextResponse.json(event);
+  } catch (error) {
+    console.error("Error creating event:", error);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+  }
+}
