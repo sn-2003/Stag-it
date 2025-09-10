@@ -152,10 +152,10 @@ export function StagMatchmaking({ session }: StagMatchmakingProps) {
   }, [session, isGirl])
 
   useEffect(() => {
-    if (isGirl && settings?.isMatchmakingEnabled && userLocation) {
+    if (isGirl && settings?.isMatchmakingEnabled) {
       fetchRequests()
     }
-  }, [isGirl, settings, userLocation])
+  }, [isGirl, settings])
 
   const getUserLocation = () => {
     if (navigator.geolocation) {
@@ -189,16 +189,17 @@ export function StagMatchmaking({ session }: StagMatchmakingProps) {
   }
 
   const fetchRequests = async (filters?: any) => {
-    if (!userLocation) return
 
     try {
       const params = new URLSearchParams({
-        latitude: userLocation.lat.toString(),
-        longitude: userLocation.lng.toString(),
         maxDistance: (filters?.maxDistance || settings?.maxDistance || 10).toString(),
         minAge: (filters?.minAge || settings?.minAge || 18).toString(),
         maxAge: (filters?.maxAge || settings?.maxAge || 35).toString(),
         ...(filters?.clubId && { clubId: filters.clubId }),
+        ...(userLocation && {
+          latitude: userLocation.lat.toString(),
+          longitude: userLocation.lng.toString(),
+        }),
         limit: "50"
       })
 
@@ -387,16 +388,10 @@ export function StagMatchmaking({ session }: StagMatchmakingProps) {
           <TabsContent value="browse" className="space-y-6">
             <div className="flex items-center justify-between">
               <h2 className="text-2xl font-bold text-white">Stag Matchmaking</h2>
-              <div className="flex items-center gap-2">
-                <Button variant="outline" size="sm" onClick={() => setShowFilters(true)}>
-                  <Filter className="w-4 h-4 mr-2" />
-                  Filters
-                </Button>
-                <StagSettings 
-                  settings={settings} 
-                  onSettingsUpdate={handleSaveSettings}
-                />
-              </div>
+              <Button variant="outline" size="sm" onClick={() => setShowFilters(true)}>
+                <Filter className="w-4 h-4 mr-2" />
+                Filters
+              </Button>
             </div>
 
             {showFilters && (
