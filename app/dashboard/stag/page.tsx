@@ -56,7 +56,7 @@ export default async function StagPage() {
       </div>
 
       <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <StagMatchmaking />
+        <StagMatchmaking session={session} />
       </div>
     </div>
   )

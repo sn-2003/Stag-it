@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { useSession } from "next-auth/react"
+import { type Session } from "next-auth"
 import { useRouter } from "next/navigation"
 import { 
   Heart, 
@@ -92,8 +92,11 @@ interface UserSettings {
   blockedUserIds: string[]
 }
 
-export function StagMatchmaking() {
-  const { data: session } = useSession()
+interface StagMatchmakingProps {
+  session: Session
+}
+
+export function StagMatchmaking({ session }: StagMatchmakingProps) {
   const router = useRouter()
   const [activeTab, setActiveTab] = useState("browse")
   const [requests, setRequests] = useState<StagRequest[]>([])
@@ -109,6 +112,7 @@ export function StagMatchmaking() {
   const userGender = session?.user?.gender || null
   const isGirl = userGender === 'FEMALE'
   const isBoy = userGender === 'MALE'
+
 
   const handleSaveSettings = async (updatedSettings: UserSettings) => {
     try {
@@ -135,6 +139,7 @@ export function StagMatchmaking() {
       setLoading(false);
     }
   };
+
 
   useEffect(() => {
     if (session?.user) {

@@ -5,16 +5,6 @@ import { PrismaAdapter } from "@next-auth/prisma-adapter"
 import { prisma } from "@/lib/prisma"
 import bcrypt from "bcryptjs"
 
-// Extend the built-in session types
-declare module "next-auth" {
-  interface Session extends DefaultSession {
-    user: {
-      id: string;
-      gender?: 'MALE' | 'FEMALE' | 'OTHER' | null;
-    } & DefaultSession['user'];
-  }
-}
-
 // Define custom JWT type
 type JWT = DefaultJWT & {
   id: string;
@@ -47,6 +37,7 @@ export const authOptions: NextAuthOptions = {
             email: credentials.email
           }
         })
+
 
         if (!user || !user.password) {
           return null
@@ -87,16 +78,22 @@ export const authOptions: NextAuthOptions = {
   },
   callbacks: {
     async jwt({ token, user }) {
-      // Initial sign in
       if (user) {
-        const typedToken = token as JWT;
-        typedToken.id = user.id;
-        typedToken.email = user.email;
-        typedToken.name = user.name;
-        typedToken.gender = (user as any).gender;
-        return typedToken;
+        token.id = user.id;
       }
-      return token as JWT;
+
+      const dbUser = await prisma.user.findUnique({
+        where: { id: token.id },
+        select: { gender: true },
+      });
+
+
+      const typedToken = token as JWT;
+      if (dbUser) {
+        typedToken.gender = dbUser.gender;
+      }
+
+      return typedToken;
     },
     async session({ session, token }) {
       const typedToken = token as JWT;
