@@ -25,7 +25,7 @@ export function StagRequestForm({ onRequestCreated }: StagRequestFormProps) {
   const [clubs, setClubs] = useState<Club[]>([])
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null)
   const [formData, setFormData] = useState({
-    preferredClubId: "",
+    preferredClubId: "none",
     note: "",
     location: ""
   })
@@ -85,7 +85,7 @@ export function StagRequestForm({ onRequestCreated }: StagRequestFormProps) {
 
       if (data.success) {
         toast.success("Request created! Girls in your area can now see it.")
-        setFormData({ preferredClubId: "", note: "", location: "" })
+        setFormData({ preferredClubId: "none", note: "", location: "" })
         onRequestCreated()
       } else {
         toast.error(data.error || "Failed to create request")
@@ -125,7 +125,7 @@ export function StagRequestForm({ onRequestCreated }: StagRequestFormProps) {
                   <SelectValue placeholder="Select a club you'd like to visit" />
                 </SelectTrigger>
                 <SelectContent className="bg-gray-900 border-gray-700">
-                  <SelectItem value="">No preference</SelectItem>
+                  <SelectItem value="none">No preference</SelectItem>
                   {clubs.map((club) => (
                     <SelectItem key={club.id} value={club.id}>
                       <div className="flex items-center gap-2">

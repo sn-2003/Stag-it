@@ -20,7 +20,7 @@ export function StagFilters({ onApplyFilters, settings }: StagFiltersProps) {
     maxDistance: settings?.maxDistance || 10,
     minAge: settings?.minAge || 18,
     maxAge: settings?.maxAge || 35,
-    clubId: ""
+    clubId: "any"
   })
 
   useEffect(() => {
@@ -48,7 +48,7 @@ export function StagFilters({ onApplyFilters, settings }: StagFiltersProps) {
       maxDistance: settings?.maxDistance || 10,
       minAge: settings?.minAge || 18,
       maxAge: settings?.maxAge || 35,
-      clubId: ""
+      clubId: "any"
     }
     setFilters(resetFilters)
     onApplyFilters(resetFilters)
@@ -133,7 +133,7 @@ export function StagFilters({ onApplyFilters, settings }: StagFiltersProps) {
                 <SelectValue placeholder="Any club" />
               </SelectTrigger>
               <SelectContent className="bg-gray-900 border-gray-700">
-                <SelectItem value="">Any club</SelectItem>
+                <SelectItem value="any">Any club</SelectItem>
                 {clubs.map((club) => (
                   <SelectItem key={club.id} value={club.id}>
                     {club.name}
