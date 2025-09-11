@@ -520,23 +520,28 @@ export function StagMatchmaking({ session }: StagMatchmakingProps) {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: 'accept' })
-        })
+        });
 
-        const data = await response.json()
+        const data = await response.json();
         if (data.success) {
-          toast.success("Like sent successfully!")
+          if (data.match) {
+            toast.success("It's a Match! 🎉");
+            fetchMatches(); // Refresh the matches list
+          } else {
+            toast.success("Like sent successfully!");
+          }
         } else {
-          toast.error(data.error || "Failed to send like")
+          toast.error(data.error || "Failed to send like");
         }
       }
 
       // Move to next request
-      setCurrentRequestIndex(prev => prev + 1)
+      setCurrentRequestIndex(prev => prev + 1);
     } catch (error) {
-      console.error("Error handling swipe:", error)
-      toast.error("Something went wrong")
+      console.error("Error handling swipe:", error);
+      toast.error("Something went wrong");
     }
-  }
+  };
 
   const handleEndMatch = async (matchId: string, reason?: string) => {
     try {
@@ -731,7 +736,7 @@ export function StagMatchmaking({ session }: StagMatchmakingProps) {
         <TabsContent value="browse" className="space-y-6">
           <div className="flex items-center justify-between">
             <h2 className="text-2xl font-bold text-white">
-              {isGirl ? "Stag Matchmaking" : "Available Requests"}
+              {isGirl ? "Stag Requests" : "Available Requests"}
             </h2>
             <Button variant="outline" size="sm" onClick={() => setShowFilters(true)}>
               <Filter className="w-4 h-4 mr-2" />
