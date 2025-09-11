@@ -208,6 +208,9 @@ export async function GET(request: NextRequest) {
     const minAgeFilter = minAge ? parseInt(minAge) : settings?.minAge || 18
     const maxAgeFilter = maxAge ? parseInt(maxAge) : settings?.maxAge || 35
 
+    // Determine opposite gender for filtering
+    const oppositeGender = user.gender === 'MALE' ? 'FEMALE' : 'MALE';
+
     // Build where clause
     const whereClause: any = {
       isActive: true,
@@ -219,9 +222,7 @@ export async function GET(request: NextRequest) {
         ]
       },
       user: {
-        gender: {
-          in: ['MALE', 'FEMALE']
-        }
+        gender: oppositeGender
       }
     }
 

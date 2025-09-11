@@ -110,50 +110,20 @@ export async function PATCH(
         return NextResponse.json({ error: "Already matched with this request" }, { status: 400 })
       }
 
-      // Create match
-      const match = await prisma.stagMatch.create({
+      // Create a pending match (a "like")
+      const pendingMatch = await prisma.stagMatch.create({
         data: {
           requestId: params.requestId,
           girlUserId,
           boyUserId,
-          status: 'MATCHED'
-        },
-        include: {
-          girl: {
-            select: {
-              id: true,
-              name: true,
-              image: true
-            }
-          },
-          boy: {
-            select: {
-              id: true,
-              name: true,
-              image: true
-            }
-          },
-          request: {
-            include: {
-              preferredClub: {
-                select: {
-                  id: true,
-                  name: true,
-                  location: true
-                }
-              }
-            }
-          }
+          status: 'PENDING'
         }
       })
 
-      // Deactivate the request since it's been matched
-      await prisma.stagRequest.update({
-        where: { id: params.requestId },
-        data: { isActive: false }
-      })
+      // Note: The original request is NOT deactivated here. 
+      // It remains active until the requester confirms the match.
 
-      return NextResponse.json({ success: true, match })
+      return NextResponse.json({ success: true, message: "Like sent successfully." })
     }
 
     return NextResponse.json({ error: "Invalid action" }, { status: 400 })

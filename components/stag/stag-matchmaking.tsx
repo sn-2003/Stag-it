@@ -478,10 +478,9 @@ export function StagMatchmaking({ session }: StagMatchmakingProps) {
 
         const data = await response.json()
         if (data.success) {
-          toast.success("Match created! You can now chat.")
-          fetchMatches()
+          toast.success("Like sent successfully!")
         } else {
-          toast.error(data.error || "Failed to create match")
+          toast.error(data.error || "Failed to send like")
         }
       }
 

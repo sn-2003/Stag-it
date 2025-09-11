@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Clock, Star, MapPin, Trash2, Heart, Users, Calendar } from "lucide-react"
 import Image from "next/image"
 import { toast } from "sonner"
+import { StagLikesYou } from './stag-likes-you';
 
 interface StagRequest {
   id: string
@@ -121,9 +122,16 @@ export function StagMyRequests() {
 
   return (
     <div className="space-y-6">
+      {/* Likes You Section */}
+      {requests.some(req => req.isActive) && (
+        <div className="space-y-4 mb-6">
+          <StagLikesYou />
+        </div>
+      )}
+
       {/* Requests List */}
       <div className="space-y-4">
-        <h2 className="text-xl font-semibold text-white">Your Requests</h2>
+        <h2 className="text-xl font-semibold text-white">Your Requests History</h2>
         
         {requests.length === 0 ? (
           <Card className="bg-black/40 border-white/10 backdrop-blur-xl rounded-3xl overflow-hidden">
