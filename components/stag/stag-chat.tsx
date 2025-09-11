@@ -176,19 +176,11 @@ export function StagChat({ match, onClose, onEndMatch, onBlockUser }: StagChatPr
         <CardHeader className="flex-shrink-0 border-b border-white/10">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              {otherUser.image ? (
-                <Image
-                  src={otherUser.image}
-                  alt={otherUser.name}
-                  width={40}
-                  height={40}
-                  className="rounded-full"
-                />
-              ) : (
-                <div className="w-10 h-10 bg-gradient-to-r from-pink-500/20 to-purple-500/20 rounded-full flex items-center justify-center">
-                  <MessageCircle className="w-5 h-5 text-white" />
-                </div>
-              )}
+              <div className="w-10 h-10 bg-gradient-to-r from-pink-500/20 to-purple-500/20 rounded-full flex items-center justify-center border-2 border-white/20">
+                <span className="text-white font-semibold text-lg">
+                  {otherUser.name.charAt(0).toUpperCase()}
+                </span>
+              </div>
               <div>
                 <h3 className="text-white font-medium">{otherUser.name}</h3>
                 {match.request.preferredClub && (
