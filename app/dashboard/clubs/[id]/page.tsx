@@ -8,6 +8,23 @@ import { MapPin, Phone, Mail, Globe, Instagram, Calendar, Users } from "lucide-r
 import Image from "next/image"
 import Link from "next/link"
 
+interface EventClub {
+  id: string;
+  name: string;
+  location: string;
+}
+
+interface Event {
+  id: string;
+  eventDate: Date;
+  title: string;
+  description?: string;
+  status: string;
+  imageUrl?: string | null;
+  startTime?: string;
+  club: EventClub;
+}
+
 export default async function ClubDetailsPage({ params }: { params: { id: string } }) {
   const session = await getServerSession(authOptions)
 
@@ -61,8 +78,9 @@ export default async function ClubDetailsPage({ params }: { params: { id: string
       </div>
 
       <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="mb-6">
-          <Link href="/dashboard" className="text-purple-400 hover:text-purple-300 flex items-center gap-2 mb-4">
+        {/* Header Section */}
+        <div className="mb-8">
+          <Link href="/dashboard" className="text-purple-400 hover:text-purple-300 flex items-center gap-2 mb-6 inline-block">
             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4">
               <path d="m15 18-6-6 6-6" />
             </svg>
@@ -187,7 +205,7 @@ export default async function ClubDetailsPage({ params }: { params: { id: string
                   
                   {club.events.length > 0 ? (
                     <div className="space-y-4">
-                      {club.events.map((event) => (
+                      {club.events.map((event: Event) => (
                         <Link 
                           key={event.id} 
                           href={`/dashboard/events/${event.id}`}

@@ -262,8 +262,8 @@ export default function ProfileForm({ user, profile, preferences }: ProfileFormP
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center gap-4 mb-8">
-        <Link href="/dashboard">
+      <div className="mb-8">
+        <Link href="/dashboard" className="inline-block mb-6">
           <Button variant="ghost" size="sm" className="text-gray-300 hover:text-white hover:bg-white/10">
             <ArrowLeft className="w-4 h-4 mr-2" />
             Back to Dashboard

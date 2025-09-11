@@ -251,7 +251,7 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
                     href="/dashboard/stag"
                     className="text-gray-300 hover:text-white transition-colors duration-300 relative group"
                   >
-                    Stag Matchmaking
+                    Stag Matching
                     <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gradient-to-r from-purple-600 to-pink-600 group-hover:w-full transition-all duration-300" />
                   </Link>
                   {profile?.isClubOwner && (
@@ -354,7 +354,7 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
                       className="text-gray-300 hover:text-white transition-colors duration-300 p-2"
                       onClick={() => setIsMenuOpen(false)}
                     >
-                      Stag Matchmaking
+                      Stag Matching
                     </Link>
                     {profile?.isClubOwner && (
                       <Link
@@ -396,9 +396,7 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
               Club Experiences
             </span>
           </h1>
-          <p className="text-xl text-gray-300 mb-8 max-w-2xl mx-auto">
-            Find the hottest events, connect with exclusive clubs, and create unforgettable nights
-          </p>
+          
           
           {/* Enhanced Search */}
           <div className="max-w-2xl mx-auto mb-8">

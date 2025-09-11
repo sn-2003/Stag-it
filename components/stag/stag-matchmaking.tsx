@@ -535,12 +535,11 @@ export function StagMatchmaking({ session }: StagMatchmakingProps) {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold bg-gradient-to-r from-pink-400 to-purple-400 bg-clip-text text-transparent">
-            Stag Matchmaking
+            Stag Matching
           </h1>
-          <p className="text-gray-400">Find your perfect club partner</p>
+          <p className="text-gray-400">Swipe for stag entries</p>
         </div>
-        <StagStatsCard />
-      </div>
+        {/* <StagStatsCard /> */}      </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
         {/* Desktop Navigation - Full Grid */}
@@ -708,12 +707,6 @@ export function StagMatchmaking({ session }: StagMatchmakingProps) {
               </Card>
             ) : (
               <div className="flex flex-col items-center">
-                {/* Request Counter */}
-                <div className="mb-4 bg-black/50 backdrop-blur-sm rounded-full px-3 py-1">
-                  <span className="text-white text-sm">
-                    {currentRequestIndex + 1} / {requests.length}
-                  </span>
-                </div>
                 <EnhancedProfileCard 
                   request={currentRequest} 
                   onSwipe={handleSwipe} 
