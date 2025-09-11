@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -30,12 +30,7 @@ export function StagRequestForm({ onRequestCreated }: StagRequestFormProps) {
     location: ""
   })
 
-  useEffect(() => {
-    fetchClubs()
-    getUserLocation()
-  }, [])
-
-  const fetchClubs = async () => {
+  const fetchClubs = useCallback(async () => {
     try {
       const response = await fetch('/api/clubs')
       const data = await response.json()
@@ -45,7 +40,12 @@ export function StagRequestForm({ onRequestCreated }: StagRequestFormProps) {
     } catch (error) {
       console.error("Error fetching clubs:", error)
     }
-  }
+  }, [])
+
+  useEffect(() => {
+    fetchClubs()
+    getUserLocation()
+  }, [fetchClubs])
 
   const getUserLocation = () => {
     if (navigator.geolocation) {

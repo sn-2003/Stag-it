@@ -13,8 +13,9 @@ export default function SessionProviderWrapper({
     <SessionProvider 
       session={session}
       basePath="/api/auth"
-      refetchInterval={5 * 60} // Refetch session every 5 minutes
-      refetchOnWindowFocus={true}
+      refetchInterval={10 * 60} // Refetch session every 10 minutes (balanced approach)
+      refetchOnWindowFocus={true} // Keep refetch on focus for critical functions
+      refetchWhenOffline={false} // Don't refetch when offline
     >
       {children}
     </SessionProvider>

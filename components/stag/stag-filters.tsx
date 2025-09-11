@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -24,11 +24,7 @@ export function StagFilters({ onApplyFilters, onClose, settings }: StagFiltersPr
     clubId: "any"
   })
 
-  useEffect(() => {
-    fetchClubs()
-  }, [])
-
-  const fetchClubs = async () => {
+  const fetchClubs = useCallback(async () => {
     try {
       const response = await fetch('/api/clubs')
       const data = await response.json()
@@ -38,7 +34,11 @@ export function StagFilters({ onApplyFilters, onClose, settings }: StagFiltersPr
     } catch (error) {
       console.error("Error fetching clubs:", error)
     }
-  }
+  }, [])
+
+  useEffect(() => {
+    fetchClubs()
+  }, [fetchClubs])
 
   const handleApply = () => {
     onApplyFilters(filters)

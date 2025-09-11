@@ -12,6 +12,8 @@ interface PageProps {
 }
 
 export default async function DashboardPage({ searchParams }: PageProps) {
+  // Await searchParams to fix Next.js dynamic API warning
+  const awaitedSearchParams = await searchParams
   const session = await getServerSession(authOptions) as any
   let profile = null
   
@@ -31,8 +33,8 @@ export default async function DashboardPage({ searchParams }: PageProps) {
     })
   }
 
-  // Get location filter from search params
-  const locationFilter = searchParams.location
+  // Get location filter from awaited search params
+  const locationFilter = awaitedSearchParams.location
 
   // Get upcoming events with all required fields
   let query = `

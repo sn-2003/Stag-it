@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { useSwipeable } from "react-swipeable"
 import { motion, AnimatePresence } from "framer-motion"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -395,80 +395,34 @@ export function StagMatchmaking({ session }: StagMatchmakingProps) {
     }
   };
 
-
-  useEffect(() => {
-    console.log('🚀 Component mounted - session:', !!session, 'isGirl:', isGirl)
-    if (session?.user) {
-      console.log('✅ Session available, fetching data...')
-      fetchSettings()
-      fetchMatches()
-      console.log('📍 Getting user location...')
-      getUserLocation()
-    }
-  }, [session, isGirl])
-
-  useEffect(() => {
-    console.log('🔧 Settings useEffect - isGirl:', isGirl, 'settings:', settings)
-    if (settings?.isMatchmakingEnabled) {
-      console.log('📡 Fetching requests from settings useEffect...')
-      fetchRequests()
-    }
-  }, [settings])
-
-  // Additional useEffect to fetch requests when location becomes available
-  useEffect(() => {
-    console.log('📍 Location useEffect - isGirl:', isGirl, 'settings:', !!settings, 'userLocation:', !!userLocation)
-    if (settings?.isMatchmakingEnabled && userLocation) {
-      console.log('📡 Fetching requests from location useEffect...')
-      fetchRequests()
-    }
-  }, [userLocation, settings])
-
-  const getUserLocation = () => {
-    console.log('🗺️ getUserLocation called')
-    if (navigator.geolocation) {
-      console.log('📱 Geolocation available, requesting position...')
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          console.log('✅ Location obtained:', position.coords.latitude, position.coords.longitude)
-          setUserLocation({
-            lat: position.coords.latitude,
-            lng: position.coords.longitude
-          })
-        },
-        (error) => {
-          console.error("❌ Error getting location:", error)
-          // Continue without location
-        }
-      )
-    } else {
-      console.log('❌ Geolocation not available')
-    }
-  }
-
-  const fetchSettings = async () => {
-    console.log('⚙️ fetchSettings called')
-    try {
+  const fetchSettings = useCallback(async () => {
+      try {
       const response = await fetch('/api/stag/settings')
       const data = await response.json()
-      console.log('📋 Settings response:', data)
-      if (data.success) {
-        console.log('✅ Settings loaded:', data.settings)
+          if (data.success) {
         setSettings(data.settings)
       } else {
-        console.log('❌ Settings fetch failed:', data)
       }
     } catch (error) {
-      console.error("❌ Error fetching settings:", error)
+      console.error("Error fetching settings:", error)
     } finally {
       setLoading(false)
     }
-  }
+  }, [])
 
-  const fetchRequests = async (filters?: any) => {
-    console.log('📡 fetchRequests called with filters:', filters)
-    console.log('📍 Current userLocation:', userLocation)
-    console.log('⚙️ Current settings:', settings)
+  const fetchMatches = useCallback(async () => {
+    try {
+      const response = await fetch('/api/stag/matches')
+      const data = await response.json()
+      if (data.success) {
+        setMatches(data.matches)
+      }
+    } catch (error) {
+      console.error("Error fetching matches:", error)
+    }
+  }, [])
+
+  const fetchRequests = useCallback(async (filters?: any) => {
 
     try {
       const params = new URLSearchParams({
@@ -483,35 +437,58 @@ export function StagMatchmaking({ session }: StagMatchmakingProps) {
         limit: "50"
       })
 
-      console.log('🔗 API URL:', `/api/stag/requests?${params}`)
       
       const response = await fetch(`/api/stag/requests?${params}`)
       const data = await response.json()
-      console.log('📋 Requests response:', data)
       
       if (data.success) {
-        console.log('✅ Requests loaded:', data.requests?.length || 0, 'requests')
         setRequests(data.requests)
         setCurrentRequestIndex(0)
       } else {
-        console.log('❌ Requests fetch failed:', data)
       }
     } catch (error) {
-      console.error("❌ Error fetching requests:", error)
+      console.error("Error fetching requests:", error)
+    }
+  }, [settings, userLocation])
+
+  useEffect(() => {
+    if (session?.user) {
+      fetchSettings()
+      fetchMatches()
+      getUserLocation()
+    }
+  }, [session, isGirl, fetchSettings, fetchMatches])
+
+  useEffect(() => {
+    if (settings?.isMatchmakingEnabled) {
+      fetchRequests()
+    }
+  }, [settings, fetchRequests])
+
+  // Additional useEffect to fetch requests when location becomes available
+  useEffect(() => {
+    if (settings?.isMatchmakingEnabled && userLocation) {
+      fetchRequests()
+    }
+  }, [userLocation, settings, fetchRequests])
+
+  const getUserLocation = () => {
+      if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          setUserLocation({
+            lat: position.coords.latitude,
+            lng: position.coords.longitude
+          })
+        },
+        (error) => {
+          // Continue without location
+        }
+      )
+    } else {
     }
   }
 
-  const fetchMatches = async () => {
-    try {
-      const response = await fetch('/api/stag/matches')
-      const data = await response.json()
-      if (data.success) {
-        setMatches(data.matches)
-      }
-    } catch (error) {
-      console.error("Error fetching matches:", error)
-    }
-  }
 
   const handleSwipe = async (requestId: string, action: 'accept' | 'reject') => {
     try {

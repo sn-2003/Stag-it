@@ -317,10 +317,18 @@ function ProfileModal({ like, onClose, onConfirm }: {
 }
 
 export function StagLikesYou() {
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
   const [likes, setLikes] = useState<Like[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedLike, setSelectedLike] = useState<Like | null>(null);
+
+  // Immediate session validation for critical likes functionality
+  useEffect(() => {
+    if (status === 'unauthenticated') {
+      console.error('User not authenticated for likes');
+      setLoading(false);
+    }
+  }, [status]);
 
   useEffect(() => {
     fetchLikes();

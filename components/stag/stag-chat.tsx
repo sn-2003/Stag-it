@@ -70,12 +70,20 @@ interface StagChatProps {
 }
 
 export function StagChat({ match, onClose, onEndMatch, onBlockUser }: StagChatProps) {
-  const { data: session } = useSession()
+  const { data: session, status } = useSession()
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [newMessage, setNewMessage] = useState("")
   const [loading, setLoading] = useState(true)
   const [sending, setSending] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
+
+  // Immediate session validation for critical chat functionality
+  useEffect(() => {
+    if (status === 'unauthenticated') {
+      console.error('User not authenticated for chat')
+      onClose()
+    }
+  }, [status, onClose])
 
   const isGirl = session?.user?.id === match.girl.id
   const otherUser = isGirl ? match.boy : match.girl

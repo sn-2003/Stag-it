@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -51,12 +51,7 @@ export function StagSettings({ settings, onSettingsUpdate }: StagSettingsProps) 
   const user = session?.user as { gender?: string } | undefined
   const isGirl = user?.gender === 'FEMALE'
 
-  // Fetch clubs on component mount
-  useEffect(() => {
-    fetchClubs()
-  }, [])
-
-  const fetchClubs = async () => {
+  const fetchClubs = useCallback(async () => {
     try {
       const response = await fetch('/api/clubs')
       const data = await response.json()
@@ -66,7 +61,12 @@ export function StagSettings({ settings, onSettingsUpdate }: StagSettingsProps) 
     } catch (error) {
       console.error("Error fetching clubs:", error)
     }
-  }
+  }, [])
+
+  // Fetch clubs on component mount
+  useEffect(() => {
+    fetchClubs()
+  }, [fetchClubs])
 
   const handleSave = async () => {
     setLoading(true)
