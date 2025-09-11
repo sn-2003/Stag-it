@@ -1,0 +1,350 @@
+import { NextRequest, NextResponse } from "next/server"
+import { getServerSession } from "next-auth/next"
+import { authOptions } from "@/lib/auth"
+import { prisma } from "@/lib/prisma"
+import { z } from "zod"
+
+const createRequestSchema = z.object({
+  preferredClubId: z.string().optional(),
+  note: z.string().max(200).optional(),
+  latitude: z.number().min(-90).max(90).optional(),
+  longitude: z.number().min(-180).max(180).optional(),
+  location: z.string().max(100).optional(),
+})
+
+const getRequestsSchema = z.object({
+  latitude: z.string().optional(),
+  longitude: z.string().optional(),
+  maxDistance: z.string().optional(),
+  minAge: z.string().optional(),
+  maxAge: z.string().optional(),
+  clubId: z.string().optional(),
+  limit: z.string().optional(),
+  offset: z.string().optional(),
+})
+
+export async function POST(request: NextRequest) {
+  try {
+    const session = await getServerSession(authOptions)
+    if (!session?.user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+
+    // Get user details
+    const user = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { gender: true, dateOfBirth: true }
+    })
+
+    if (!user) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 })
+    }
+
+    // Check age requirement (18+)
+    if (user.dateOfBirth) {
+      const age = new Date().getFullYear() - new Date(user.dateOfBirth).getFullYear()
+      if (age < 18) {
+        return NextResponse.json({ error: "Must be 18+ to use matchmaking" }, { status: 403 })
+      }
+    }
+
+    const body = await request.json()
+    const validation = createRequestSchema.safeParse(body)
+    
+    if (!validation.success) {
+      return NextResponse.json({ 
+        error: "Invalid data", 
+        details: validation.error.format() 
+      }, { status: 400 })
+    }
+
+    const { preferredClubId, note, latitude, longitude, location } = validation.data
+
+    // Check daily request limit
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+    
+    const requestLimit = await prisma.stagRequestLimit.findUnique({
+      where: {
+        userId_date: {
+          userId: session.user.id,
+          date: today
+        }
+      }
+    })
+
+    const MAX_DAILY_REQUESTS = 5
+    if (requestLimit && requestLimit.requestCount >= MAX_DAILY_REQUESTS) {
+      return NextResponse.json({ 
+        error: `Daily request limit reached. You can send up to ${MAX_DAILY_REQUESTS} requests per day.` 
+      }, { status: 429 })
+    }
+
+    // Check if user has an active request
+    const existingRequest = await prisma.stagRequest.findFirst({
+      where: {
+        userId: session.user.id,
+        isActive: true,
+        expiresAt: { gt: new Date() }
+      }
+    })
+
+    if (existingRequest) {
+      return NextResponse.json({ 
+        error: "You already have an active request. Wait for it to expire or be matched." 
+      }, { status: 400 })
+    }
+
+    // Create new request (expires in 24 hours)
+    const expiresAt = new Date()
+    expiresAt.setHours(expiresAt.getHours() + 24)
+
+    const stagRequest = await prisma.stagRequest.create({
+      data: {
+        userId: session.user.id,
+        preferredClubId,
+        note,
+        latitude,
+        longitude,
+        location,
+        expiresAt,
+      },
+      include: {
+        user: {
+          select: {
+            id: true,
+            name: true,
+            image: true,
+            dateOfBirth: true
+          }
+        },
+        preferredClub: {
+          select: {
+            id: true,
+            name: true,
+            location: true
+          }
+        }
+      }
+    })
+
+    // Update request limit
+    await prisma.stagRequestLimit.upsert({
+      where: {
+        userId_date: {
+          userId: session.user.id,
+          date: today
+        }
+      },
+      update: {
+        requestCount: { increment: 1 }
+      },
+      create: {
+        userId: session.user.id,
+        date: today,
+        requestCount: 1
+      }
+    })
+
+    return NextResponse.json({ success: true, request: stagRequest })
+  } catch (error) {
+    console.error("Error creating stag request:", error)
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+  }
+}
+
+export async function GET(request: NextRequest) {
+  try {
+    const session = await getServerSession(authOptions)
+    if (!session?.user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+
+    // Get user details
+    const user = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { 
+        gender: true, 
+        dateOfBirth: true,
+        stagSettings: true
+      }
+    })
+
+    if (!user) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 })
+    }
+
+    // Check if matchmaking is enabled
+    if (!user.stagSettings?.isMatchmakingEnabled) {
+      return NextResponse.json({ error: "Matchmaking is not enabled. Please enable it in settings." }, { status: 403 })
+    }
+
+    const { searchParams } = new URL(request.url)
+    const validation = getRequestsSchema.safeParse(Object.fromEntries(searchParams))
+    
+    if (!validation.success) {
+      return NextResponse.json({ 
+        error: "Invalid parameters", 
+        details: validation.error.format() 
+      }, { status: 400 })
+    }
+
+    const {
+      latitude,
+      longitude,
+      maxDistance,
+      minAge,
+      maxAge,
+      clubId,
+      limit = "20",
+      offset = "0"
+    } = validation.data
+
+    // Get user settings for filtering
+    const settings = user.stagSettings
+    const userLat = latitude ? parseFloat(latitude) : null
+    const userLng = longitude ? parseFloat(longitude) : null
+    const maxDist = maxDistance ? parseInt(maxDistance) : settings?.maxDistance || 10
+    const minAgeFilter = minAge ? parseInt(minAge) : settings?.minAge || 18
+    const maxAgeFilter = maxAge ? parseInt(maxAge) : settings?.maxAge || 35
+
+    // Build where clause
+    const whereClause: any = {
+      isActive: true,
+      expiresAt: { gt: new Date() },
+      userId: { 
+        notIn: [
+          session.user.id, // Exclude self
+          ...(settings?.blockedUserIds || []) // Exclude blocked users
+        ]
+      },
+      user: {
+        gender: {
+          in: ['MALE', 'FEMALE']
+        }
+      }
+    }
+
+    // Filter by club if specified
+    if (clubId) {
+      whereClause.preferredClubId = clubId
+    } else if (settings?.allowedClubIds && settings.allowedClubIds.length > 0) {
+      whereClause.OR = [
+        { preferredClubId: { in: settings.allowedClubIds } },
+        { preferredClubId: null }
+      ]
+    }
+
+    // Get requests with user info
+    const requests = await prisma.stagRequest.findMany({
+      where: whereClause,
+      include: {
+        user: {
+          select: {
+            id: true,
+            name: true,
+            image: true,
+            dateOfBirth: true,
+            location: true,
+            bio: true,
+            characteristics: true,
+            prompts: true,
+            photos: {
+              select: {
+                id: true,
+                url: true,
+                order: true
+              },
+              orderBy: {
+                order: 'asc'
+              }
+            }
+          }
+        },
+        preferredClub: {
+          select: {
+            id: true,
+            name: true,
+            location: true
+          }
+        }
+      },
+      orderBy: { createdAt: 'desc' },
+      take: parseInt(limit),
+      skip: parseInt(offset)
+    })
+
+    // Filter by age and distance
+    const filteredRequests = requests.filter((req: any) => {
+      // Age filter
+      if (req.user.dateOfBirth) {
+        const age = new Date().getFullYear() - new Date(req.user.dateOfBirth).getFullYear()
+        if (age < minAgeFilter || age > maxAgeFilter) {
+          return false
+        }
+      }
+
+      // Distance filter
+      if (userLat && userLng && req.latitude && req.longitude) {
+        const distance = calculateDistance(userLat, userLng, req.latitude, req.longitude)
+        if (distance > maxDist) {
+          return false
+        }
+      }
+
+      return true
+    })
+
+    // Check which requests have already been matched by this user
+    const existingMatches = await prisma.stagMatch.findMany({
+      where: {
+        girlUserId: session.user.id,
+        requestId: { in: filteredRequests.map((r: any) => r.id) }
+      },
+      select: { requestId: true }
+    })
+
+    const matchedRequestIds = new Set(existingMatches.map((m: any) => m.requestId))
+
+    // Filter out already matched requests
+    const availableRequests = filteredRequests.filter((req: any) => !matchedRequestIds.has(req.id))
+
+    // Calculate age and distance for each request
+    const requestsWithMetadata = availableRequests.map((req: any) => {
+      const age = req.user.dateOfBirth 
+        ? new Date().getFullYear() - new Date(req.user.dateOfBirth).getFullYear()
+        : null
+
+      const distance = userLat && userLng && req.latitude && req.longitude
+        ? calculateDistance(userLat, userLng, req.latitude, req.longitude)
+        : null
+
+      return {
+        ...req,
+        userAge: age,
+        distance: distance ? Math.round(distance * 10) / 10 : null
+      }
+    })
+
+    return NextResponse.json({ 
+      success: true, 
+      requests: requestsWithMetadata,
+      total: availableRequests.length
+    })
+  } catch (error) {
+    console.error("Error fetching stag requests:", error)
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+  }
+}
+
+// Helper function to calculate distance between two points
+function calculateDistance(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const R = 6371 // Earth's radius in kilometers
+  const dLat = (lat2 - lat1) * Math.PI / 180
+  const dLng = (lng2 - lng1) * Math.PI / 180
+  const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+    Math.sin(dLng / 2) * Math.sin(dLng / 2)
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+  return R * c
+}
