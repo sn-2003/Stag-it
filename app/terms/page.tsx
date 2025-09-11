@@ -30,7 +30,7 @@ export default function TermsAndConditions() {
               <div className="mt-6 p-4 bg-muted/30 rounded-lg">
                 <p className="font-medium text-foreground/90">Company Information:</p>
                 <p className="mt-2 text-foreground/80">
-                  Stag It<br />
+                  Stag It ( S Nikhil )<br />
                   Charoda, Bhilai<br />
                   Chhatisgarh 490025, India<br />
                   Email: nikhil24112003@gmail.com<br />
