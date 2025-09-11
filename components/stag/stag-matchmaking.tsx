@@ -1,6 +1,8 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { useSwipeable } from "react-swipeable"
+import { motion, AnimatePresence } from "framer-motion"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -113,176 +115,220 @@ const getInitial = (name: string) => {
   return name.charAt(0).toUpperCase()
 }
 
+const variants = {
+  enter: (direction: number) => {
+    return {
+      x: direction > 0 ? 1000 : -1000,
+      opacity: 0
+    };
+  },
+  center: {
+    zIndex: 1,
+    x: 0,
+    opacity: 1
+  },
+  exit: (direction: number) => {
+    return {
+      zIndex: 0,
+      x: direction < 0 ? 1000 : -1000,
+      opacity: 0
+    };
+  }
+};
+
+const swipeConfidenceThreshold = 10000;
+const swipePower = (offset: number, velocity: number) => {
+  return Math.abs(offset) * velocity;
+};
+
+
 function EnhancedProfileCard({ request, onSwipe }: { 
   request: StagRequest, 
   onSwipe: (requestId: string, action: 'accept' | 'reject') => void 
 }) {
-  const [currentPhotoIndex, setCurrentPhotoIndex] = useState(0)
-  
   const photos = request.user.photos || []
   const hasPhotos = photos.length > 0
-  const currentPhoto = hasPhotos ? photos[currentPhotoIndex] : null
   
-  
-  const handleNextPhoto = () => {
-    if (hasPhotos && photos.length > 1) {
-      setCurrentPhotoIndex((prev) => (prev + 1) % photos.length)
-    }
-  }
-  
-  const handlePrevPhoto = () => {
-    if (hasPhotos && photos.length > 1) {
-      setCurrentPhotoIndex((prev) => (prev - 1 + photos.length) % photos.length)
-    }
-  }
+  const [[page, direction], setPage] = useState([0, 0]);
+  const imageIndex = hasPhotos ? (page % photos.length + photos.length) % photos.length : 0;
+  const currentPhoto = hasPhotos ? photos[imageIndex] : null;
+
+  const paginate = (newDirection: number) => {
+    setPage([page + newDirection, newDirection]);
+  };
+
+  const handleNextPhoto = () => paginate(1);
+  const handlePrevPhoto = () => paginate(-1);
+
+  const swipeHandlers = useSwipeable({
+    onSwipedLeft: () => handleNextPhoto(),
+    onSwipedRight: () => handlePrevPhoto(),
+    preventScrollOnSwipe: true,
+    trackMouse: true
+  });
   
   return (
-    <div className="relative w-full max-w-sm mx-auto flex flex-col gap-4">
-      {/* Photo Section */}
-      <div className="relative h-96 w-full rounded-2xl overflow-hidden bg-gradient-to-br from-pink-500/20 to-purple-500/20">
-        {currentPhoto ? (
-          <Image
-            src={currentPhoto.url}
-            alt={`${request.user.name}'s photo ${currentPhotoIndex + 1}`}
-            fill
-            className="object-cover"
-          />
-        ) : (
-          <div className="flex items-center justify-center h-full">
-            <UserCircle className="w-32 h-32 text-white/50" />
-          </div>
-        )}
-        
-        {/* Photo Navigation */}
-        {hasPhotos && photos.length > 1 && (
-          <>
-            <div className="absolute top-2 left-2 bg-black/50 backdrop-blur-sm rounded-full px-2 py-1 text-white text-xs z-10">
-              {currentPhotoIndex + 1} / {photos.length}
-            </div>
-            <button
-              onClick={(e) => {
-                e.preventDefault()
-                e.stopPropagation()
-                handlePrevPhoto()
-              }}
-              className="absolute left-2 top-1/2 -translate-y-1/2 bg-black/50 backdrop-blur-sm rounded-full p-2 text-white hover:bg-black/70 transition-colors z-10"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            <button
-              onClick={(e) => {
-                e.preventDefault()
-                e.stopPropagation()
-                handleNextPhoto()
-              }}
-              className="absolute right-2 top-1/2 -translate-y-1/2 bg-black/50 backdrop-blur-sm rounded-full p-2 text-white hover:bg-black/70 transition-colors z-10"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
-            <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1 z-10">
-              {photos.map((_, index) => (
-                <div
-                  key={index}
-                  className={`w-2 h-2 rounded-full transition-colors ${
-                    index === currentPhotoIndex ? 'bg-white' : 'bg-white/50'
-                  }`}
+    <div className="relative w-full max-w-4xl mx-auto">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {/* Left side: Photo */}
+        <div {...swipeHandlers} className="relative h-96 md:h-auto md:aspect-[3/4] w-full rounded-2xl overflow-hidden bg-gradient-to-br from-pink-500/20 to-purple-500/20 cursor-grab active:cursor-grabbing">
+          <AnimatePresence initial={false} custom={direction}>
+            {currentPhoto ? (
+              <motion.div
+                key={page}
+                className="w-full h-full absolute"
+                custom={direction}
+                variants={variants}
+                initial="enter"
+                animate="center"
+                exit="exit"
+                transition={{ x: { type: "spring", stiffness: 300, damping: 30 }, opacity: { duration: 0.2 } }}
+                drag="x"
+                dragConstraints={{ left: 0, right: 0 }}
+                dragElastic={1}
+                onDragEnd={(e, { offset, velocity }) => {
+                  const swipe = swipePower(offset.x, velocity.x);
+                  if (swipe < -swipeConfidenceThreshold) {
+                    paginate(1);
+                  } else if (swipe > swipeConfidenceThreshold) {
+                    paginate(-1);
+                  }
+                }}
+              >
+                <Image
+                  src={currentPhoto.url}
+                  alt={`${request.user.name}'s photo`}
+                  fill
+                  className="object-cover"
+                  priority
                 />
-              ))}
-            </div>
-          </>
-        )}
-        
-        
-        {/* Basic Info Overlay */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent" />
-        <div className="absolute bottom-0 left-0 right-0 p-6">
-          <h2 className="text-3xl font-bold text-white mb-2">
-            {request.user.name.split(' ')[0].charAt(0)}, {request.userAge}
-          </h2>
-          <div className="flex items-center gap-3 text-white/90 mb-2">
-            <MapPin className="w-4 h-4" />
-            <span>{request.distance} km away</span>
-          </div>
-          {request.preferredClub && (
-            <div className="flex items-center gap-2">
-              <Star className="w-4 h-4 text-yellow-400" />
-              <span className="text-yellow-300 text-sm">
-                Prefers {request.preferredClub.name}
-              </span>
-            </div>
+              </motion.div>
+            ) : (
+              <div className="flex items-center justify-center h-full">
+                <UserCircle className="w-32 h-32 text-white/50" />
+              </div>
+            )}
+          </AnimatePresence>
+          
+          {/* Photo Navigation */}
+          {hasPhotos && photos.length > 1 && (
+            <>
+              <div className="absolute top-2 left-2 bg-black/50 backdrop-blur-sm rounded-full px-2 py-1 text-white text-xs z-10">
+                {imageIndex + 1} / {photos.length}
+              </div>
+              <button
+                onClick={(e) => { e.preventDefault(); e.stopPropagation(); handlePrevPhoto(); }}
+                className="absolute left-2 top-1/2 -translate-y-1/2 bg-black/50 backdrop-blur-sm rounded-full p-2 text-white hover:bg-black/70 transition-colors z-10"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <button
+                onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleNextPhoto(); }}
+                className="absolute right-2 top-1/2 -translate-y-1/2 bg-black/50 backdrop-blur-sm rounded-full p-2 text-white hover:bg-black/70 transition-colors z-10"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+              <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1 z-10">
+                {photos.map((_, index) => (
+                  <motion.div
+                    key={index}
+                    className={`w-2 h-2 rounded-full transition-colors ${
+                      index === imageIndex ? 'bg-white' : 'bg-white/50'
+                    }`}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ duration: 0.2 }}
+                  />
+                ))}
+              </div>
+            </>
           )}
+          
+          {/* Basic Info Overlay */}
+          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent" />
+          <div className="absolute bottom-0 left-0 right-0 p-6">
+            <h2 className="text-3xl font-bold text-white mb-2">
+              {request.user.name.split(' ')[0].charAt(0)}, {request.userAge}
+            </h2>
+            <div className="flex items-center gap-3 text-white/90 mb-2">
+              <MapPin className="w-4 h-4" />
+              <span>{request.distance} km away</span>
+            </div>
+            {request.preferredClub && (
+              <div className="flex items-center gap-2">
+                <Star className="w-4 h-4 text-yellow-400" />
+                <span className="text-yellow-300 text-sm">
+                  Prefers {request.preferredClub.name}
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Right side: Detailed Info */}
+        <div className="max-h-96 md:max-h-full overflow-y-auto mobile-scroll pr-2">
+          <style jsx>{`
+            .mobile-scroll {
+              -webkit-overflow-scrolling: touch;
+              scrollbar-width: thin;
+              scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
+            }
+            .mobile-scroll::-webkit-scrollbar {
+              width: 6px;
+            }
+            .mobile-scroll::-webkit-scrollbar-track {
+              background: transparent;
+            }
+            .mobile-scroll::-webkit-scrollbar-thumb {
+              background-color: rgba(255, 255, 255, 0.3);
+              border-radius: 3px;
+            }
+          `}</style>
+          <div className="space-y-4">
+            {request.user.bio && (
+              <div>
+                <h3 className="text-white font-semibold mb-2">About</h3>
+                <p className="text-gray-300 text-sm">{request.user.bio}</p>
+              </div>
+            )}
+            
+            {request.user.characteristics && Object.keys(request.user.characteristics).length > 0 && (
+              <div>
+                <h3 className="text-white font-semibold mb-2">Characteristics</h3>
+                <div className="flex flex-wrap gap-2">
+                  {Object.entries(request.user.characteristics).map(([key, value]) => (
+                    <Badge key={key} variant="secondary" className="bg-pink-500/20 text-pink-300 border-pink-500/30">
+                      {String(value)}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            )}
+            
+            {request.user.prompts && Object.keys(request.user.prompts).length > 0 && (
+              <div>
+                <h3 className="text-white font-semibold mb-2">Prompts</h3>
+                <div className="space-y-3">
+                  {Object.entries(request.user.prompts).map(([key, value]) => (
+                    <div key={key} className="bg-white/5 rounded-lg p-3">
+                      <p className="text-gray-400 text-xs mb-1">{String(key)}</p>
+                      <p className="text-white text-sm">{String(value)}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            
+            {request.note && (
+              <div>
+                <h3 className="text-white font-semibold mb-2">Looking for</h3>
+                <p className="text-gray-300 text-sm italic">"{request.note}"</p>
+              </div>
+            )}
+          </div>
         </div>
       </div>
-      
-      {/* Detailed Info Panel - Always visible and scrollable */}
-      <div className="bg-black/40 backdrop-blur-xl rounded-2xl p-6 border border-white/10 max-h-80 overflow-y-auto mobile-scroll">
-        <style jsx>{`
-          .mobile-scroll {
-            -webkit-overflow-scrolling: touch;
-            scrollbar-width: thin;
-            scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
-          }
-          .mobile-scroll::-webkit-scrollbar {
-            width: 6px;
-          }
-          .mobile-scroll::-webkit-scrollbar-track {
-            background: transparent;
-          }
-          .mobile-scroll::-webkit-scrollbar-thumb {
-            background-color: rgba(255, 255, 255, 0.3);
-            border-radius: 3px;
-          }
-        `}</style>
-        {/* Bio */}
-        {request.user.bio && (
-          <div className="mb-4">
-            <h3 className="text-white font-semibold mb-2">About</h3>
-            <p className="text-gray-300 text-sm">{request.user.bio}</p>
-          </div>
-        )}
-        
-        {/* Characteristics */}
-        {request.user.characteristics && Object.keys(request.user.characteristics).length > 0 && (
-          <div className="mb-4">
-            <h3 className="text-white font-semibold mb-2">Characteristics</h3>
-            <div className="flex flex-wrap gap-2">
-              {Object.entries(request.user.characteristics).map(([key, value]) => (
-                <Badge
-                  key={key}
-                  variant="secondary"
-                  className="bg-pink-500/20 text-pink-300 border-pink-500/30"
-                >
-                  {String(value)}
-                </Badge>
-              ))}
-            </div>
-          </div>
-        )}
-        
-        {/* Prompts */}
-        {request.user.prompts && Object.keys(request.user.prompts).length > 0 && (
-          <div className="mb-4">
-            <h3 className="text-white font-semibold mb-2">Prompts</h3>
-            <div className="space-y-3">
-              {Object.entries(request.user.prompts).map(([key, value]) => (
-                <div key={key} className="bg-white/5 rounded-lg p-3">
-                  <p className="text-gray-400 text-xs mb-1">{String(key)}</p>
-                  <p className="text-white text-sm">{String(value)}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-        
-        {/* Note */}
-        {request.note && (
-          <div className="mb-4">
-            <h3 className="text-white font-semibold mb-2">Looking for</h3>
-            <p className="text-gray-300 text-sm italic">"{request.note}"</p>
-          </div>
-        )}
-      </div>
-      
+
       {/* Action Buttons */}
       <div className="flex gap-4 mt-6">
         <Button

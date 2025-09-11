@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useEffect } from 'react';
+import { useSwipeable } from 'react-swipeable';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useSession } from 'next-auth/react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -70,32 +72,56 @@ function calculateAge(dateOfBirth: string): number {
   return age;
 }
 
+const variants = {
+  enter: (direction: number) => ({
+    x: direction > 0 ? 1000 : -1000,
+    opacity: 0
+  }),
+  center: {
+    zIndex: 1,
+    x: 0,
+    opacity: 1
+  },
+  exit: (direction: number) => ({
+    zIndex: 0,
+    x: direction < 0 ? 1000 : -1000,
+    opacity: 0
+  })
+};
+
+const swipeConfidenceThreshold = 10000;
+const swipePower = (offset: number, velocity: number) => {
+  return Math.abs(offset) * velocity;
+};
+
 function ProfileModal({ like, onClose, onConfirm }: { 
   like: Like, 
   onClose: () => void,
   onConfirm: (matchId: string) => void 
 }) {
   const { data: session } = useSession();
-  const [currentPhotoIndex, setCurrentPhotoIndex] = useState(0);
-  
-  // The liker is the user who is NOT the current session user
   const liker = like.girl.id === session?.user?.id ? like.boy : like.girl;
   const photos = liker.photos || [];
   const hasPhotos = photos.length > 0;
-  const currentPhoto = hasPhotos ? photos[currentPhotoIndex] : null;
   const userAge = liker.dateOfBirth ? calculateAge(liker.dateOfBirth) : undefined;
-  
-  const handleNextPhoto = () => {
-    if (hasPhotos && photos.length > 1) {
-      setCurrentPhotoIndex((prev) => (prev + 1) % photos.length);
-    }
+
+  const [[page, direction], setPage] = useState([0, 0]);
+  const imageIndex = hasPhotos ? (page % photos.length + photos.length) % photos.length : 0;
+  const currentPhoto = hasPhotos ? photos[imageIndex] : null;
+
+  const paginate = (newDirection: number) => {
+    setPage([page + newDirection, newDirection]);
   };
-  
-  const handlePrevPhoto = () => {
-    if (hasPhotos && photos.length > 1) {
-      setCurrentPhotoIndex((prev) => (prev - 1 + photos.length) % photos.length);
-    }
-  };
+
+  const handleNextPhoto = () => paginate(1);
+  const handlePrevPhoto = () => paginate(-1);
+
+  const swipeHandlers = useSwipeable({
+    onSwipedLeft: () => handleNextPhoto(),
+    onSwipedRight: () => handlePrevPhoto(),
+    preventScrollOnSwipe: true,
+    trackMouse: true
+  });
   
   return (
     <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
@@ -114,25 +140,50 @@ function ProfileModal({ like, onClose, onConfirm }: {
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Left side: Photo */}
-            <div className="relative h-96 w-full rounded-2xl overflow-hidden bg-gradient-to-br from-pink-500/20 to-purple-500/20">
-              {currentPhoto ? (
-                <Image
-                  src={currentPhoto.url}
-                  alt={`${liker.name}'s photo ${currentPhotoIndex + 1}`}
-                  fill
-                  className="object-cover"
-                />
-              ) : (
-                <div className="flex items-center justify-center h-full">
-                  <UserCircle className="w-32 h-32 text-white/50" />
-                </div>
-              )}
+            <div {...swipeHandlers} className="relative h-96 w-full rounded-2xl overflow-hidden bg-gradient-to-br from-pink-500/20 to-purple-500/20 cursor-grab active:cursor-grabbing">
+              <AnimatePresence initial={false} custom={direction}>
+                {currentPhoto ? (
+                  <motion.div
+                    key={page}
+                    className="w-full h-full absolute"
+                    custom={direction}
+                    variants={variants}
+                    initial="enter"
+                    animate="center"
+                    exit="exit"
+                    transition={{ x: { type: "spring", stiffness: 300, damping: 30 }, opacity: { duration: 0.2 } }}
+                    drag="x"
+                    dragConstraints={{ left: 0, right: 0 }}
+                    dragElastic={1}
+                    onDragEnd={(e, { offset, velocity }) => {
+                      const swipe = swipePower(offset.x, velocity.x);
+                      if (swipe < -swipeConfidenceThreshold) {
+                        paginate(1);
+                      } else if (swipe > swipeConfidenceThreshold) {
+                        paginate(-1);
+                      }
+                    }}
+                  >
+                    <Image
+                      src={currentPhoto.url}
+                      alt={`${liker.name}'s photo`}
+                      fill
+                      className="object-cover"
+                      priority
+                    />
+                  </motion.div>
+                ) : (
+                  <div className="flex items-center justify-center h-full">
+                    <UserCircle className="w-32 h-32 text-white/50" />
+                  </div>
+                )}
+              </AnimatePresence>
               
               {/* Photo Navigation */}
               {hasPhotos && photos.length > 1 && (
                 <>
                   <div className="absolute top-2 left-2 bg-black/50 backdrop-blur-sm rounded-full px-2 py-1 text-white text-xs z-10">
-                    {currentPhotoIndex + 1} / {photos.length}
+                    {imageIndex + 1} / {photos.length}
                   </div>
                   <button
                     onClick={(e) => { e.preventDefault(); e.stopPropagation(); handlePrevPhoto(); }}
@@ -151,7 +202,7 @@ function ProfileModal({ like, onClose, onConfirm }: {
                       <div
                         key={index}
                         className={`w-2 h-2 rounded-full transition-colors ${
-                          index === currentPhotoIndex ? 'bg-white' : 'bg-white/50'
+                          index === imageIndex ? 'bg-white' : 'bg-white/50'
                         }`}
                       />
                     ))}
