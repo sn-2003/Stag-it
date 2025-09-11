@@ -57,7 +57,6 @@ export const authOptions: NextAuthOptions = {
           id: user.id,
           email: user.email,
           name: user.fullName || user.name || null,
-          image: user.profileImageUrl || user.image || null,
           gender: user.gender || null
         }
       }

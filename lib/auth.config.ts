@@ -51,7 +51,6 @@ export const authOptions: NextAuthOptions = {
             id: user.id,
             email: user.email,
             name: user.name,
-            image: user.image,
           };
         } catch (error) {
           console.error('Authorization error:', error);

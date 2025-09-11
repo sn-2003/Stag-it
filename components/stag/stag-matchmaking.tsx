@@ -108,6 +108,11 @@ interface StagMatchmakingProps {
   session: Session
 }
 
+// Helper function to get first letter of name
+const getInitial = (name: string) => {
+  return name.charAt(0).toUpperCase()
+}
+
 function EnhancedProfileCard({ request, onSwipe }: { 
   request: StagRequest, 
   onSwipe: (requestId: string, action: 'accept' | 'reject') => void 
@@ -790,19 +795,11 @@ export function StagMatchmaking({ session }: StagMatchmakingProps) {
                     onClick={() => setSelectedMatch(match)}
                   >
                     <div className="flex items-center gap-3 p-4">
-                      {otherUser.image ? (
-                        <Image
-                          src={otherUser.image}
-                          alt={otherUser.name}
-                          width={48}
-                          height={48}
-                          className="w-12 h-12 rounded-full object-cover border-2 border-white/20"
-                        />
-                      ) : (
-                        <div className="w-12 h-12 rounded-full bg-white/10 flex items-center justify-center border-2 border-white/20">
-                          <Users className="w-6 h-6 text-white/50" />
-                        </div>
-                      )}
+                      <div className="w-12 h-12 rounded-full bg-gradient-to-br from-pink-500/20 to-purple-500/20 flex items-center justify-center border-2 border-white/20">
+                        <span className="text-white font-semibold text-lg">
+                          {getInitial(otherUser.name)}
+                        </span>
+                      </div>
                       
                       <div className="flex-1">
                         <h4 className="text-white font-medium">{otherUser.name}</h4>

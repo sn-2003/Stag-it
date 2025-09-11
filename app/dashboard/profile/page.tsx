@@ -77,8 +77,7 @@ export default async function ProfilePage() {
           user={{
             id: user.id,
             name: user.name,
-            email: user.email,
-            image: user.image
+            email: user.email
           }} 
           profile={profile} 
           preferences={preferences} 

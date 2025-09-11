@@ -132,36 +132,6 @@ export default function ProfileForm({ user, profile, preferences }: ProfileFormP
     }))
   }
 
-  const handleProfilePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-
-    const formData = new FormData()
-    formData.append("file", file)
-
-    try {
-      const response = await fetch("/api/user/profile-photo", {
-        method: "POST",
-        body: formData,
-      })
-
-      if (!response.ok) {
-        throw new Error("Failed to upload profile photo")
-      }
-
-      const { imageUrl } = await response.json()
-      
-      // Update the user image in the state
-      if (user) {
-        user.image = imageUrl
-      }
-      
-      toast.success("Profile photo updated successfully!")
-    } catch (error) {
-      console.error("Error uploading profile photo:", error)
-      toast.error("Failed to upload profile photo")
-    }
-  }
 
   const handlePreferenceChange = (field: string, value: any) => {
     setPreferencesData((prev) => ({ ...prev, [field]: value }))
@@ -287,37 +257,10 @@ export default function ProfileForm({ user, profile, preferences }: ProfileFormP
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-6">
-            {/* Profile Picture */}
+            {/* User Info */}
             <div className="flex items-center gap-6">
-              <div className="relative">
-                <div className="w-20 h-20 bg-gradient-to-br from-pink-500/20 to-purple-500/20 rounded-full flex items-center justify-center">
-                  {user?.image ? (
-                    <Image
-                      src={user.image}
-                      alt="Profile"
-                      width={80}
-                      height={80}
-                      className="rounded-full object-cover"
-                    />
-                  ) : (
-                    <User className="w-8 h-8 text-purple-400" />
-                  )}
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  className="absolute -bottom-2 -right-2 w-8 h-8 rounded-full bg-pink-500 hover:bg-pink-600 p-0"
-                  onClick={() => document.getElementById('profile-photo-upload')?.click()}
-                >
-                  <Camera className="w-4 h-4" />
-                </Button>
-                <Input 
-                  type="file" 
-                  id="profile-photo-upload" 
-                  className="hidden" 
-                  onChange={handleProfilePhotoUpload} 
-                  accept="image/*" 
-                />
+              <div className="w-20 h-20 bg-gradient-to-br from-pink-500/20 to-purple-500/20 rounded-full flex items-center justify-center">
+                <User className="w-8 h-8 text-purple-400" />
               </div>
               <div>
                 <h3 className="text-lg font-semibold text-white">{formData.fullName || "Your Name"}</h3>
@@ -419,13 +362,14 @@ export default function ProfileForm({ user, profile, preferences }: ProfileFormP
           </CardContent>
         </Card>
 
-        {/* My Photos */}
+        {/* Profile Photos */}
         <Card className="bg-white/5 border-purple-500/20 backdrop-blur-sm">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-white">
               <Camera className="w-5 h-5 text-pink-400" />
-              My Photos
+              Profile Photos (up to 3)
             </CardTitle>
+            <p className="text-gray-400 text-sm">Add photos to showcase yourself</p>
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
@@ -449,7 +393,7 @@ export default function ProfileForm({ user, profile, preferences }: ProfileFormP
                   </div>
                 </div>
               ))}
-              {photos.length < 6 && (
+              {photos.length < 3 && (
                 <div className="aspect-square flex items-center justify-center border-2 border-dashed border-purple-500/50 rounded-lg">
                   <Button
                     type="button"
