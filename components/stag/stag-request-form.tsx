@@ -106,7 +106,7 @@ export function StagRequestForm({ onRequestCreated }: StagRequestFormProps) {
           Create Stag Request
         </CardTitle>
         <p className="text-gray-400">
-          Create a request to find a club partner. Your request will be visible to girls in your area for 24 hours.
+          Create a request to find a club partner. Your request will be visible for 24 hours.
         </p>
       </CardHeader>
       
@@ -176,7 +176,6 @@ export function StagRequestForm({ onRequestCreated }: StagRequestFormProps) {
             <ul className="text-yellow-200 text-sm space-y-1">
               <li>• Your request will expire in 24 hours</li>
               <li>• You can create up to 5 requests per day</li>
-              <li>• Only girls can see and respond to your request</li>
               <li>• Be respectful and genuine in your interactions</li>
             </ul>
           </div>

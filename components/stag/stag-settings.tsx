@@ -225,7 +225,7 @@ export function StagSettings({ settings, onSettingsUpdate }: StagSettingsProps) 
                   <div className="flex items-center justify-between p-3 bg-white/5 rounded-lg">
                     <div>
                       <p className="text-white text-sm">Hide Full Name</p>
-                      <p className="text-gray-400 text-xs">Show only first name to matches</p>
+                      <p className="text-gray-400 text-xs">Show only first letter to matches</p>
                     </div>
                     <Switch
                       checked={formData.hideFullName}

@@ -192,7 +192,7 @@ function EnhancedProfileCard({ request, onSwipe }: {
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent" />
         <div className="absolute bottom-0 left-0 right-0 p-6">
           <h2 className="text-3xl font-bold text-white mb-2">
-            {request.user.name.split(' ')[0]}, {request.userAge}
+            {request.user.name.split(' ')[0].charAt(0)}, {request.userAge}
           </h2>
           <div className="flex items-center gap-3 text-white/90 mb-2">
             <MapPin className="w-4 h-4" />

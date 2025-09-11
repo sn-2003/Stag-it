@@ -121,35 +121,6 @@ export function StagMyRequests() {
 
   return (
     <div className="space-y-6">
-      {/* Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card className="bg-black/40 border-white/10 backdrop-blur-xl rounded-2xl">
-          <CardContent className="p-4 text-center">
-            <div className="text-2xl font-bold text-white">{stats.todayRequestCount}</div>
-            <div className="text-sm text-gray-400">Requests Today</div>
-            <div className="text-xs text-gray-500 mt-1">
-              {stats.maxDailyRequests - stats.todayRequestCount} remaining
-            </div>
-          </CardContent>
-        </Card>
-        
-        <Card className="bg-black/40 border-white/10 backdrop-blur-xl rounded-2xl">
-          <CardContent className="p-4 text-center">
-            <div className="text-2xl font-bold text-white">{requests.length}</div>
-            <div className="text-sm text-gray-400">Total Requests</div>
-          </CardContent>
-        </Card>
-        
-        <Card className="bg-black/40 border-white/10 backdrop-blur-xl rounded-2xl">
-          <CardContent className="p-4 text-center">
-            <div className="text-2xl font-bold text-green-400">
-              {requests.filter(r => r.matches.length > 0).length}
-            </div>
-            <div className="text-sm text-gray-400">Successful Matches</div>
-          </CardContent>
-        </Card>
-      </div>
-
       {/* Requests List */}
       <div className="space-y-4">
         <h2 className="text-xl font-semibold text-white">Your Requests</h2>
