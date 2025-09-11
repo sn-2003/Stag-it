@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
+import { useLocation } from "@/hooks/use-location"
 import { useSwipeable } from "react-swipeable"
 import { motion, AnimatePresence } from "framer-motion"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -353,6 +354,7 @@ function EnhancedProfileCard({ request, onSwipe }: {
 
 export function StagMatchmaking({ session }: StagMatchmakingProps) {
   const router = useRouter()
+  const { selectedLocation, isLoading: isLocationLoading } = useLocation()
   const [activeTab, setActiveTab] = useState("browse")
   const [requests, setRequests] = useState<StagRequest[]>([])
   const [matches, setMatches] = useState<StagMatch[]>([])
@@ -361,7 +363,6 @@ export function StagMatchmaking({ session }: StagMatchmakingProps) {
   const [currentRequestIndex, setCurrentRequestIndex] = useState(0)
   const [showFilters, setShowFilters] = useState(false)
   const [selectedMatch, setSelectedMatch] = useState<StagMatch | null>(null)
-  const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null)
   
   // Derive values from session after hooks
   const userGender = session?.user?.gender || null
@@ -430,10 +431,7 @@ export function StagMatchmaking({ session }: StagMatchmakingProps) {
         minAge: (filters?.minAge || settings?.minAge || 18).toString(),
         maxAge: (filters?.maxAge || settings?.maxAge || 35).toString(),
         ...(filters?.clubId && { clubId: filters.clubId }),
-        ...(userLocation && {
-          latitude: userLocation.lat.toString(),
-          longitude: userLocation.lng.toString(),
-        }),
+        ...(selectedLocation && { location: selectedLocation }),
         limit: "50"
       })
 
@@ -449,13 +447,12 @@ export function StagMatchmaking({ session }: StagMatchmakingProps) {
     } catch (error) {
       console.error("Error fetching requests:", error)
     }
-  }, [settings, userLocation])
+  }, [settings, selectedLocation])
 
   useEffect(() => {
     if (session?.user) {
       fetchSettings()
       fetchMatches()
-      getUserLocation()
     }
   }, [session, isGirl, fetchSettings, fetchMatches])
 
@@ -467,28 +464,10 @@ export function StagMatchmaking({ session }: StagMatchmakingProps) {
 
   // Additional useEffect to fetch requests when location becomes available
   useEffect(() => {
-    if (settings?.isMatchmakingEnabled && userLocation) {
+    if (settings?.isMatchmakingEnabled && selectedLocation) {
       fetchRequests()
     }
-  }, [userLocation, settings, fetchRequests])
-
-  const getUserLocation = () => {
-      if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          setUserLocation({
-            lat: position.coords.latitude,
-            lng: position.coords.longitude
-          })
-        },
-        (error) => {
-          // Continue without location
-        }
-      )
-    } else {
-    }
-  }
-
+  }, [selectedLocation, settings, fetchRequests])
 
   const handleSwipe = async (requestId: string, action: 'accept' | 'reject') => {
     try {
