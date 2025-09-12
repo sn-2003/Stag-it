@@ -165,62 +165,80 @@ export async function GET(request: NextRequest) {
     if (orderStatus.state === 'COMPLETED' || orderStatus.state === 'SUCCESS') {
       // Payment successful - create tickets
       try {
-        await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-        // Update payment status
-        await tx.payment.update({
-          where: { id: payment.id },
-          data: {
-            paymentStatus: "COMPLETED",
-            phonepeTransactionId: transactionId as any,
-            completedAt: new Date(),
-          } as any,
-        })
-
-        // Calculate total amount paid (including platform fee)
+        // Calculate total amount paid (including platform fee) - needed for transaction
         const totalAmountPaid = Number(payment.amount);
         const platformFee = Number(payment.transactionFee || 0);
         const subtotalAmount = Number(payment.netAmount || totalAmountPaid - platformFee);
+        
+        // Use a longer timeout for the transaction (30 seconds instead of default 5)
+        await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+          // First, update payment status (quick operation)
+          await tx.payment.update({
+            where: { id: payment.id },
+            data: {
+              paymentStatus: "COMPLETED",
+              phonepeTransactionId: transactionId as any,
+              completedAt: new Date(),
+            } as any,
+          })
 
-        // Create tickets for each payment item
-        for (const item of payment.paymentItems) {
-          // Calculate the amount per ticket for this ticket type
-          const itemSubtotal = Number(item.totalPrice);
-          const itemPlatformFee = Math.round((itemSubtotal / subtotalAmount) * platformFee);
-          const itemTotalAmount = itemSubtotal + itemPlatformFee;
-          const amountPerTicket = itemTotalAmount / item.quantity;
+          // Prepare all ticket creation data first (outside the loop for efficiency)
+          const ticketCreations: Prisma.TicketCreateManyInput[] = [];
+          const ticketTypeUpdates: Array<{ id: string; increment: number }> = [];
 
-          // Generate unique ticket data for each ticket in the quantity
-          for (let i = 0; i < item.quantity; i++) {
-            const ticketNumber = `TKT-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}-${i}`;
-            const qrCodeData = `EVENT-${payment.eventId}-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+          // Pre-calculate all ticket data
+          for (const item of payment.paymentItems) {
+            const itemSubtotal = Number(item.totalPrice);
+            const itemPlatformFee = Math.round((itemSubtotal / subtotalAmount) * platformFee);
+            const itemTotalAmount = itemSubtotal + itemPlatformFee;
+            const amountPerTicket = itemTotalAmount / item.quantity;
 
-            const ticketData: Prisma.TicketCreateInput = {
-              user: { connect: { id: payment.userId } },
-              event: { connect: { id: payment.eventId! } },
-              ticketType: { connect: { id: item.ticketTypeId } },
-              payment: { connect: { id: payment.id } },
-              ticketNumber: ticketNumber,
-              qrCodeData: qrCodeData,
-              amountPaid: amountPerTicket,
-              paymentMethod: payment.paymentMethod,
-              ticketStatus: "ACTIVE",
-              quantity: 1
-            };
-            
-            const ticket = await tx.ticket.create({
-              data: ticketData
-            })
+            // Track ticket type updates
+            ticketTypeUpdates.push({
+              id: item.ticketTypeId,
+              increment: item.quantity
+            });
+
+            // Generate ticket data for each ticket
+            for (let i = 0; i < item.quantity; i++) {
+              const ticketNumber = `TKT-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}-${i}`;
+              const qrCodeData = `EVENT-${payment.eventId}-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+
+              ticketCreations.push({
+                userId: payment.userId,
+                eventId: payment.eventId!,
+                ticketTypeId: item.ticketTypeId,
+                paymentId: payment.id,
+                ticketNumber: ticketNumber,
+                qrCodeData: qrCodeData,
+                amountPaid: amountPerTicket,
+                paymentMethod: payment.paymentMethod,
+                ticketStatus: "ACTIVE",
+                quantity: 1
+              } as any);
+            }
           }
 
-          // Update ticket type sold count
-          await tx.ticketType.update({
-            where: { id: item.ticketTypeId },
-            data: { soldCount: { increment: item.quantity } },
-          })
-        }
-      })
+          // Create all tickets in a single batch operation
+          if (ticketCreations.length > 0) {
+            await tx.ticket.createMany({
+              data: ticketCreations
+            });
+          }
 
-      console.log(`Successfully processed PhonePe payment and created tickets for Order ID: ${merchantOrderId}`)
+          // Update all ticket type counts in batch
+          for (const update of ticketTypeUpdates) {
+            await tx.ticketType.update({
+              where: { id: update.id },
+              data: { soldCount: { increment: update.increment } },
+            });
+          }
+        }, {
+          maxWait: 30000, // 30 seconds
+          timeout: 30000, // 30 seconds
+        })
+
+        console.log(`Successfully processed PhonePe payment and created tickets for Order ID: ${merchantOrderId}`)
       } catch (transactionError) {
         console.error('Prisma transaction error:', transactionError)
         
