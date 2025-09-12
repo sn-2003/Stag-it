@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Missing signature" }, { status: 400 })
     }
 
-    console.log('PhonePe webhook received:', { signature, bodyLength: rawBody.length })
+    console.log('PhonePe webhook received for validation')
 
     // Get PhonePe client
     const phonepeClient = getPhonePeClient()

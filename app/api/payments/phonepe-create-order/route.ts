@@ -244,15 +244,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    console.log('Creating PhonePe order with amount:', {
-      originalAmount: amount,
-      subtotal,
-      platformFeeAmount,
-      calculatedAmount,
-      amountInPaisa,
-      validatedTickets: validatedTickets.map(t => ({ id: t.ticketType.id, name: t.ticketType.name, quantity: t.quantity, price: t.ticketType.price }))
-    });
-
     // Create PhonePe payment request using builder pattern
     const paymentRequest = StandardCheckoutPayRequest.builder()
       .merchantOrderId(merchantOrderId)
@@ -319,33 +310,9 @@ export async function POST(request: NextRequest) {
     }
 
     // Initiate PhonePe payment
-    console.log('=== PHONEPE PAYMENT REQUEST DEBUG ===');
-    console.log('Creating PhonePe payment with request:', {
-      merchantOrderId: paymentRequest.merchantOrderId,
-      amount: paymentRequest.amount,
-      paymentFlow: (paymentRequest as any).paymentFlow,
-      merchantId: (paymentRequest as any).merchantId,
-      transactionId: (paymentRequest as any).transactionId
-    });
-    
-    // Validate payment request structure
-    console.log('Payment request validation:', {
-      hasMerchantOrderId: !!paymentRequest.merchantOrderId,
-      hasAmount: !!paymentRequest.amount,
-      amountType: typeof paymentRequest.amount,
-      amountValue: paymentRequest.amount
-    });
-    
     try {
-      console.log('Calling phonepeClient.pay()...');
       const paymentResponse = await phonepeClient.pay(paymentRequest);
-      console.log('PhonePe payment response:', {
-        success: true,
-        redirectUrl: paymentResponse.redirectUrl ? 'PRESENT' : 'MISSING',
-        merchantOrderId: (paymentResponse as any).merchantOrderId || 'N/A',
-        responseKeys: Object.keys(paymentResponse),
-        fullResponse: JSON.stringify(paymentResponse, null, 2)
-      });
+      console.log('PhonePe payment initiated successfully for order:', merchantOrderId);
 
       return NextResponse.json({
         success: true,
@@ -362,14 +329,6 @@ export async function POST(request: NextRequest) {
       });
     } catch (error) {
       console.error('PhonePe payment creation failed:', error);
-      console.error('Error details:', {
-        message: (error as any).message,
-        code: (error as any).code,
-        type: (error as any).type,
-        httpStatusCode: (error as any).httpStatusCode,
-        data: (error as any).data
-      });
-      
       return NextResponse.json({
         success: false,
         error: 'Failed to create PhonePe payment',

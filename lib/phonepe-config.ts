@@ -17,33 +17,7 @@ let phonepeClient: StandardCheckoutClient | null = null;
 
 export function getPhonePeClient(): StandardCheckoutClient {
   if (!phonepeClient) {
-    // Log all environment variables for debugging
-    console.log('=== ENVIRONMENT VARIABLES DEBUG ===');
-    console.log('All process.env keys:', Object.keys(process.env).filter(key => key.includes('PHONEPE') || key.includes('NEXT_PUBLIC')));
-    console.log('PHONEPE_MERCHANT_ID:', process.env.PHONEPE_MERCHANT_ID ? '***' + process.env.PHONEPE_MERCHANT_ID.slice(-4) : 'MISSING');
-    console.log('PHONEPE_CLIENT_ID:', process.env.PHONEPE_CLIENT_ID ? '***' + process.env.PHONEPE_CLIENT_ID.slice(-4) : 'MISSING');
-    console.log('PHONEPE_CLIENT_SECRET:', process.env.PHONEPE_CLIENT_SECRET ? '***' + process.env.PHONEPE_CLIENT_SECRET.slice(-4) : 'MISSING');
-    console.log('PHONEPE_CLIENT_VERSION:', process.env.PHONEPE_CLIENT_VERSION);
-    console.log('NODE_ENV:', process.env.NODE_ENV);
-    console.log('NEXT_PUBLIC_BASE_URL:', process.env.NEXT_PUBLIC_BASE_URL);
-    console.log('PHONEPE_REDIRECT_URL:', process.env.PHONEPE_REDIRECT_URL);
-    console.log('PHONEPE_CALLBACK_URL:', process.env.PHONEPE_CALLBACK_URL);
-    console.log('=== END ENV DEBUG ===');
-    
-    console.log('PhonePe Config being used:', {
-      MERCHANT_ID: PHONEPE_CONFIG.MERCHANT_ID ? '***' + PHONEPE_CONFIG.MERCHANT_ID.slice(-4) : 'MISSING',
-      CLIENT_ID: PHONEPE_CONFIG.CLIENT_ID ? '***' + PHONEPE_CONFIG.CLIENT_ID.slice(-4) : 'MISSING',
-      CLIENT_SECRET: PHONEPE_CONFIG.CLIENT_SECRET ? '***' + PHONEPE_CONFIG.CLIENT_SECRET.slice(-4) : 'MISSING',
-      CLIENT_VERSION: PHONEPE_CONFIG.CLIENT_VERSION,
-      ENVIRONMENT: PHONEPE_CONFIG.ENVIRONMENT === Env.PRODUCTION ? 'PRODUCTION' : 'SANDBOX'
-    });
-    
     if (!PHONEPE_CONFIG.MERCHANT_ID || !PHONEPE_CONFIG.CLIENT_ID || !PHONEPE_CONFIG.CLIENT_SECRET) {
-      console.error('Missing PhonePe credentials:', {
-        MERCHANT_ID: !!PHONEPE_CONFIG.MERCHANT_ID,
-        CLIENT_ID: !!PHONEPE_CONFIG.CLIENT_ID,
-        CLIENT_SECRET: !!PHONEPE_CONFIG.CLIENT_SECRET
-      });
       throw new Error('Missing PhonePe credentials');
     }
 
@@ -55,16 +29,7 @@ export function getPhonePeClient(): StandardCheckoutClient {
         PHONEPE_CONFIG.CLIENT_VERSION!,
         PHONEPE_CONFIG.ENVIRONMENT
       );
-      console.log('PhonePe client initialized successfully using getInstance()');
     } catch (error) {
-      console.error('Failed to initialize PhonePe client:', error);
-      console.error('Error details:', {
-        message: (error as any).message,
-        code: (error as any).code,
-        type: (error as any).type,
-        httpStatusCode: (error as any).httpStatusCode,
-        data: (error as any).data
-      });
       throw error;
     }
   }

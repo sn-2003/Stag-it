@@ -57,7 +57,6 @@ export const createPhonePeOrder = async (request: PhonePeOrderRequest): Promise<
       },
     };
   } catch (error) {
-    console.error('Error creating PhonePe order:', error);
     throw new Error('Failed to create PhonePe order');
   }
 };
@@ -73,7 +72,6 @@ export const verifyPhonePePayment = async (merchantOrderId: string): Promise<any
 
     return response;
   } catch (error) {
-    console.error('Error verifying PhonePe payment:', error);
     throw new Error('Failed to verify PhonePe payment');
   }
 };

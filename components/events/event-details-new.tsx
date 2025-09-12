@@ -234,16 +234,11 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
         throw new Error('User not authenticated');
       }
 
-      // Debug logging
-      console.log('handleRegistrationComplete - formData received:', formData);
-
       // Check if we have tickets selected
       if (!formData.tickets || formData.tickets.length === 0) {
         throw new Error('No tickets selected');
       }
 
-      console.log('handleRegistrationComplete - all tickets:', formData.tickets);
-      
       // Calculate total amount for all ticket types
       let subtotalAmount = 0;
       for (const ticket of formData.tickets) {
@@ -258,13 +253,6 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
       const platformFeeRate = 0.03;
       const platformFee = Math.round(subtotalAmount * platformFeeRate);
       const totalAmount = subtotalAmount + platformFee;
-      
-      console.log('handleRegistrationComplete - pricing breakdown:', {
-        subtotalAmount,
-        platformFeeRate: `${(platformFeeRate * 100)}%`,
-        platformFee,
-        totalAmount
-      });
       
       // For now, we'll process all tickets as a single payment
       // The API will create PaymentItems for each ticket type
@@ -290,8 +278,6 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
         })),
       };
 
-      console.log('handleRegistrationComplete - registrationData prepared:', registrationData);
-
       // Process payment with registration data
       await processPayment(registrationData);
     } catch (error: any) {
@@ -309,11 +295,6 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
     setShowPaymentModal(true);
     
     try {
-      // Debug logging
-      console.log('processPayment - registrationData:', registrationData);
-      console.log('processPayment - event.ticketTypes:', event.ticketTypes);
-      console.log('processPayment - event.paymentMethod:', event.paymentMethod);
-      
       // Validate all ticket types
       const validatedTickets = [];
       for (const ticket of registrationData.tickets) {
@@ -324,8 +305,6 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
         }
         validatedTickets.push({ ...ticket, ticketType });
       }
-      
-      console.log('processPayment - validated tickets:', validatedTickets);
       
       // Use the total amount calculated in handleRegistrationComplete (includes platform fee)
       const totalAmount = registrationData.totalAmount;
@@ -360,8 +339,6 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
         }
       };
       
-      console.log('processPayment - sending to API:', requestBody);
-      
       // Use different API endpoint based on payment method
       const apiEndpoint = event.paymentMethod === 'WHATSAPP' 
         ? '/api/payments/create-whatsapp-payment'
@@ -377,9 +354,6 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
       });
 
       const responseData = await response.json();
-      
-      console.log('processPayment - API response status:', response.status);
-      console.log('processPayment - API response data:', responseData);
 
       if (!response.ok) {
         console.error('processPayment - API error:', responseData);
@@ -388,7 +362,6 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
 
       // Handle WhatsApp payment flow
       if (event.paymentMethod === 'WHATSAPP') {
-        console.log('WhatsApp payment response data:', responseData);
         
         // Try to get WhatsApp number from response first, then fall back to event data
         const whatsappNumber = responseData.whatsappNumber || event.whatsappNumber || event.club?.phone;
@@ -441,9 +414,7 @@ Booking from Stag-It`;
         return;
       }
       
-      // Handle PhonePe payment flow
-      console.log('Initializing PhonePe payment...');
-
+      
       // Prepare PhonePe payment request
       const phonePePaymentRequest = {
         amount: totalAmount,
@@ -459,7 +430,6 @@ Booking from Stag-It`;
         platformFeeRate: platformFeeRate
       };
 
-      console.log('PhonePe payment request:', phonePePaymentRequest);
 
       // Initialize PhonePe payment
       const phonePeResponse = await initializePhonePePayment(
@@ -472,7 +442,6 @@ Booking from Stag-It`;
         throw new Error(phonePeResponse.message || 'Failed to initialize PhonePe payment');
       }
 
-      console.log('PhonePe payment initialized successfully:', phonePeResponse.data);
 
       // Redirect to PhonePe checkout page
       toast.success('Redirecting to PhonePe for payment completion...');

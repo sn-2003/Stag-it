@@ -61,7 +61,6 @@ export async function initializePhonePePayment(
 
     return result;
   } catch (error) {
-    console.error('PhonePe payment initialization failed:', error);
     return {
       success: false,
       error: 'PAYMENT_INIT_FAILED',
@@ -105,7 +104,6 @@ export async function retryPhonePePayment(
 
     return result;
   } catch (error) {
-    console.error('PhonePe payment retry failed:', error);
     return {
       success: false,
       error: 'PAYMENT_RETRY_FAILED',

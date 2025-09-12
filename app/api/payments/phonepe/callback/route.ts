@@ -22,15 +22,13 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Missing merchant order ID" }, { status: 400 })
     }
 
-    console.log('PhonePe callback received:', { merchantOrderId, transactionId, code })
+    console.log('PhonePe callback received for order:', merchantOrderId)
 
     // Get PhonePe client
     const phonepeClient = getPhonePeClient()
 
     // Check payment status
     const orderStatus = await phonepeClient.getOrderStatus(merchantOrderId)
-
-    console.log('PhonePe order status:', orderStatus)
 
     // Find the corresponding payment record
     const payment = await prisma.payment.findFirst({

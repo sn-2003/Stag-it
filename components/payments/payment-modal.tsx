@@ -161,7 +161,6 @@ export default function PaymentModal({
             }
             return false;
           } catch (error) {
-            console.error("Error checking payment status:", error);
             return false;
           }
         };
@@ -180,7 +179,6 @@ export default function PaymentModal({
         }, 30 * 60 * 1000);
       }
     } catch (error: any) {
-      console.error("Payment error:", error);
       setError(error.message || "Failed to process payment");
       setPaymentStep("failed");
     } finally {

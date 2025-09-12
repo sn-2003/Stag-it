@@ -14,6 +14,8 @@ export async function middleware(request: NextRequest) {
     '/_next',
     '/api/auth',
     '/api/club/register',
+    '/api/payments/phonepe/callback',
+    '/api/webhooks/phonepe',
     '/auth',
     '.ico',
     '.png',
