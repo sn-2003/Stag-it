@@ -119,7 +119,7 @@ export default function PaymentFailure() {
 
   const handleContactSupport = () => {
     // Open support email or redirect to support page
-    window.location.href = 'mailto:support@stag-it.com?subject=Payment%20Failure&body=Order%20ID:%20' + orderId + '%0AError%20Code:%20' + errorCode
+    window.location.href = 'mailto:nikhil24112003@gmail.com?subject=Payment%20Failure&body=Order%20ID:%20' + orderId + '%0AError%20Code:%20' + errorCode
   }
 
   if (!errorDetails) {
@@ -237,7 +237,7 @@ export default function PaymentFailure() {
               <div className="flex items-center gap-3 bg-slate-50 rounded-lg p-3">
                 <HelpCircle className="w-4 h-4 text-blue-600 flex-shrink-0" />
                 <div>
-                  <span className="font-medium">Email:</span> support@stag-it.com
+                  <span className="font-medium">Email:</span> nikhil24112003@gmail.com
                 </div>
               </div>
               <div className="flex items-center gap-3 bg-slate-50 rounded-lg p-3">

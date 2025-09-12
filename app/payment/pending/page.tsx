@@ -340,7 +340,7 @@ export default function PaymentPending() {
             <div className="space-y-3 text-sm text-slate-700">
               <div className="flex items-center gap-3 bg-slate-50 rounded-lg p-3">
                 <span className="text-blue-600 font-medium">Email:</span>
-                <span>support@stag-it.com</span>
+                <span>nikhil24112003@gmail.com</span>
               </div>
               <div className="flex items-center gap-3 bg-slate-50 rounded-lg p-3">
                 <span className="text-green-600 font-medium">Hours:</span>

@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { getPhonePeClient, validatePhonePeConfig } from "@/lib/phonepe-config"
+import { sendTicketConfirmationEmail } from "@/lib/resend"
 import crypto from "crypto"
 import type { Prisma } from "@prisma/client"
 
@@ -116,6 +117,56 @@ export async function GET(request: NextRequest) {
       })
 
       console.log(`Successfully processed PhonePe payment and created tickets for Order ID: ${merchantOrderId}`)
+      
+      // Send ticket confirmation email
+      try {
+        // Fetch the created tickets with full details
+        const tickets = await prisma.ticket.findMany({
+          where: { paymentId: payment.id },
+          include: {
+            event: {
+              include: {
+                club: true
+              }
+            },
+            user: true,
+            ticketType: true
+          }
+        })
+        
+        if (tickets.length > 0) {
+          // Send email for each ticket (or group by user if multiple tickets)
+          const ticket = tickets[0] // Use first ticket as reference
+          const totalQuantity = tickets.reduce((sum, t) => sum + t.quantity, 0)
+          const totalAmount = tickets.reduce((sum, t) => sum + Number(t.amountPaid), 0)
+          
+          await sendTicketConfirmationEmail({
+            userName: payment.user.name || 'Valued Customer',
+            userEmail: payment.user.email || '',
+            eventName: ticket.event.title,
+            eventDate: new Date(ticket.event.eventDate).toLocaleDateString('en-US', {
+              weekday: 'long',
+              year: 'numeric',
+              month: 'long',
+              day: 'numeric'
+            }),
+            eventTime: ticket.event.startTime,
+            eventLocation: ticket.event.club.address || 'Location TBD',
+            ticketNumber: ticket.ticketNumber,
+            qrCodeData: ticket.qrCodeData,
+            quantity: totalQuantity,
+            amountPaid: totalAmount,
+            clubName: ticket.event.club.name,
+            attendeeName: ticket.attendeeName,
+            attendeeEmail: ticket.attendeeEmail
+          })
+          
+          console.log(`Ticket confirmation email sent to ${payment.user.email}`)
+        }
+      } catch (emailError) {
+        console.error('Error sending ticket confirmation email:', emailError)
+        // Don't fail the payment process if email fails, just log the error
+      }
       
       // Redirect to success page
       return NextResponse.redirect(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/payment/success?orderId=${merchantOrderId}&paymentId=${payment.id}`)

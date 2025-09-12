@@ -131,7 +131,7 @@ async function sendWelcomeEmail(email: string) {
       // const { Resend } = await import('resend')
       // const resend = new Resend(process.env.RESEND_API_KEY)
       // await resend.emails.send({
-      //   from: 'Stag-It <hello@stag-it.com>',
+      //   from: 'Stag-It <hello@stag-it.in>',
       //   to: email,
       //   subject: 'Welcome to Stag-It! ',
       //   html: `

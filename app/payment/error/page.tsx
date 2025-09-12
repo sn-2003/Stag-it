@@ -105,7 +105,19 @@ export default function PaymentError() {
   const handleContactSupport = () => {
     const subject = encodeURIComponent('Payment System Error')
     const body = encodeURIComponent(`Error Details:\nReason: ${reason}\nTimestamp: ${new Date().toISOString()}\nURL: ${window.location.href}\n\nPlease describe what you were trying to do:`)
-    window.location.href = `mailto:support@stag-it.com?subject=${subject}&body=${body}`
+    const mailtoLink = `mailto:nikhil24112003@gmail.com?subject=${subject}&body=${body}`
+    
+    // Try to open the email client
+    window.open(mailtoLink, '_blank')
+    
+    // Fallback: copy email to clipboard and show instructions
+    setTimeout(() => {
+      navigator.clipboard.writeText('nikhil24112003@gmail.com').then(() => {
+        alert('Email client should open. If not, please email us at: nikhil24112003@gmail.com (email copied to clipboard)')
+      }).catch(() => {
+        alert('Please email us at: nikhil24112003@gmail.com')
+      })
+    }, 500)
   }
 
   const getSeverityColor = (severity: 'low' | 'medium' | 'high') => {
@@ -180,7 +192,7 @@ export default function PaymentError() {
               <Button 
                 variant="outline" 
                 onClick={handleGoHome}
-                className="w-full border-slate-300 text-slate-700 hover:bg-slate-50 font-medium py-3"
+                className="w-full border-gray-600 text-gray-300 hover:bg-gray-800"
               >
                 <Home className="w-4 h-4 mr-2" />
                 Go to Homepage
@@ -189,7 +201,7 @@ export default function PaymentError() {
               <Button 
                 variant="outline"
                 onClick={handleContactSupport}
-                className="w-full border-blue-200 text-blue-700 hover:bg-blue-50 font-medium py-3"
+                className="w-full border-gray-600 text-gray-300 hover:bg-gray-800"
               >
                 Contact Support
               </Button>
@@ -258,7 +270,7 @@ export default function PaymentError() {
             <div className="space-y-3 text-sm text-slate-700">
               <div className="flex items-center gap-3 bg-slate-50 rounded-lg p-3">
                 <span className="text-blue-600 font-medium">Email:</span>
-                <span>support@stag-it.com</span>
+                <span>nikhil24112003@gmail.com</span>
               </div>
               <div className="flex items-center gap-3 bg-slate-50 rounded-lg p-3">
                 <span className="text-green-600 font-medium">Hours:</span>

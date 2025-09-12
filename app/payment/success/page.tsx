@@ -181,7 +181,7 @@ export default function PaymentSuccessPage() {
               </div>
               <div className="flex items-start gap-3 bg-blue-50 rounded-lg p-3">
                 <span className="text-blue-600 mt-1">•</span>
-                <span>In case of any issues, contact support at support@stag-it.com</span>
+                <span>In case of any issues, contact support at nikhil24112003@gmail.com</span>
               </div>
             </div>
           </CardContent>
