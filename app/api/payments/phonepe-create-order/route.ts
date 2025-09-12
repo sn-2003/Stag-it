@@ -245,10 +245,13 @@ export async function POST(request: NextRequest) {
     }
 
     // Create PhonePe payment request using builder pattern
+    const redirectUrlWithOrderId = `${phonepeConfig.REDIRECT_URL}?merchantOrderId=${merchantOrderId}`
+
+    // Create PhonePe payment request using builder pattern
     const paymentRequest = StandardCheckoutPayRequest.builder()
       .merchantOrderId(merchantOrderId)
       .amount(amountInPaisa)
-      .redirectUrl(phonepeConfig.REDIRECT_URL)
+      .redirectUrl(redirectUrlWithOrderId)
       .build();
 
     // Create payment record in database

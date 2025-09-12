@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { CheckCircle, Home, Ticket, Calendar, MapPin, Clock } from "lucide-react"
+import { CheckCircle, Home, Ticket, Calendar, MapPin, Clock, CreditCard, Shield } from "lucide-react"
 import { useSearchParams } from "next/navigation"
 import { useRouter } from "next/navigation"
 
@@ -12,6 +12,10 @@ interface PaymentData {
   amount: number
   phonepeTransactionId: string
   completedAt: string
+  ticket?: {
+    id: string
+    ticketNumber: string
+  } | null
 }
 
 interface EventData {
@@ -52,9 +56,9 @@ export default function PaymentSuccessPage() {
       const response = await fetch(`/api/payments/check-status?${params}`)
       const data = await response.json()
 
-      if (data.success) {
+      if (data.payment) {
         setPayment(data.payment)
-        setEvent(data.event)
+        setEvent(data.payment.event)
       }
     } catch (error) {
       console.error('Error fetching payment details:', error)
@@ -68,77 +72,63 @@ export default function PaymentSuccessPage() {
   }
 
   const handleViewTickets = () => {
-    router.push('/dashboard/tickets')
+    if (payment?.ticket) {
+      router.push(`/dashboard/tickets/${payment.ticket.id}`)
+    } else {
+      router.push('/dashboard/tickets')
+    }
   }
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-purple-900 via-pink-900 to-red-900 flex items-center justify-center p-4">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-white"></div>
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-slate-400"></div>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-purple-900 via-pink-900 to-red-900 flex items-center justify-center p-4">
-      <div className="max-w-2xl w-full space-y-6">
+    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+      <div className="max-w-lg w-full space-y-6">
         {/* Success Header */}
-        <Card className="bg-white/5 border-green-500/20 backdrop-blur-sm overflow-hidden">
-          <CardHeader className="text-center pb-6">
-            <div className="w-20 h-20 bg-green-500 rounded-full flex items-center justify-center mx-auto mb-4">
-              <CheckCircle className="w-10 h-10 text-white" />
+        <Card className="bg-white shadow-lg border-0 overflow-hidden">
+          <CardHeader className="text-center pb-6 bg-green-50 border-b">
+            <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+              <CheckCircle className="w-8 h-8 text-green-600" />
             </div>
-            <CardTitle className="text-3xl font-bold text-white mb-2">
+            <CardTitle className="text-2xl font-bold text-slate-900 mb-2">
               Payment Successful!
             </CardTitle>
-            <p className="text-gray-400">
-              {payment ? `Order ID: ${orderId} | Transaction ID: ${payment.phonepeTransactionId}` : 'Your payment has been processed successfully!'}
+            <p className="text-slate-600 text-sm font-mono">
+              {payment ? `Order ID: ${orderId}` : 'Your payment has been processed successfully!'}
             </p>
+            {payment && (
+              <p className="text-slate-500 text-xs font-mono">
+                Transaction ID: {payment.phonepeTransactionId}
+              </p>
+            )}
           </CardHeader>
           
-          <CardContent className="space-y-6">
+          <CardContent className="space-y-6 p-6">
             {/* Payment Summary */}
             {payment && (
-              <div className="bg-green-500/10 border border-green-500/20 rounded-lg p-4">
+              <div className="bg-green-50 border border-green-200 rounded-lg p-4">
                 <div className="flex justify-between items-center mb-2">
-                  <span className="text-gray-300">Amount Paid:</span>
-                  <span className="text-2xl font-bold text-white">₹{payment.amount}</span>
+                  <span className="text-slate-700 font-medium">Amount Paid:</span>
+                  <span className="text-2xl font-bold text-green-700">₹{payment.amount}</span>
                 </div>
-                <div className="flex justify-between items-center text-sm text-gray-400">
+                <div className="flex justify-between items-center text-sm text-slate-600">
                   <span>Payment Date:</span>
                   <span>{new Date(payment.completedAt).toLocaleString()}</span>
                 </div>
               </div>
             )}
 
-            {/* Event Details */}
-            {event && (
-              <div className="bg-gradient-to-r from-pink-500/10 to-purple-500/10 rounded-lg p-6 border border-purple-500/20">
-                <h3 className="text-xl font-bold text-white mb-4">{event.title}</h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                  <div className="flex items-center gap-2 text-gray-300">
-                    <Calendar className="w-4 h-4 text-purple-400" />
-                    <span>{new Date(event.date).toLocaleDateString()}</span>
-                  </div>
-                  <div className="flex items-center gap-2 text-gray-300">
-                    <Clock className="w-4 h-4 text-blue-400" />
-                    <span>{event.time}</span>
-                  </div>
-                  <div className="flex items-center gap-2 text-gray-300">
-                    <MapPin className="w-4 h-4 text-red-400" />
-                    <span>{event.venue}</span>
-                  </div>
-                  <div className="flex items-center gap-2 text-gray-300">
-                    <span className="w-4 h-4 bg-green-400 rounded-full"></span>
-                    <span>{event.clubs?.name}</span>
-                  </div>
-                </div>
-              </div>
-            )}
+            
 
             {/* Success Message */}
-            <div className="bg-blue-500/10 border border-blue-500/20 rounded-lg p-4">
-              <p className="text-gray-300 text-center">
+            <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+              <p className="text-green-800 text-center font-medium">
                 🎉 Your tickets have been generated and are ready! You can view all your tickets in your dashboard.
               </p>
             </div>
@@ -147,10 +137,10 @@ export default function PaymentSuccessPage() {
             <div className="space-y-3">
               <Button 
                 onClick={handleViewTickets}
-                className="w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white"
+                className="w-full bg-green-600 hover:bg-green-700 text-white font-medium py-3"
               >
                 <Ticket className="w-4 h-4 mr-2" />
-                View My Tickets
+                View My Ticket
               </Button>
               
               <Button 
@@ -166,33 +156,42 @@ export default function PaymentSuccessPage() {
         </Card>
 
         {/* Quick Information */}
-        <Card className="bg-white/5 border-blue-500/20 backdrop-blur-sm">
+        <Card className="bg-white shadow-md border-0">
           <CardContent className="p-6">
-            <h3 className="text-lg font-semibold text-white mb-4">What's Next?</h3>
-            <div className="space-y-3 text-sm text-gray-300">
-              <div className="flex items-start gap-2">
-                <span className="text-green-400 mt-1">✓</span>
-                <span>Your tickets are now available in your dashboard</span>
+            <div className="flex items-center gap-2 mb-4">
+              <Shield className="w-5 h-5 text-green-600" />
+              <h3 className="text-lg font-semibold text-slate-900">What's Next?</h3>
+            </div>
+            <div className="space-y-3 text-sm text-slate-700">
+              <div className="flex items-start gap-3 bg-green-50 rounded-lg p-3">
+                <span className="text-green-600 mt-1 font-bold">✓</span>
+                <span>Your ticket is now ready! Click below to view your ticket with QR code</span>
               </div>
-              <div className="flex items-start gap-2">
-                <span className="text-blue-400 mt-1">•</span>
+              <div className="flex items-start gap-3 bg-blue-50 rounded-lg p-3">
+                <span className="text-blue-600 mt-1">•</span>
                 <span>Please arrive at least 30 minutes before the event start time</span>
               </div>
-              <div className="flex items-start gap-2">
-                <span className="text-blue-400 mt-1">•</span>
+              <div className="flex items-start gap-3 bg-blue-50 rounded-lg p-3">
+                <span className="text-blue-600 mt-1">•</span>
                 <span>Bring a valid ID proof along with your ticket for verification</span>
               </div>
-              <div className="flex items-start gap-2">
-                <span className="text-blue-400 mt-1">•</span>
+              <div className="flex items-start gap-3 bg-blue-50 rounded-lg p-3">
+                <span className="text-blue-600 mt-1">•</span>
                 <span>Tickets are non-transferable and non-refundable</span>
               </div>
-              <div className="flex items-start gap-2">
-                <span className="text-blue-400 mt-1">•</span>
+              <div className="flex items-start gap-3 bg-blue-50 rounded-lg p-3">
+                <span className="text-blue-600 mt-1">•</span>
                 <span>In case of any issues, contact support at support@stag-it.com</span>
               </div>
             </div>
           </CardContent>
         </Card>
+        
+        {/* Security Note */}
+        <div className="text-center text-xs text-slate-500 flex items-center justify-center gap-1">
+          <CreditCard className="w-3 h-3" />
+          <span>Your payment information is secure and encrypted</span>
+        </div>
       </div>
     </div>
   )

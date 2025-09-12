@@ -30,6 +30,8 @@ export async function GET(request: NextRequest) {
     // Check payment status
     const orderStatus = await phonepeClient.getOrderStatus(merchantOrderId)
 
+    console.log('PhonePe order status response:', JSON.stringify(orderStatus, null, 2))
+
     // Find the corresponding payment record
     const payment = await prisma.payment.findFirst({
       where: {
@@ -65,7 +67,7 @@ export async function GET(request: NextRequest) {
           data: {
             paymentStatus: "COMPLETED",
             phonepeTransactionId: transactionId as any,
-            paidAt: new Date(),
+            completedAt: new Date(),
           } as any,
         })
 

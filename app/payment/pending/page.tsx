@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Clock, RefreshCw, ArrowLeft, XCircle, CheckCircle, AlertCircle, Loader2 } from "lucide-react"
+import { Clock, RefreshCw, ArrowLeft, XCircle, CheckCircle, AlertCircle, Loader2, CreditCard, Shield } from "lucide-react"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { useRouter } from "next/navigation"
@@ -18,6 +18,7 @@ export default function PaymentPending() {
   const searchParams = useSearchParams()
   const router = useRouter()
   const [orderId, setOrderId] = useState<string>("")
+  const [eventId, setEventId] = useState<string>("")
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [pollCount, setPollCount] = useState(0)
@@ -29,8 +30,12 @@ export default function PaymentPending() {
 
   useEffect(() => {
     const orderIdParam = searchParams.get("orderId")
+    const eventIdParam = searchParams.get("eventId")
     if (orderIdParam) {
       setOrderId(orderIdParam)
+    }
+    if (eventIdParam) {
+      setEventId(eventIdParam)
     }
   }, [searchParams])
 
@@ -42,10 +47,10 @@ export default function PaymentPending() {
         const response = await fetch(`/api/payments/check-status?orderId=${orderId}`)
         const data = await response.json()
 
-        if (data.success) {
+        if (data.payment) {
           setPaymentStatus({
             status: data.payment.paymentStatus,
-            message: data.message || 'Payment is being processed',
+            message: 'Payment is being processed',
             estimatedTime: data.estimatedTime
           })
 
@@ -121,7 +126,11 @@ export default function PaymentPending() {
 
   const handleCancelPayment = () => {
     if (confirm('Are you sure you want to cancel this payment? You may need to start over.')) {
-      router.push('/events')
+      if (eventId) {
+        router.push(`/events/${eventId}`)
+      } else {
+        router.push('/events')
+      }
     }
   }
 
@@ -131,33 +140,33 @@ export default function PaymentPending() {
 
   const getStatusIcon = () => {
     if (isLoading) {
-      return <Loader2 className="w-10 h-10 text-blue-400 animate-spin" />
+      return <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
     }
     
     switch (paymentStatus?.status) {
       case 'COMPLETED':
-        return <CheckCircle className="w-10 h-10 text-green-400" />
+        return <CheckCircle className="w-8 h-8 text-green-600" />
       case 'FAILED':
       case 'CANCELLED':
-        return <XCircle className="w-10 h-10 text-red-400" />
+        return <XCircle className="w-8 h-8 text-red-600" />
       default:
-        return <Clock className="w-10 h-10 text-yellow-400" />
+        return <Clock className="w-8 h-8 text-yellow-600" />
     }
   }
 
   const getStatusColor = () => {
     if (isLoading) {
-      return 'bg-blue-500/10 border-blue-500/20'
+      return 'bg-blue-100 border-blue-200'
     }
     
     switch (paymentStatus?.status) {
       case 'COMPLETED':
-        return 'bg-green-500/10 border-green-500/20'
+        return 'bg-green-100 border-green-200'
       case 'FAILED':
       case 'CANCELLED':
-        return 'bg-red-500/10 border-red-500/20'
+        return 'bg-red-100 border-red-200'
       default:
-        return 'bg-yellow-500/10 border-yellow-500/20'
+        return 'bg-yellow-100 border-yellow-200'
     }
   }
 
@@ -167,58 +176,58 @@ export default function PaymentPending() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-purple-900 via-pink-900 to-red-900 flex items-center justify-center p-4">
-      <div className="max-w-2xl w-full space-y-6">
+    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+      <div className="max-w-lg w-full space-y-6">
         {/* Main Pending Card */}
-        <Card className="bg-white/5 border-yellow-500/20 backdrop-blur-sm overflow-hidden">
-          <CardHeader className="text-center pb-6">
-            <div className={`w-20 h-20 ${getStatusColor()} rounded-full flex items-center justify-center mx-auto mb-4`}>
+        <Card className="bg-white shadow-lg border-0 overflow-hidden">
+          <CardHeader className="text-center pb-6 bg-yellow-50 border-b">
+            <div className={`w-16 h-16 ${getStatusColor()} rounded-full flex items-center justify-center mx-auto mb-4`}>
               {getStatusIcon()}
             </div>
-            <CardTitle className="text-3xl font-bold text-white mb-2">
+            <CardTitle className="text-2xl font-bold text-slate-900 mb-2">
               {isLoading ? 'Checking Payment Status' : 'Payment Processing'}
             </CardTitle>
-            <p className="text-gray-400">
+            <p className="text-slate-600 text-sm font-mono">
               Order ID: {orderId || 'Unknown'}
             </p>
           </CardHeader>
           
-          <CardContent className="space-y-6">
+          <CardContent className="space-y-6 p-6">
             {/* Status Message */}
-            <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-4">
-              <p className="text-gray-300 text-center">
+            <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+              <p className="text-slate-700 text-center leading-relaxed">
                 {isLoading ? 'Please wait while we check your payment status...' : paymentStatus?.message}
               </p>
             </div>
 
             {/* Progress Bar */}
             <div className="space-y-2">
-              <div className="flex justify-between text-sm text-gray-400">
-                <span>Processing Time</span>
-                <span>{getEstimatedTimeRemaining()} remaining</span>
+              <div className="flex justify-between text-sm text-slate-600">
+                <span className="font-medium">Processing Time</span>
+                <span className="text-yellow-600 font-medium">{getEstimatedTimeRemaining()} remaining</span>
               </div>
-              <div className="w-full bg-gray-700 rounded-full h-2">
+              <div className="w-full bg-slate-200 rounded-full h-2">
                 <div 
                   className="bg-gradient-to-r from-yellow-500 to-orange-500 h-2 rounded-full transition-all duration-1000"
                   style={{ width: `${getProgressPercentage()}%` }}
                 ></div>
               </div>
-              <div className="flex justify-between text-xs text-gray-500">
+              <div className="flex justify-between text-xs text-slate-500">
                 <span>0:00</span>
                 <span>5:00</span>
               </div>
             </div>
 
             {/* Auto Refresh Status */}
-            <div className="flex items-center justify-between bg-gray-800/50 rounded-lg p-3">
+            <div className="flex items-center justify-between bg-slate-50 rounded-lg p-3 border border-slate-200">
               <div className="flex items-center gap-2">
-                <RefreshCw className={`w-4 h-4 ${autoRefreshEnabled ? 'text-green-400' : 'text-gray-400'}`} />
-                <span className="text-sm text-gray-300">
+                <RefreshCw className={`w-4 h-4 ${autoRefreshEnabled ? 'text-green-600' : 'text-slate-400'}`} />
+                <span className="text-sm text-slate-700">
                   Auto Refresh {autoRefreshEnabled ? 'Enabled' : 'Disabled'}
                 </span>
               </div>
               <Button
-                variant="ghost"
+                variant="outline"
                 size="sm"
                 onClick={toggleAutoRefresh}
                 className="text-gray-400 hover:text-white"
@@ -229,7 +238,7 @@ export default function PaymentPending() {
 
             {/* Polling Status */}
             {autoRefreshEnabled && (
-              <div className="text-center text-sm text-gray-400">
+              <div className="text-center text-sm text-slate-500 bg-blue-50 rounded-lg py-2 px-4">
                 Checking status automatically... ({pollCount}/{MAX_POLL_COUNT} checks)
               </div>
             )}
@@ -239,7 +248,7 @@ export default function PaymentPending() {
               <Button 
                 onClick={handleManualRefresh}
                 disabled={isLoading}
-                className="w-full bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white disabled:opacity-50"
+                className="w-full bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50 font-medium py-3"
               >
                 <RefreshCw className="w-4 h-4 mr-2" />
                 {isLoading ? 'Checking...' : 'Check Status Now'}
@@ -266,12 +275,12 @@ export default function PaymentPending() {
 
             {/* Warning for long pending */}
             {timeElapsed > 120 && (
-              <div className="bg-orange-500/10 border border-orange-500/20 rounded-lg p-4">
-                <div className="flex items-center gap-2 text-orange-400 mb-2">
+              <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
+                <div className="flex items-center gap-2 text-amber-700 mb-2">
                   <AlertCircle className="w-4 h-4" />
                   <span className="font-semibold">Taking Longer Than Expected</span>
                 </div>
-                <p className="text-sm text-gray-300">
+                <p className="text-sm text-slate-700">
                   Your payment is taking longer than usual to process. This can happen due to bank processing times or network issues. 
                   If it doesn't complete soon, please contact support.
                 </p>
@@ -281,37 +290,40 @@ export default function PaymentPending() {
         </Card>
 
         {/* What's Happening */}
-        <Card className="bg-white/5 border-gray-600/20 backdrop-blur-sm">
+        <Card className="bg-white shadow-md border-0">
           <CardContent className="p-6">
-            <h3 className="text-lg font-semibold text-white mb-4">What's Happening?</h3>
-            <div className="space-y-4 text-sm text-gray-300">
+            <div className="flex items-center gap-2 mb-4">
+              <Shield className="w-5 h-5 text-blue-600" />
+              <h3 className="text-lg font-semibold text-slate-900">What's Happening?</h3>
+            </div>
+            <div className="space-y-4 text-sm text-slate-700">
               <div className="flex items-start gap-3">
-                <div className="w-6 h-6 bg-blue-500 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
+                <div className="w-6 h-6 bg-blue-600 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
                   <span className="text-xs text-white font-bold">1</span>
                 </div>
                 <div>
-                  <p className="font-medium text-white">Payment Initiated</p>
-                  <p className="text-gray-400">You've completed the payment process with PhonePe</p>
+                  <p className="font-medium text-slate-900">Payment Initiated</p>
+                  <p className="text-slate-600">You've completed the payment process with PhonePe</p>
                 </div>
               </div>
               
               <div className="flex items-start gap-3">
-                <div className="w-6 h-6 bg-yellow-500 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
+                <div className="w-6 h-6 bg-yellow-600 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
                   <span className="text-xs text-white font-bold">2</span>
                 </div>
                 <div>
-                  <p className="font-medium text-white">Bank Processing</p>
-                  <p className="text-gray-400">Your bank is processing the transaction (usually 1-5 minutes)</p>
+                  <p className="font-medium text-slate-900">Bank Processing</p>
+                  <p className="text-slate-600">Your bank is processing the transaction (usually 1-5 minutes)</p>
                 </div>
               </div>
               
               <div className="flex items-start gap-3">
-                <div className="w-6 h-6 bg-green-500 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
+                <div className="w-6 h-6 bg-green-600 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
                   <span className="text-xs text-white font-bold">3</span>
                 </div>
                 <div>
-                  <p className="font-medium text-white">Confirmation</p>
-                  <p className="text-gray-400">Once confirmed, you'll receive your tickets automatically</p>
+                  <p className="font-medium text-slate-900">Confirmation</p>
+                  <p className="text-slate-600">Once confirmed, you'll receive your tickets automatically</p>
                 </div>
               </div>
             </div>
@@ -319,24 +331,35 @@ export default function PaymentPending() {
         </Card>
 
         {/* Support Information */}
-        <Card className="bg-white/5 border-gray-600/20 backdrop-blur-sm">
+        <Card className="bg-white shadow-md border-0">
           <CardContent className="p-6">
-            <h3 className="text-lg font-semibold text-white mb-4">Need Help?</h3>
-            <div className="space-y-3 text-sm text-gray-300">
-              <div className="flex items-center gap-2">
-                <span className="text-blue-400">Email:</span>
+            <div className="flex items-center gap-2 mb-4">
+              <Shield className="w-5 h-5 text-green-600" />
+              <h3 className="text-lg font-semibold text-slate-900">Need Help?</h3>
+            </div>
+            <div className="space-y-3 text-sm text-slate-700">
+              <div className="flex items-center gap-3 bg-slate-50 rounded-lg p-3">
+                <span className="text-blue-600 font-medium">Email:</span>
                 <span>support@stag-it.com</span>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="text-green-400">Hours:</span>
+              <div className="flex items-center gap-3 bg-slate-50 rounded-lg p-3">
+                <span className="text-green-600 font-medium">Hours:</span>
                 <span>24/7 for payment issues</span>
               </div>
-              <p className="text-xs text-gray-400 mt-3">
-                Include your Order ID ({orderId}) when contacting support for faster assistance.
-              </p>
+              <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 mt-4">
+                <p className="text-xs text-amber-800">
+                  <strong>Please include:</strong> Order ID ({orderId}) when contacting support for faster assistance.
+                </p>
+              </div>
             </div>
           </CardContent>
         </Card>
+        
+        {/* Security Note */}
+        <div className="text-center text-xs text-slate-500 flex items-center justify-center gap-1">
+          <CreditCard className="w-3 h-3" />
+          <span>Your payment information is secure and encrypted</span>
+        </div>
       </div>
     </div>
   )

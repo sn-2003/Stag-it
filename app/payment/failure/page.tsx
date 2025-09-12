@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { XCircle, RefreshCw, ArrowLeft, HelpCircle, Clock, AlertTriangle } from "lucide-react"
+import { XCircle, RefreshCw, ArrowLeft, HelpCircle, Clock, AlertTriangle, CreditCard, Shield } from "lucide-react"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { useRouter } from "next/navigation"
@@ -94,10 +94,24 @@ export default function PaymentFailure() {
     }
   }, [searchParams])
 
-  const handleRetry = () => {
+  const handleRetry = async () => {
     if (orderId) {
-      // Navigate back to the event page with retry parameters
-      router.push(`/events/${orderId}?retry=true`)
+      try {
+        // Fetch payment details to get the event ID
+        const response = await fetch(`/api/payments/check-status?orderId=${orderId}`)
+        const data = await response.json()
+        
+        if (data.payment?.event?.id) {
+          // Navigate to the correct event page with retry parameters
+          router.push(`/events/${data.payment.event.id}?retry=true&paymentId=${data.payment.id}`)
+        } else {
+          // Fallback to events page if can't get event details
+          router.push('/events')
+        }
+      } catch (error) {
+        console.error('Error fetching payment details for retry:', error)
+        router.push('/events')
+      }
     } else {
       router.push('/events')
     }
@@ -110,42 +124,42 @@ export default function PaymentFailure() {
 
   if (!errorDetails) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-purple-900 via-pink-900 to-red-900 flex items-center justify-center p-4">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-white"></div>
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-slate-400"></div>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-purple-900 via-pink-900 to-red-900 flex items-center justify-center p-4">
-      <div className="max-w-2xl w-full space-y-6">
+    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+      <div className="max-w-lg w-full space-y-6">
         {/* Main Failure Card */}
-        <Card className="bg-white/5 border-red-500/20 backdrop-blur-sm overflow-hidden">
-          <CardHeader className="text-center pb-6">
-            <div className="w-20 h-20 bg-red-500 rounded-full flex items-center justify-center mx-auto mb-4">
-              <XCircle className="w-10 h-10 text-white" />
+        <Card className="bg-white shadow-lg border-0 overflow-hidden">
+          <CardHeader className="text-center pb-6 bg-red-50 border-b">
+            <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+              <XCircle className="w-8 h-8 text-red-600" />
             </div>
-            <CardTitle className="text-3xl font-bold text-white mb-2">
+            <CardTitle className="text-2xl font-bold text-slate-900 mb-2">
               {errorDetails.title}
             </CardTitle>
-            <p className="text-gray-400">
+            <p className="text-slate-600 text-sm font-mono">
               Order ID: {orderId || 'Unknown'}
             </p>
           </CardHeader>
           
-          <CardContent className="space-y-6">
+          <CardContent className="space-y-6 p-6">
             {/* Error Description */}
-            <div className="bg-red-500/10 border border-red-500/20 rounded-lg p-4">
-              <p className="text-gray-300 text-center">
+            <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+              <p className="text-slate-700 text-center leading-relaxed">
                 {errorDetails.description}
               </p>
             </div>
 
             {/* Error Code */}
             {errorCode && (
-              <div className="flex items-center justify-center gap-2 text-sm text-gray-400">
-                <AlertTriangle className="w-4 h-4" />
-                <span>Error Code: {errorCode}</span>
+              <div className="flex items-center justify-center gap-2 text-sm text-slate-600 bg-slate-50 rounded-lg py-2 px-4">
+                <AlertTriangle className="w-4 h-4 text-amber-500" />
+                <span className="font-medium">Error Code: {errorCode}</span>
               </div>
             )}
 
@@ -154,7 +168,7 @@ export default function PaymentFailure() {
               {errorDetails.retryable && (
                 <Button 
                   onClick={handleRetry}
-                  className="w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white"
+                  className="w-full bg-red-600 hover:bg-red-700 text-white font-medium py-3"
                 >
                   <RefreshCw className="w-4 h-4 mr-2" />
                   Retry Payment
@@ -174,7 +188,7 @@ export default function PaymentFailure() {
                 <Button 
                   variant="outline"
                   onClick={handleContactSupport}
-                  className="w-full border-blue-600 text-blue-400 hover:bg-blue-600/10"
+                  className="w-full border-blue-200 text-blue-700 hover:bg-blue-50 font-medium py-3"
                 >
                   <HelpCircle className="w-4 h-4 mr-2" />
                   Contact Support
@@ -184,16 +198,28 @@ export default function PaymentFailure() {
 
             {/* Retry Information */}
             {errorDetails.retryable && (
-              <div className="bg-blue-500/10 border border-blue-500/20 rounded-lg p-4">
-                <div className="flex items-center gap-2 text-blue-400 mb-2">
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                <div className="flex items-center gap-2 text-blue-700 mb-3">
                   <Clock className="w-4 h-4" />
                   <span className="font-semibold">Retry Information</span>
                 </div>
-                <ul className="text-sm text-gray-300 space-y-1">
-                  <li>• You can retry your payment up to 3 times</li>
-                  <li>• Please wait 15 minutes between retry attempts</li>
-                  <li>• Ensure you have sufficient funds</li>
-                  <li>• Check your internet connection</li>
+                <ul className="text-sm text-slate-700 space-y-2">
+                  <li className="flex items-start gap-2">
+                    <span className="text-blue-500 mt-1">•</span>
+                    <span>You can retry your payment up to 3 times</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <span className="text-blue-500 mt-1">•</span>
+                    <span>Please wait 15 minutes between retry attempts</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <span className="text-blue-500 mt-1">•</span>
+                    <span>Ensure you have sufficient funds</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <span className="text-blue-500 mt-1">•</span>
+                    <span>Check your internet connection</span>
+                  </li>
                 </ul>
               </div>
             )}
@@ -201,24 +227,39 @@ export default function PaymentFailure() {
         </Card>
 
         {/* Support Information */}
-        <Card className="bg-white/5 border-gray-600/20 backdrop-blur-sm">
+        <Card className="bg-white shadow-md border-0">
           <CardContent className="p-6">
-            <h3 className="text-lg font-semibold text-white mb-4">Need Help?</h3>
-            <div className="space-y-3 text-sm text-gray-300">
-              <div className="flex items-center gap-2">
-                <HelpCircle className="w-4 h-4 text-blue-400" />
-                <span>Email: support@stag-it.com</span>
+            <div className="flex items-center gap-2 mb-4">
+              <Shield className="w-5 h-5 text-blue-600" />
+              <h3 className="text-lg font-semibold text-slate-900">Need Help?</h3>
+            </div>
+            <div className="space-y-3 text-sm text-slate-700">
+              <div className="flex items-center gap-3 bg-slate-50 rounded-lg p-3">
+                <HelpCircle className="w-4 h-4 text-blue-600 flex-shrink-0" />
+                <div>
+                  <span className="font-medium">Email:</span> support@stag-it.com
+                </div>
               </div>
-              <div className="flex items-center gap-2">
-                <Clock className="w-4 h-4 text-green-400" />
-                <span>Support Hours: 9 AM - 9 PM IST</span>
+              <div className="flex items-center gap-3 bg-slate-50 rounded-lg p-3">
+                <Clock className="w-4 h-4 text-green-600 flex-shrink-0" />
+                <div>
+                  <span className="font-medium">Support Hours:</span> 9 AM - 9 PM IST
+                </div>
               </div>
-              <p className="text-xs text-gray-400 mt-3">
-                Please include your Order ID ({orderId}) and Error Code ({errorCode}) when contacting support.
-              </p>
+              <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 mt-4">
+                <p className="text-xs text-amber-800">
+                  <strong>Please include:</strong> Order ID ({orderId}) and Error Code ({errorCode}) when contacting support.
+                </p>
+              </div>
             </div>
           </CardContent>
         </Card>
+        
+        {/* Security Note */}
+        <div className="text-center text-xs text-slate-500 flex items-center justify-center gap-1">
+          <CreditCard className="w-3 h-3" />
+          <span>Your payment information is secure and encrypted</span>
+        </div>
       </div>
     </div>
   )

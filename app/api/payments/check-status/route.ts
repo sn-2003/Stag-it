@@ -11,10 +11,11 @@ export async function GET(request: Request) {
     const eventId = searchParams.get("eventId")
     const userId = searchParams.get("userId")
     const paymentId = searchParams.get("paymentId")
+    const orderId = searchParams.get("orderId")
 
-    if (!eventId && !paymentId) {
+    if (!eventId && !paymentId && !orderId) {
       return NextResponse.json(
-        { error: "Either eventId or paymentId is required" },
+        { error: "Either eventId, paymentId, or orderId is required" },
         { status: 400 }
       )
     }
@@ -25,6 +26,7 @@ export async function GET(request: Request) {
         id: paymentId || undefined,
         userId: userId || undefined,
         eventId: eventId || undefined,
+        phonepeMerchantOrderId: orderId || undefined,
       },
       orderBy: {
         createdAt: "desc",
@@ -88,6 +90,9 @@ export async function GET(request: Request) {
                      payment.tickets[0]?.ticketType || 
                      { id: '', name: 'Unknown', price: 0 };
 
+    // Get the first ticket ID if available
+    const ticket = payment.tickets[0];
+
     // Return the current payment status with formatted data
     return NextResponse.json({
       status: payment.paymentStatus.toLowerCase(),
@@ -108,6 +113,10 @@ export async function GET(request: Request) {
           name: ticketType.name,
           price: ticketType.price,
         },
+        ticket: ticket ? {
+          id: ticket.id,
+          ticketNumber: ticket.ticketNumber,
+        } : null,
         user: {
           id: payment.user.id,
           name: payment.user.name,

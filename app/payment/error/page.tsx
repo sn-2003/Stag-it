@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { AlertTriangle, RefreshCw, ArrowLeft, Home, Bug, Copy } from "lucide-react"
+import { AlertTriangle, RefreshCw, ArrowLeft, Home, Bug, Copy, Shield, CreditCard } from "lucide-react"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { useRouter } from "next/navigation"
@@ -110,40 +110,40 @@ export default function PaymentError() {
 
   const getSeverityColor = (severity: 'low' | 'medium' | 'high') => {
     switch (severity) {
-      case 'low': return 'text-yellow-400 border-yellow-400/20'
-      case 'medium': return 'text-orange-400 border-orange-400/20'
-      case 'high': return 'text-red-400 border-red-400/20'
-      default: return 'text-red-400 border-red-400/20'
+      case 'low': return 'text-yellow-600 border-yellow-200'
+      case 'medium': return 'text-orange-600 border-orange-200'
+      case 'high': return 'text-red-600 border-red-200'
+      default: return 'text-red-600 border-red-200'
     }
   }
 
   const getSeverityBg = (severity: 'low' | 'medium' | 'high') => {
     switch (severity) {
-      case 'low': return 'bg-yellow-500/10'
-      case 'medium': return 'bg-orange-500/10'
-      case 'high': return 'bg-red-500/10'
-      default: return 'bg-red-500/10'
+      case 'low': return 'bg-yellow-100'
+      case 'medium': return 'bg-orange-100'
+      case 'high': return 'bg-red-100'
+      default: return 'bg-red-100'
     }
   }
 
   if (!errorDetails) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-purple-900 via-pink-900 to-red-900 flex items-center justify-center p-4">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-white"></div>
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-purple-900 via-pink-900 to-red-900 flex items-center justify-center p-4">
-      <div className="max-w-2xl w-full space-y-6">
+    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+      <div className="max-w-lg w-full space-y-6">
         {/* Main Error Card */}
-        <Card className="bg-white/5 border-red-500/20 backdrop-blur-sm overflow-hidden">
-          <CardHeader className="text-center pb-6">
-            <div className={`w-20 h-20 ${getSeverityBg(errorDetails.severity)} rounded-full flex items-center justify-center mx-auto mb-4`}>
-              <AlertTriangle className={`w-10 h-10 ${getSeverityColor(errorDetails.severity)}`} />
+        <Card className="bg-white shadow-lg border-0 overflow-hidden">
+          <CardHeader className="text-center pb-6 bg-red-50 border-b">
+            <div className={`w-16 h-16 ${getSeverityBg(errorDetails.severity)} rounded-full flex items-center justify-center mx-auto mb-4`}>
+              <AlertTriangle className={`w-8 h-8 ${getSeverityColor(errorDetails.severity)}`} />
             </div>
-            <CardTitle className="text-3xl font-bold text-white mb-2">
+            <CardTitle className="text-2xl font-bold text-slate-900 mb-2">
               {errorDetails.title}
             </CardTitle>
             <div className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${getSeverityBg(errorDetails.severity)} ${getSeverityColor(errorDetails.severity)}`}>
@@ -151,18 +151,18 @@ export default function PaymentError() {
             </div>
           </CardHeader>
           
-          <CardContent className="space-y-6">
+          <CardContent className="space-y-6 p-6">
             {/* Error Description */}
-            <div className="bg-red-500/10 border border-red-500/20 rounded-lg p-4">
-              <p className="text-gray-300 text-center">
+            <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+              <p className="text-slate-700 text-center leading-relaxed">
                 {errorDetails.description}
               </p>
             </div>
 
             {/* Recommended Action */}
-            <div className="bg-blue-500/10 border border-blue-500/20 rounded-lg p-4">
-              <h4 className="text-blue-400 font-semibold mb-2">Recommended Action:</h4>
-              <p className="text-gray-300 text-sm">
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+              <h4 className="text-blue-700 font-semibold mb-2">Recommended Action:</h4>
+              <p className="text-slate-700 text-sm leading-relaxed">
                 {errorDetails.action}
               </p>
             </div>
@@ -171,7 +171,7 @@ export default function PaymentError() {
             <div className="space-y-3">
               <Button 
                 onClick={handleRetry}
-                className="w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white"
+                className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-3"
               >
                 <RefreshCw className="w-4 h-4 mr-2" />
                 Try Again
@@ -180,7 +180,7 @@ export default function PaymentError() {
               <Button 
                 variant="outline" 
                 onClick={handleGoHome}
-                className="w-full border-gray-600 text-gray-300 hover:bg-gray-800"
+                className="w-full border-slate-300 text-slate-700 hover:bg-slate-50 font-medium py-3"
               >
                 <Home className="w-4 h-4 mr-2" />
                 Go to Homepage
@@ -189,7 +189,7 @@ export default function PaymentError() {
               <Button 
                 variant="outline"
                 onClick={handleContactSupport}
-                className="w-full border-blue-600 text-blue-400 hover:bg-blue-600/10"
+                className="w-full border-blue-200 text-blue-700 hover:bg-blue-50 font-medium py-3"
               >
                 Contact Support
               </Button>
@@ -199,76 +199,89 @@ export default function PaymentError() {
 
         {/* Technical Details */}
         {errorDetails.showTechnicalDetails && (
-          <Card className="bg-white/5 border-gray-600/20 backdrop-blur-sm">
-            <CardHeader className="pb-4">
+          <Card className="bg-white shadow-md border-0">
+            <CardHeader className="pb-4 bg-slate-50 border-b">
               <div className="flex items-center justify-between">
-                <CardTitle className="text-lg font-semibold text-white flex items-center gap-2">
-                  <Bug className="w-5 h-5 text-yellow-400" />
+                <CardTitle className="text-lg font-semibold text-slate-900 flex items-center gap-2">
+                  <Bug className="w-5 h-5 text-amber-600" />
                   Technical Details
                 </CardTitle>
                 <Button 
-                  variant="ghost" 
+                  variant="outline" 
                   size="sm"
                   onClick={handleCopyErrorDetails}
-                  className="text-gray-400 hover:text-white"
+                  className="border-slate-300 text-slate-700 hover:bg-slate-50"
                 >
                   <Copy className="w-4 h-4" />
                 </Button>
               </div>
             </CardHeader>
             
-            <CardContent className="space-y-3">
-              <div className="bg-gray-900/50 rounded-lg p-4 font-mono text-xs">
+            <CardContent className="space-y-3 p-6">
+              <div className="bg-slate-100 rounded-lg p-4 font-mono text-xs">
                 <div className="space-y-2">
                   <div>
-                    <span className="text-gray-400">Error Reason: </span>
-                    <span className="text-white">{reason || 'Unknown'}</span>
+                    <span className="text-slate-500">Error Reason: </span>
+                    <span className="text-slate-900">{reason || 'Unknown'}</span>
                   </div>
                   <div>
-                    <span className="text-gray-400">Timestamp: </span>
-                    <span className="text-white">{new Date().toISOString()}</span>
+                    <span className="text-slate-500">Timestamp: </span>
+                    <span className="text-slate-900">{new Date().toISOString()}</span>
                   </div>
                   <div>
-                    <span className="text-gray-400">URL: </span>
-                    <span className="text-white break-all">{window.location.href}</span>
+                    <span className="text-slate-500">URL: </span>
+                    <span className="text-slate-900 break-all">{window.location.href}</span>
                   </div>
                   <div>
-                    <span className="text-gray-400">User Agent: </span>
-                    <span className="text-white break-all">{navigator.userAgent}</span>
+                    <span className="text-slate-500">User Agent: </span>
+                    <span className="text-slate-900 break-all">{navigator.userAgent}</span>
                   </div>
                 </div>
               </div>
               
-              <p className="text-xs text-gray-400">
-                These technical details can help our support team diagnose the issue. Please include them when contacting support.
-              </p>
+              <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
+                <p className="text-xs text-amber-800">
+                  <strong>Please note:</strong> These technical details can help our support team diagnose the issue. Please include them when contacting support.
+                </p>
+              </div>
             </CardContent>
           </Card>
         )}
 
         {/* Support Information */}
-        <Card className="bg-white/5 border-gray-600/20 backdrop-blur-sm">
+        <Card className="bg-white shadow-md border-0">
           <CardContent className="p-6">
-            <h3 className="text-lg font-semibold text-white mb-4">Technical Support</h3>
-            <div className="space-y-3 text-sm text-gray-300">
-              <div className="flex items-center gap-2">
-                <span className="text-blue-400">Email:</span>
+            <div className="flex items-center gap-2 mb-4">
+              <Shield className="w-5 h-5 text-green-600" />
+              <h3 className="text-lg font-semibold text-slate-900">Technical Support</h3>
+            </div>
+            <div className="space-y-3 text-sm text-slate-700">
+              <div className="flex items-center gap-3 bg-slate-50 rounded-lg p-3">
+                <span className="text-blue-600 font-medium">Email:</span>
                 <span>support@stag-it.com</span>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="text-green-400">Hours:</span>
+              <div className="flex items-center gap-3 bg-slate-50 rounded-lg p-3">
+                <span className="text-green-600 font-medium">Hours:</span>
                 <span>24/7 for technical issues</span>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="text-yellow-400">Response Time:</span>
+              <div className="flex items-center gap-3 bg-slate-50 rounded-lg p-3">
+                <span className="text-amber-600 font-medium">Response Time:</span>
                 <span>Within 2 hours for technical errors</span>
               </div>
-              <p className="text-xs text-gray-400 mt-3">
-                For technical errors, please include the technical details shown above when contacting support.
-              </p>
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 mt-4">
+                <p className="text-xs text-blue-800">
+                  <strong>Please include:</strong> Technical details shown above when contacting support for faster resolution.
+                </p>
+              </div>
             </div>
           </CardContent>
         </Card>
+        
+        {/* Security Note */}
+        <div className="text-center text-xs text-slate-500 flex items-center justify-center gap-1">
+          <CreditCard className="w-3 h-3" />
+          <span>Your payment information is secure and encrypted</span>
+        </div>
       </div>
     </div>
   )
