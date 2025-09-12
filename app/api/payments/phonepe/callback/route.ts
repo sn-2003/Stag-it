@@ -248,8 +248,107 @@ export async function GET(request: NextRequest) {
             
             console.log(`Payment status updated successfully for Order ID: ${merchantOrderId}`)
             
-            // Redirect to success page even if ticket creation failed
-            return NextResponse.redirect(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/payment/success?orderId=${merchantOrderId}&paymentId=${payment.id}&tickets_creation_failed=true`)
+            // Try to create tickets outside of transaction as fallback
+            try {
+              console.log(`Attempting to create tickets outside of transaction for Order ID: ${merchantOrderId}`)
+              
+              // Calculate total amount paid (including platform fee)
+              const totalAmountPaid = Number(payment.amount);
+              const platformFee = Number(payment.transactionFee || 0);
+              const subtotalAmount = Number(payment.netAmount || totalAmountPaid - platformFee);
+              
+              // Create tickets for each payment item
+              for (const item of payment.paymentItems) {
+                // Calculate the amount per ticket for this ticket type
+                const itemSubtotal = Number(item.totalPrice);
+                const itemPlatformFee = Math.round((itemSubtotal / subtotalAmount) * platformFee);
+                const itemTotalAmount = itemSubtotal + itemPlatformFee;
+                const amountPerTicket = itemTotalAmount / item.quantity;
+                
+                // Generate unique ticket data for each ticket in the quantity
+                for (let i = 0; i < item.quantity; i++) {
+                  const ticketNumber = `TKT-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}-${i}`;
+                  const qrCodeData = `EVENT-${payment.eventId}-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+                  
+                  await prisma.ticket.create({
+                    data: {
+                      userId: payment.userId,
+                      eventId: payment.eventId!,
+                      ticketTypeId: item.ticketTypeId,
+                      paymentId: payment.id,
+                      ticketNumber: ticketNumber,
+                      qrCodeData: qrCodeData,
+                      amountPaid: amountPerTicket,
+                      paymentMethod: payment.paymentMethod,
+                      ticketStatus: "ACTIVE",
+                      quantity: 1
+                    } as any,
+                  })
+                }
+                
+                // Update ticket type sold count
+                await prisma.ticketType.update({
+                  where: { id: item.ticketTypeId },
+                  data: { soldCount: { increment: item.quantity } },
+                })
+              }
+              
+              console.log(`Successfully created tickets outside of transaction for Order ID: ${merchantOrderId}`)
+              
+              // Try to send ticket confirmation email
+              try {
+                const tickets = await prisma.ticket.findMany({
+                  where: { paymentId: payment.id },
+                  include: {
+                    event: {
+                      include: { club: true }
+                    },
+                    user: true,
+                    ticketType: true
+                  }
+                })
+                
+                if (tickets.length > 0) {
+                  const ticket = tickets[0]
+                  const totalQuantity = tickets.reduce((sum, t) => sum + t.quantity, 0)
+                  const totalAmount = tickets.reduce((sum, t) => sum + Number(t.amountPaid), 0)
+                  
+                  await sendTicketConfirmationEmail({
+                    userName: payment.user.name || 'Valued Customer',
+                    userEmail: payment.user.email || '',
+                    eventName: ticket.event.title,
+                    eventDate: new Date(ticket.event.eventDate).toLocaleDateString('en-US', {
+                      weekday: 'long',
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric'
+                    }),
+                    eventTime: ticket.event.startTime,
+                    eventLocation: ticket.event.club.address || 'Location TBD',
+                    ticketNumber: ticket.ticketNumber,
+                    qrCodeData: ticket.qrCodeData,
+                    quantity: totalQuantity,
+                    amountPaid: totalAmount,
+                    clubName: ticket.event.club.name,
+                    attendeeName: ticket.attendeeName,
+                    attendeeEmail: ticket.attendeeEmail
+                  })
+                  
+                  console.log(`Ticket confirmation email sent to ${payment.user.email}`)
+                }
+              } catch (emailError) {
+                console.error('Error sending ticket confirmation email:', emailError)
+              }
+              
+              // Redirect to success page with tickets created
+              return NextResponse.redirect(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/payment/success?orderId=${merchantOrderId}&paymentId=${payment.id}&tickets_created_fallback=true`)
+              
+            } catch (ticketCreationError) {
+              console.error('Failed to create tickets outside of transaction:', ticketCreationError)
+              
+              // Redirect to success page but indicate tickets need manual creation
+              return NextResponse.redirect(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/payment/success?orderId=${merchantOrderId}&paymentId=${payment.id}&tickets_creation_failed=true&manual_intervention_required=true`)
+            }
           } catch (updateError) {
             console.error('Failed to update payment status:', updateError)
             // Redirect to error page
