@@ -1,0 +1,156 @@
+import { type NextRequest, NextResponse } from "next/server"
+import { prisma } from "@/lib/prisma"
+import { getPhonePeClient, validatePhonePeConfig } from "@/lib/phonepe-config"
+import crypto from "crypto"
+import type { Prisma } from "@prisma/client"
+
+export async function GET(request: NextRequest) {
+  try {
+    // Validate PhonePe configuration
+    if (!validatePhonePeConfig()) {
+      return NextResponse.json({ 
+        error: "PhonePe configuration is not properly set up" 
+      }, { status: 500 })
+    }
+
+    const searchParams = request.nextUrl.searchParams
+    const merchantOrderId = searchParams.get('merchantOrderId')
+    const transactionId = searchParams.get('transactionId')
+    const code = searchParams.get('code')
+
+    if (!merchantOrderId) {
+      return NextResponse.json({ error: "Missing merchant order ID" }, { status: 400 })
+    }
+
+    console.log('PhonePe callback received:', { merchantOrderId, transactionId, code })
+
+    // Get PhonePe client
+    const phonepeClient = getPhonePeClient()
+
+    // Check payment status
+    const orderStatus = await phonepeClient.getOrderStatus(merchantOrderId)
+
+    console.log('PhonePe order status:', orderStatus)
+
+    // Find the corresponding payment record
+    const payment = await prisma.payment.findFirst({
+      where: {
+        phonepeMerchantOrderId: merchantOrderId as any,
+        paymentStatus: "PENDING",
+      } as any,
+      include: {
+        event: true,
+        paymentItems: true,
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true
+          }
+        }
+      },
+    })
+
+    if (!payment) {
+      console.log(`Payment with PhonePe Merchant Order ID ${merchantOrderId} not found or already processed.`)
+      // Redirect to error page
+      return NextResponse.redirect(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/payment/error?reason=payment_not_found`)
+    }
+
+    // Process payment based on status
+    if (orderStatus.state === 'COMPLETED' || orderStatus.state === 'SUCCESS') {
+      // Payment successful - create tickets
+      await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+        // Update payment status
+        await tx.payment.update({
+          where: { id: payment.id },
+          data: {
+            paymentStatus: "COMPLETED",
+            phonepeTransactionId: transactionId as any,
+            paidAt: new Date(),
+          } as any,
+        })
+
+        // Calculate total amount paid (including platform fee)
+        const totalAmountPaid = Number(payment.amount);
+        const platformFee = Number(payment.transactionFee || 0);
+        const subtotalAmount = Number(payment.netAmount || totalAmountPaid - platformFee);
+
+        // Create tickets for each payment item
+        for (const item of payment.paymentItems) {
+          // Calculate the amount per ticket for this ticket type
+          const itemSubtotal = Number(item.totalPrice);
+          const itemPlatformFee = Math.round((itemSubtotal / subtotalAmount) * platformFee);
+          const itemTotalAmount = itemSubtotal + itemPlatformFee;
+          const amountPerTicket = itemTotalAmount / item.quantity;
+
+          // Generate unique ticket data for each ticket in the quantity
+          for (let i = 0; i < item.quantity; i++) {
+            const ticketNumber = `TKT-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}-${i}`;
+            const qrCodeData = `EVENT-${payment.eventId}-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+
+            const ticketData: Prisma.TicketCreateInput = {
+              user: { connect: { id: payment.userId } },
+              event: { connect: { id: payment.eventId! } },
+              ticketType: { connect: { id: item.ticketTypeId } },
+              payment: { connect: { id: payment.id } },
+              ticketNumber: ticketNumber,
+              qrCodeData: qrCodeData,
+              amountPaid: amountPerTicket,
+              paymentMethod: payment.paymentMethod,
+              ticketStatus: "ACTIVE",
+              quantity: 1
+            };
+            
+            const ticket = await tx.ticket.create({
+              data: ticketData
+            })
+          }
+
+          // Update ticket type sold count
+          await tx.ticketType.update({
+            where: { id: item.ticketTypeId },
+            data: { soldCount: { increment: item.quantity } },
+          })
+        }
+      })
+
+      console.log(`Successfully processed PhonePe payment and created tickets for Order ID: ${merchantOrderId}`)
+      
+      // Redirect to success page
+      return NextResponse.redirect(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/payment/success?orderId=${merchantOrderId}&paymentId=${payment.id}`)
+      
+    } else if (orderStatus.state === 'FAILED' || orderStatus.state === 'CANCELLED') {
+      // Payment failed
+      await prisma.payment.update({
+        where: { id: payment.id },
+        data: {
+          paymentStatus: "FAILED",
+          phonepeTransactionId: transactionId as any,
+          errorCode: code || 'PAYMENT_FAILED',
+          errorDescription: (orderStatus as any).responseMessage || 'Payment failed or cancelled',
+          failedAt: new Date(),
+        } as any,
+      })
+
+      console.log(`PhonePe payment failed for Order ID: ${merchantOrderId}`)
+      
+      // Redirect to failure page
+      return NextResponse.redirect(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/payment/failure?orderId=${merchantOrderId}&code=${code || 'PAYMENT_FAILED'}`)
+      
+    } else {
+      // Payment pending or other status
+      console.log(`PhonePe payment status for Order ID ${merchantOrderId}: ${orderStatus.state}`)
+      
+      // Redirect to pending page
+      return NextResponse.redirect(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/payment/pending?orderId=${merchantOrderId}`)
+    }
+
+  } catch (error) {
+    console.error("Error processing PhonePe callback:", error)
+    const errorMessage = error instanceof Error ? error.message : "Unknown error"
+    
+    // Redirect to error page
+    return NextResponse.redirect(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/payment/error?reason=${encodeURIComponent(errorMessage)}`)
+  }
+}

@@ -233,9 +233,16 @@ model Payment {
   currency               String        @default("INR")
   paymentMethod          String
   paymentStatus          PaymentStatus @default(PENDING)
+  
+  // Razorpay fields (for backward compatibility)
   razorpayPaymentId      String?
   razorpayOrderId        String?
   razorpaySignature      String?
+  
+  // PhonePe fields
+  phonepeMerchantOrderId String?
+  phonepeTransactionId  String?
+  
   transactionFee         Decimal       @default(0) @db.Decimal(10, 2)
   netAmount              Decimal?      @db.Decimal(10, 2)
   
