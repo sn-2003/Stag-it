@@ -28,10 +28,77 @@ export async function GET(request: NextRequest) {
     // Get PhonePe client
     const phonepeClient = getPhonePeClient()
 
-    // Check payment status
-    const orderStatus = await phonepeClient.getOrderStatus(merchantOrderId)
-
-    console.log('PhonePe order status response:', JSON.stringify(orderStatus, null, 2))
+    // Check payment status with error handling
+    let orderStatus;
+    try {
+      orderStatus = await phonepeClient.getOrderStatus(merchantOrderId)
+      console.log('PhonePe order status response:', JSON.stringify(orderStatus, null, 2))
+    } catch (phonePeError) {
+      console.error('PhonePe API error:', phonePeError)
+      
+      // Check if this is a "transaction not found" error
+      const errorMessage = phonePeError instanceof Error ? phonePeError.message : String(phonePeError)
+      const isTransactionNotFoundError = errorMessage.includes('Transaction not found') || 
+                                       errorMessage.includes('invalid') || 
+                                       errorMessage.includes('old closed transaction') ||
+                                       errorMessage.includes('Prisma doesn\'t have information')
+      
+      if (isTransactionNotFoundError) {
+        console.log(`Transaction not found in PhonePe system for order: ${merchantOrderId}`)
+        
+        // Try to find the payment in our database first
+        const existingPayment = await prisma.payment.findFirst({
+          where: {
+            phonepeMerchantOrderId: merchantOrderId as any,
+          },
+          include: {
+            event: true,
+            paymentItems: true,
+            user: {
+              select: {
+                id: true,
+                name: true,
+                email: true
+              }
+            }
+          },
+        })
+        
+        if (existingPayment) {
+          console.log(`Found existing payment with status: ${existingPayment.paymentStatus}`)
+          
+          // If payment exists, redirect based on its status
+          if (existingPayment.paymentStatus === "COMPLETED") {
+            return NextResponse.redirect(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/payment/success?orderId=${merchantOrderId}&paymentId=${existingPayment.id}&transaction_not_found=true`)
+          }
+          
+          if (existingPayment.paymentStatus === "FAILED") {
+            return NextResponse.redirect(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/payment/failure?orderId=${merchantOrderId}&code=${existingPayment.errorCode || 'TRANSACTION_NOT_FOUND'}&transaction_not_found=true`)
+          }
+          
+          // If still pending, mark it as failed since PhonePe doesn't recognize it
+          if (existingPayment.paymentStatus === "PENDING") {
+            await prisma.payment.update({
+              where: { id: existingPayment.id },
+              data: {
+                paymentStatus: "FAILED",
+                errorCode: "TRANSACTION_NOT_FOUND",
+                errorDescription: "Transaction not found in PhonePe system",
+                failedAt: new Date(),
+              } as any,
+            })
+            
+            return NextResponse.redirect(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/payment/failure?orderId=${merchantOrderId}&code=TRANSACTION_NOT_FOUND&transaction_not_found=true`)
+          }
+        }
+        
+        // If no payment found, redirect to error with specific message
+        return NextResponse.redirect(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/payment/error?reason=transaction_not_found_in_phonepe&orderId=${merchantOrderId}`)
+      }
+      
+      // For other PhonePe API errors, rethrow
+      throw phonePeError
+    }
 
     // Find the corresponding payment record
     // First try to find a pending payment
