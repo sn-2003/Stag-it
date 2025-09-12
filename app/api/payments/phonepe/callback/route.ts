@@ -34,7 +34,8 @@ export async function GET(request: NextRequest) {
     console.log('PhonePe order status response:', JSON.stringify(orderStatus, null, 2))
 
     // Find the corresponding payment record
-    const payment = await prisma.payment.findFirst({
+    // First try to find a pending payment
+    let payment = await prisma.payment.findFirst({
       where: {
         phonepeMerchantOrderId: merchantOrderId as any,
         paymentStatus: "PENDING",
@@ -52,10 +53,45 @@ export async function GET(request: NextRequest) {
       },
     })
 
+    // If no pending payment found, check if it was already processed
     if (!payment) {
-      console.log(`Payment with PhonePe Merchant Order ID ${merchantOrderId} not found or already processed.`)
-      // Redirect to error page
-      return NextResponse.redirect(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/payment/error?reason=payment_not_found`)
+      const existingPayment = await prisma.payment.findFirst({
+        where: {
+          phonepeMerchantOrderId: merchantOrderId as any,
+        },
+        include: {
+          event: true,
+          paymentItems: true,
+          user: {
+            select: {
+              id: true,
+              name: true,
+              email: true
+            }
+          }
+        },
+      })
+
+      if (existingPayment) {
+        console.log(`Payment with PhonePe Merchant Order ID ${merchantOrderId} already processed with status: ${existingPayment.paymentStatus}`)
+        
+        // If already completed, redirect to success page
+        if (existingPayment.paymentStatus === "COMPLETED") {
+          return NextResponse.redirect(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/payment/success?orderId=${merchantOrderId}&paymentId=${existingPayment.id}&already_processed=true`)
+        }
+        
+        // If failed, redirect to failure page
+        if (existingPayment.paymentStatus === "FAILED") {
+          return NextResponse.redirect(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/payment/failure?orderId=${merchantOrderId}&code=${existingPayment.errorCode || 'ALREADY_FAILED'}&already_processed=true`)
+        }
+        
+        // For any other status, redirect to pending page
+        return NextResponse.redirect(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/payment/pending?orderId=${merchantOrderId}&already_processed=true`)
+      }
+
+      console.log(`Payment with PhonePe Merchant Order ID ${merchantOrderId} not found in database.`)
+      // Redirect to error page with more specific error
+      return NextResponse.redirect(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/payment/error?reason=payment_not_found&orderId=${merchantOrderId}`)
     }
 
     // Process payment based on status
