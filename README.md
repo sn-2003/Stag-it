@@ -8,7 +8,7 @@ A modern clubbing and event management platform built with Next.js, Prisma, and 
 - **Club Management**: Club registration, verification, and dashboard
 - **Event Management**: Create, manage, and track events
 - **Ticket System**: QR code-based ticketing with verification
-- **Payment Integration**: Razorpay payment gateway
+- **Payment Integration**: PhonePe payment gateway
 - **Analytics**: Club performance and event analytics
 - **Responsive Design**: Mobile-first design with Tailwind CSS
 
@@ -18,7 +18,7 @@ A modern clubbing and event management platform built with Next.js, Prisma, and 
 - **Database**: PostgreSQL with Prisma ORM
 - **Authentication**: NextAuth.js
 - **Styling**: Tailwind CSS, shadcn/ui
-- **Payments**: Razorpay
+- **Payments**: PhonePe
 - **QR Codes**: qrcode library
 
 ## Getting Started

@@ -4,7 +4,7 @@ import { useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { X, CreditCard, Smartphone, Wallet, Shield, CheckCircle, AlertCircle, Loader2, MessageCircle } from "lucide-react"
-import { getPaymentLink } from "@/lib/payment"
+import { initializePhonePePayment, redirectToPhonePeCheckout } from "@/lib/phonepe-payment"
 
 interface TicketType {
   id: string
@@ -125,24 +125,23 @@ export default function PaymentModal({
         onSuccess({ id: paymentId, status: 'PENDING' });
         
       } else {
-        // Handle Razorpay payment flow
-        const { paymentUrl } = await getPaymentLink({
+        // Handle PhonePe payment flow
+        const phonePeResponse = await initializePhonePePayment({
+          amount: finalAmount,
           eventId: event.id,
           userId: userProfile.userId || userProfile.id,
           tickets: [{
             ticketTypeId: ticketType.id,
-            quantity,
-            price: ticketType.price
+            quantity
           }],
-          userProfile: {
-            name: userProfile.fullName || "",
-            email: userProfile.email || "",
-            phone: userProfile.phone || "",
-          },
         });
 
-        // Open payment link in new tab
-        window.open(paymentUrl, '_blank');
+        if (!phonePeResponse.success || !phonePeResponse.data?.redirectUrl) {
+          throw new Error(phonePeResponse.error || "Failed to initialize PhonePe payment");
+        }
+
+        // Redirect to PhonePe checkout
+        redirectToPhonePeCheckout(phonePeResponse.data.redirectUrl);
         
         // Poll for payment completion
         const checkPayment = async () => {
@@ -321,7 +320,7 @@ export default function PaymentModal({
               ) : (
                 <div className="flex items-center justify-center text-xs text-muted-foreground">
                   <Shield className="h-4 w-4 mr-2" />
-                  Secure payment powered by Razorpay
+                  Secure payment powered by PhonePe
                 </div>
               )}
               <div className="flex items-center gap-2 text-sm text-gray-400 bg-white/5 rounded-lg p-3">

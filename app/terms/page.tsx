@@ -121,9 +121,8 @@ export default function TermsAndConditions() {
                 </p>
                 <ul className="list-disc pl-6 mt-2 space-y-1">
                   <li>PayPal</li>
-                  <li>Razorpay</li>
-                  <li>PayTM</li>
                   <li>PhonePe</li>
+                  <li>PayTM</li>
                 </ul>
                 <p className="text-foreground/90 mt-4">
                   You agree to provide current, complete, and accurate purchase and account information for all purchases made via the Services. You further agree to promptly update account and payment information, including email address, payment method, and payment card expiration date, so that we can complete your transactions and contact you as needed.

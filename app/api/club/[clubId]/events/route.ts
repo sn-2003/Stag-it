@@ -81,14 +81,14 @@ export async function POST(
       imageUrl, 
       ticketTypes, 
       categories = [],
-      paymentMethod = 'RAZORPAY',
+      paymentMethod = 'PHONEPE',
       whatsappNumber = null
     } = await request.json()
     
     // Validate payment method
-    if (!['RAZORPAY', 'WHATSAPP'].includes(paymentMethod)) {
+    if (!['PHONEPE', 'WHATSAPP'].includes(paymentMethod)) {
       return NextResponse.json(
-        { error: "Invalid payment method. Must be 'RAZORPAY' or 'WHATSAPP'" }, 
+        { error: "Invalid payment method. Must be 'PHONEPE' or 'WHATSAPP'" }, 
         { status: 400 }
       );
     }

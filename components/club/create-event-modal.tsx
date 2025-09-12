@@ -49,7 +49,7 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: Cr
     time: "",
     capacity: "",
     categories: [] as string[],
-    paymentMethod: "RAZORPAY",
+    paymentMethod: "PHONEPE",
     whatsappNumber: "",
   })
   const [newCategory, setNewCategory] = useState("")
@@ -198,7 +198,7 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: Cr
           time: "",
           capacity: "",
           categories: [],
-          paymentMethod: "RAZORPAY",
+          paymentMethod: "PHONEPE",
           whatsappNumber: "",
         })
         setEventImageUrl("")
@@ -330,12 +330,12 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: Cr
                     <input
                       type="radio"
                       name="paymentMethod"
-                      value="RAZORPAY"
-                      checked={formData.paymentMethod === "RAZORPAY"}
-                      onChange={() => setFormData(prev => ({ ...prev, paymentMethod: "RAZORPAY" }))} 
+                      value="PHONEPE"
+                      checked={formData.paymentMethod === "PHONEPE"}
+                      onChange={() => setFormData(prev => ({ ...prev, paymentMethod: "PHONEPE" }))} 
                       className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-600 bg-gray-700"
                     />
-                    <span className="text-gray-300">Online Payment (Razorpay)</span>
+                    <span className="text-gray-300">Online Payment (PhonePe)</span>
                   </label>
                   <label className="flex items-center space-x-2 cursor-pointer">
                     <input

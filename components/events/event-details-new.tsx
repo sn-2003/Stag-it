@@ -32,7 +32,7 @@ import { initializePhonePePayment, redirectToPhonePeCheckout } from "@/lib/phone
 // Define the Ticket interface for TypeScript
 declare global {
   interface Window {
-    Razorpay: any;
+    PhonePe: any;
   }
 }
 
@@ -193,22 +193,22 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
     date_of_birth: '' // This will be filled in the form
   } : null;
 
-  const loadRazorpay = (): Promise<boolean> => {
+  const loadPhonePe = (): Promise<boolean> => {
     return new Promise((resolve) => {
-      if (window.Razorpay) {
+      if (window.PhonePe) {
         resolve(true);
         return;
       }
 
       const script = document.createElement('script');
-      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+      script.src = 'https://mercury-uat.phonepe.com/web/bundle/checkout.js';
       script.async = true;
       script.onload = () => {
-        console.log('Razorpay script loaded successfully');
+        console.log('PhonePe script loaded successfully');
         resolve(true);
       };
       script.onerror = () => {
-        console.error('Failed to load Razorpay script');
+        console.error('Failed to load PhonePe script');
         resolve(false);
       };
       document.body.appendChild(script);
@@ -1012,8 +1012,8 @@ Booking from Stag-It`;
 
       </div>
       <Script
-        id="razorpay-checkout-js"
-        src="https://checkout.razorpay.com/v1/checkout.js"
+        id="phonepe-checkout-js"
+        src="https://mercury-uat.phonepe.com/web/bundle/checkout.js"
       />
       
 {showRegistration && selectedTicketTypeId && userProfile && (

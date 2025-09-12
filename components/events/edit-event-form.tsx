@@ -34,7 +34,7 @@ interface Event {
   eventType: string
   ageRestriction: number
   imageUrl?: string | null
-  paymentMethod?: 'RAZORPAY' | 'WHATSAPP'
+  paymentMethod?: 'PHONEPE' | 'WHATSAPP'
   whatsappNumber?: string | null
   ticketTypes?: Array<{
     id: string
@@ -133,7 +133,7 @@ export default function EditEventForm({ event, onCancel, onSuccess }: EditEventF
     maxCapacity: event.maxCapacity?.toString() || '',
     eventType: event.eventType,
     ageRestriction: event.ageRestriction.toString(),
-    paymentMethod: event.paymentMethod || 'RAZORPAY',
+    paymentMethod: event.paymentMethod || 'PHONEPE',
     whatsappNumber: event.whatsappNumber || '',
   })
 
@@ -357,7 +357,7 @@ export default function EditEventForm({ event, onCancel, onSuccess }: EditEventF
                 className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                 required
               >
-                <option value="RAZORPAY">Razorpay (Online Payment)</option>
+                <option value="PHONEPE">PhonePe (Online Payment)</option>
                 <option value="WHATSAPP">WhatsApp Payment</option>
               </select>
             </div>

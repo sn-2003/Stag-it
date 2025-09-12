@@ -18,9 +18,9 @@ interface RawPayment {
   currency: string
   payment_method: string
   payment_status: string
-  razorpay_payment_id: string | null
-  razorpay_order_id: string | null
-  razorpay_signature: string | null
+  phonepe_merchant_order_id: string | null
+  phonepe_transaction_id: string | null
+  phonepe_signature: string | null
   transaction_fee: number
   net_amount: number | null
   retry_attempts: number | null
@@ -74,7 +74,7 @@ export async function retryPayment({
       FROM payments p
       LEFT JOIN events e ON p.event_id = e.id
       LEFT JOIN ticket_types tt ON p.ticket_type_id = tt.id
-      WHERE p.razorpay_order_id = ${orderId}
+      WHERE p.phonepe_merchant_order_id = ${orderId}
         AND p.user_id = ${userId}
         AND p.payment_status = 'FAILED'
         AND (p.retry_attempts IS NULL OR p.retry_attempts < 3)
@@ -108,8 +108,8 @@ export async function retryPayment({
       throw new Error('Payment not found or not eligible for retry')
     }
 
-    // Create a new payment intent with Razorpay
-    const response = await fetch('/api/payments/create-order', {
+    // Create a new payment intent with PhonePe
+    const response = await fetch('/api/payments/phonepe-create-order', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -184,7 +184,7 @@ export async function canRetryPayment(orderId: string, userId: string) {
       payment_status
     FROM payments 
     WHERE 
-      razorpay_order_id = ${orderId} 
+      phonepe_merchant_order_id = ${orderId} 
       AND user_id = ${userId} 
       AND payment_status = 'FAILED'
       AND (retry_attempts IS NULL OR retry_attempts < 3)

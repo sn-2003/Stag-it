@@ -41,7 +41,7 @@ export async function POST(request: Request) {
     }>>`
       SELECT id, payment_status, retry_attempts, last_retry_attempt, failed_at
       FROM payments
-      WHERE razorpay_order_id = ${orderId}
+      WHERE phonepe_merchant_order_id = ${orderId}
       AND user_id = ${session.user.id}::uuid
       LIMIT 1
     `

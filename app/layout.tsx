@@ -6,7 +6,6 @@ import { SessionProvider } from 'next-auth/react';
 import { ThemeProvider } from '@/components/theme-provider';
 import { useEffect, useState, useRef } from 'react';
 import GoogleAnalytics from '@/components/analytics/google-analytics';
-import RazorpayPreload from '@/components/payments/razorpay-preload';
 import './globals.css';
 
 function RootLayoutContent({ children }: { children: React.ReactNode }) {
@@ -43,11 +42,9 @@ export default function RootLayout({
             --font-mono: ${GeistMono.variable};
           }
         `}</style>
-        {/* Razorpay script is loaded dynamically when needed */}
       </head>
       <body className={`${GeistSans.variable} ${GeistMono.variable} min-h-screen`}>
         <GoogleAnalytics />
-        <RazorpayPreload />
         <SessionProvider
           basePath="/api/auth"
           refetchInterval={5 * 60} // Refetch session every 5 minutes

@@ -1,4 +1,4 @@
-// Payment utility functions for Razorpay payment links
+// Payment utility functions for PhonePe payment links
 export interface TicketItem {
   ticketTypeId: string
   quantity: number

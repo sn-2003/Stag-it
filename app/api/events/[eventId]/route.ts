@@ -41,7 +41,7 @@ export async function PUT(
       eventType: data.eventType,
       ageRestriction: parseInt(data.ageRestriction),
       imageUrl: data.imageUrl,
-      paymentMethod: data.paymentMethod || 'RAZORPAY',
+      paymentMethod: data.paymentMethod || 'PHONEPE',
     };
 
     // Only include whatsappNumber if payment method is WHATSAPP
