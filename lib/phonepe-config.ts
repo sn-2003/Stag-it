@@ -8,8 +8,12 @@ const PHONEPE_CONFIG = {
   CLIENT_SECRET: process.env.PHONEPE_CLIENT_SECRET,
   CLIENT_VERSION: parseInt(process.env.PHONEPE_CLIENT_VERSION || '1'),
   ENVIRONMENT: process.env.NODE_ENV === 'production' ? Env.PRODUCTION : Env.SANDBOX,
-  REDIRECT_URL: process.env.PHONEPE_REDIRECT_URL || `${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/api/payments/phonepe/callback`,
-  CALLBACK_URL: process.env.PHONEPE_CALLBACK_URL || `${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/api/webhooks/phonepe`,
+  REDIRECT_URL: process.env.PHONEPE_REDIRECT_URL || (process.env.NODE_ENV === 'production' 
+    ? `${process.env.NEXT_PUBLIC_APP_URL || 'https://stag-it.in'}/api/payments/phonepe/callback`
+    : `${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/api/payments/phonepe/callback`),
+  CALLBACK_URL: process.env.PHONEPE_CALLBACK_URL || (process.env.NODE_ENV === 'production' 
+    ? `${process.env.NEXT_PUBLIC_APP_URL || 'https://stag-it.in'}/api/webhooks/phonepe`
+    : `${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/api/webhooks/phonepe`),
 };
 
 // PhonePe client instance
