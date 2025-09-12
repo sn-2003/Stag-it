@@ -7,6 +7,7 @@ import { Clock, RefreshCw, ArrowLeft, XCircle, CheckCircle, AlertCircle, Loader2
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { useRouter } from "next/navigation"
+import { Suspense } from "react"
 
 interface PaymentStatus {
   status: 'PENDING' | 'COMPLETED' | 'FAILED' | 'CANCELLED'
@@ -14,7 +15,7 @@ interface PaymentStatus {
   estimatedTime?: string
 }
 
-export default function PaymentPending() {
+function PaymentPendingContent() {
   const searchParams = useSearchParams()
   const router = useRouter()
   const [orderId, setOrderId] = useState<string>("")
@@ -362,5 +363,20 @@ export default function PaymentPending() {
         </div>
       </div>
     </div>
+  )
+}
+
+export default function PaymentPending() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-indigo-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-slate-600">Loading payment status...</p>
+        </div>
+      </div>
+    }>
+      <PaymentPendingContent />
+    </Suspense>
   )
 }
