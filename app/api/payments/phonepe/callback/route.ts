@@ -199,24 +199,22 @@ export async function GET(request: NextRequest) {
               increment: item.quantity
             });
 
-            // Generate ticket data for each ticket
-            for (let i = 0; i < item.quantity; i++) {
-              const ticketNumber = `TKT-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}-${i}`;
-              const qrCodeData = `EVENT-${payment.eventId}-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+            // Generate single ticket data for the entire quantity
+            const ticketNumber = `TKT-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+            const qrCodeData = `EVENT-${payment.eventId}-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
 
-              ticketCreations.push({
-                userId: payment.userId,
-                eventId: payment.eventId!,
-                ticketTypeId: item.ticketTypeId,
-                paymentId: payment.id,
-                ticketNumber: ticketNumber,
-                qrCodeData: qrCodeData,
-                amountPaid: amountPerTicket,
-                paymentMethod: payment.paymentMethod,
-                ticketStatus: "ACTIVE",
-                quantity: 1
-              } as any);
-            }
+            ticketCreations.push({
+              userId: payment.userId,
+              eventId: payment.eventId!,
+              ticketTypeId: item.ticketTypeId,
+              paymentId: payment.id,
+              ticketNumber: ticketNumber,
+              qrCodeData: qrCodeData,
+              amountPaid: amountPerTicket * item.quantity, // Total amount for all tickets
+              paymentMethod: payment.paymentMethod,
+              ticketStatus: "ACTIVE",
+              quantity: item.quantity // Use the actual quantity purchased
+            } as any);
           }
 
           // Create all tickets in a single batch operation
@@ -283,26 +281,24 @@ export async function GET(request: NextRequest) {
                 const itemTotalAmount = itemSubtotal + itemPlatformFee;
                 const amountPerTicket = itemTotalAmount / item.quantity;
                 
-                // Generate unique ticket data for each ticket in the quantity
-                for (let i = 0; i < item.quantity; i++) {
-                  const ticketNumber = `TKT-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}-${i}`;
-                  const qrCodeData = `EVENT-${payment.eventId}-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
-                  
-                  await prisma.ticket.create({
-                    data: {
-                      userId: payment.userId,
-                      eventId: payment.eventId!,
-                      ticketTypeId: item.ticketTypeId,
-                      paymentId: payment.id,
-                      ticketNumber: ticketNumber,
-                      qrCodeData: qrCodeData,
-                      amountPaid: amountPerTicket,
-                      paymentMethod: payment.paymentMethod,
-                      ticketStatus: "ACTIVE",
-                      quantity: 1
-                    } as any,
-                  })
-                }
+                // Generate single ticket data for the entire quantity
+                const ticketNumber = `TKT-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+                const qrCodeData = `EVENT-${payment.eventId}-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+                
+                await prisma.ticket.create({
+                  data: {
+                    userId: payment.userId,
+                    eventId: payment.eventId!,
+                    ticketTypeId: item.ticketTypeId,
+                    paymentId: payment.id,
+                    ticketNumber: ticketNumber,
+                    qrCodeData: qrCodeData,
+                    amountPaid: amountPerTicket * item.quantity, // Total amount for all tickets
+                    paymentMethod: payment.paymentMethod,
+                    ticketStatus: "ACTIVE",
+                    quantity: item.quantity // Use the actual quantity purchased
+                  } as any,
+                })
                 
                 // Update ticket type sold count
                 await prisma.ticketType.update({
