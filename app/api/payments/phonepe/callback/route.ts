@@ -164,7 +164,8 @@ export async function GET(request: NextRequest) {
     // Process payment based on status
     if (orderStatus.state === 'COMPLETED' || orderStatus.state === 'SUCCESS') {
       // Payment successful - create tickets
-      await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      try {
+        await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
         // Update payment status
         await tx.payment.update({
           where: { id: payment.id },
@@ -220,6 +221,45 @@ export async function GET(request: NextRequest) {
       })
 
       console.log(`Successfully processed PhonePe payment and created tickets for Order ID: ${merchantOrderId}`)
+      } catch (transactionError) {
+        console.error('Prisma transaction error:', transactionError)
+        
+        // Check if this is a transaction connection error
+        const transactionErrorMessage = transactionError instanceof Error ? transactionError.message : String(transactionError)
+        const isTransactionError = transactionErrorMessage.includes('Transaction not found') || 
+                                  transactionErrorMessage.includes('old closed transaction') ||
+                                  transactionErrorMessage.includes('Prisma doesn\'t have information') ||
+                                  transactionErrorMessage.includes('disconnecting') ||
+                                  transactionErrorMessage.includes('connection')
+        
+        if (isTransactionError) {
+          console.log(`Transaction error occurred, trying to update payment status without transaction`)
+          
+          // Try to update payment status outside of transaction
+          try {
+            await prisma.payment.update({
+              where: { id: payment.id },
+              data: {
+                paymentStatus: "COMPLETED",
+                phonepeTransactionId: transactionId as any,
+                completedAt: new Date(),
+              } as any,
+            })
+            
+            console.log(`Payment status updated successfully for Order ID: ${merchantOrderId}`)
+            
+            // Redirect to success page even if ticket creation failed
+            return NextResponse.redirect(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/payment/success?orderId=${merchantOrderId}&paymentId=${payment.id}&tickets_creation_failed=true`)
+          } catch (updateError) {
+            console.error('Failed to update payment status:', updateError)
+            // Redirect to error page
+            return NextResponse.redirect(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/payment/error?reason=payment_update_failed&orderId=${merchantOrderId}`)
+          }
+        }
+        
+        // Re-throw other transaction errors
+        throw transactionError
+      }
       
       // Send ticket confirmation email
       try {
