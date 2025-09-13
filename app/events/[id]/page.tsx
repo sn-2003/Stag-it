@@ -4,6 +4,14 @@ import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import EventDetails from '@/components/events/event-details-new'
 
+interface UserProfile {
+  id: string
+  name?: string | null
+  email?: string | null
+  phone?: string | null
+  dateOfBirth?: string | null
+}
+
 export default async function EventPage({ params }: { params: { id: string } }) {
   const session = await getServerSession(authOptions)
   
@@ -132,15 +140,24 @@ export default async function EventPage({ params }: { params: { id: string } }) 
   // Get user profile if logged in
   let userProfile = null
   if (session?.user) {
-    userProfile = await prisma.user.findUnique({
+    const rawProfile = await prisma.user.findUnique({
       where: { id: session.user.id },
       select: {
         id: true,
         name: true,
         email: true,
-        phone: true
+        phone: true,
+        dateOfBirth: true
       }
     })
+    
+    // Convert Date object to string for client-side serialization
+    if (rawProfile) {
+      userProfile = {
+        ...rawProfile,
+        dateOfBirth: rawProfile.dateOfBirth ? rawProfile.dateOfBirth.toISOString() : null
+      }
+    }
   }
 
   return (

@@ -65,7 +65,7 @@ const EventRegistration = dynamic<{
     full_name: string;
     email: string | null;
     phone: string | null;
-    date_of_birth?: string | null;
+    dateOfBirth: string | null;
   };
   onClose: () => void;
   onSubmit: (data: any) => Promise<void>;
@@ -120,6 +120,7 @@ interface UserProfile {
   name?: string | null
   email?: string | null
   phone?: string | null
+  dateOfBirth?: string | null
 }
 
 interface Event {
@@ -190,7 +191,7 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
     full_name: initialUserProfile.name || '',
     email: initialUserProfile.email || '',
     phone: initialUserProfile.phone || '',
-    date_of_birth: '' // This will be filled in the form
+    dateOfBirth: initialUserProfile.dateOfBirth || null
   } : null;
 
   const loadPhonePe = (): Promise<boolean> => {
@@ -968,9 +969,6 @@ Booking from Stag-It`;
                     aria-label="Share this event"
                   >
                     <Share2 className="w-4 h-4" />
-                  </Button>
-                  <Button variant="outline" size="icon" className="rounded-full">
-                    <Heart className="w-4 h-4" />
                   </Button>
                 </CardContent>
               </Card>

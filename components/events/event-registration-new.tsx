@@ -42,7 +42,7 @@ interface EventRegistrationProps {
     full_name: string;
     email: string;
     phone: string;
-    date_of_birth: string;
+    dateOfBirth: string | null;
   };
   onClose: () => void;
   onSubmit: (data: any) => Promise<void>;
@@ -51,11 +51,27 @@ interface EventRegistrationProps {
 const EventRegistration = ({ event, userProfile, onClose, onSubmit }: EventRegistrationProps) => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
+  
+  // Function to format date for HTML5 date input (YYYY-MM-DD)
+  const formatDateForInput = (dateString: string | null | undefined) => {
+    if (!dateString) return "";
+    try {
+      const date = new Date(dateString);
+      if (isNaN(date.getTime())) return "";
+      return date.toISOString().split('T')[0];
+    } catch (error) {
+      console.error('Error formatting date:', error);
+      return "";
+    }
+  };
+  
+  const formattedDate = formatDateForInput(userProfile?.dateOfBirth ?? undefined);
+  
   const [formData, setFormData] = useState({
     full_name: userProfile?.full_name || "",
     email: userProfile?.email || "",
     phone: userProfile?.phone || "",
-    date_of_birth: userProfile?.date_of_birth || "",
+    date_of_birth: formattedDate,
     emergency_contact: "",
     special_requirements: "",
     ticketQuantities: event.ticketTypes.reduce((acc, type) => ({
@@ -390,8 +406,12 @@ const EventRegistration = ({ event, userProfile, onClose, onSubmit }: EventRegis
                     onChange={(e) => handleInputChange("date_of_birth", e.target.value)}
                     className="bg-white/10 border-purple-500/50 text-white"
                     required
-                    disabled={isLoading}
+                    disabled={isLoading || !!userProfile?.dateOfBirth}
+                    placeholder={userProfile?.dateOfBirth ? undefined : "Select your date of birth"}
                   />
+                  {userProfile?.dateOfBirth && (
+                    <p className="text-xs text-gray-400">Date of birth fetched from your profile</p>
+                  )}
                 </div>
                 
                 <div className="space-y-2 md:col-span-2">
