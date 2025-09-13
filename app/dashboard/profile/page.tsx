@@ -38,8 +38,8 @@ export default async function ProfilePage() {
     location: user.location || "",
     bio: user.bio || "",
     interests: user.interests || [],
-    characteristics: user.characteristics || {},
-    prompts: user.prompts || {},
+    characteristics: (user.characteristics as Record<string, any>) || {},
+    prompts: (user.prompts as Record<string, any>) || {},
     photos: user.photos || [],
   }
 

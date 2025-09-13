@@ -132,6 +132,47 @@ export default function ProfileForm({ user, profile, preferences }: ProfileFormP
     }))
   }
 
+  // Height conversion functions
+  const parseHeight = (heightString: string) => {
+    if (!heightString) return { feet: '', inches: '' }
+    
+    // Parse height in format like "5'10"" or "5.10" or just "5"
+    const feetMatch = heightString.match(/^(\d+)'?/)
+    const inchesMatch = heightString.match(/'(\d{1,2})"?$/)
+    
+    const feet = feetMatch ? feetMatch[1] : ''
+    let inches = inchesMatch ? inchesMatch[1] : ''
+    
+    // Remove leading zeros from inches (e.g., "06" becomes "6")
+    if (inches) {
+      inches = inches.replace(/^0+/, '') || '0'
+    }
+    
+    return { feet, inches }
+  }
+
+  const formatHeight = (feet: string, inches: string) => {
+    if (!feet && !inches) return ''
+    const feetStr = feet || '0'
+    const inchesStr = inches || '0'
+    return `${feetStr}'${inchesStr}"`
+  }
+
+  const handleHeightChange = (field: 'feet' | 'inches', value: string) => {
+    const currentHeight = formData.characteristics.height || ''
+    const { feet, inches } = parseHeight(currentHeight)
+    
+    const newFeet = field === 'feet' ? value : feet
+    const newInches = field === 'inches' ? value : inches
+    
+    // Validate inputs
+    if (field === 'feet' && value && (parseInt(value) < 0 || parseInt(value) > 8)) return
+    if (field === 'inches' && value && (parseInt(value) < 0 || parseInt(value) > 11)) return
+    
+    const formattedHeight = formatHeight(newFeet, newInches)
+    handleNestedChange('characteristics', 'height', formattedHeight)
+  }
+
 
   const handlePreferenceChange = (field: string, value: any) => {
     setPreferencesData((prev) => ({ ...prev, [field]: value }))
@@ -259,9 +300,7 @@ export default function ProfileForm({ user, profile, preferences }: ProfileFormP
           <CardContent className="space-y-6">
             {/* User Info */}
             <div className="flex items-center gap-6">
-              <div className="w-20 h-20 bg-gradient-to-br from-pink-500/20 to-purple-500/20 rounded-full flex items-center justify-center">
-                <User className="w-8 h-8 text-purple-400" />
-              </div>
+              
               <div>
                 <h3 className="text-lg font-semibold text-white">{formData.fullName || "Your Name"}</h3>
                 <p className="text-gray-400">{user.email}</p>
@@ -322,7 +361,7 @@ export default function ProfileForm({ user, profile, preferences }: ProfileFormP
                   id="gender"
                   value={formData.gender}
                   onChange={(e) => handleInputChange("gender", e.target.value)}
-                  className="w-full h-10 px-3 bg-white/10 border border-purple-500/50 text-white rounded-md focus:border-pink-400 focus:ring-2 focus:ring-pink-400/20"
+                  className="w-full h-10 px-3 bg-black/70 border border-purple-500/50 text-white rounded-md focus:border-pink-400 focus:ring-2 focus:ring-pink-400/20"
                 >
                   <option value="">Select gender</option>
                   <option value="MALE">Male</option>
@@ -420,27 +459,68 @@ export default function ProfileForm({ user, profile, preferences }: ProfileFormP
             </CardTitle>
           </CardHeader>
           <CardContent className="grid md:grid-cols-2 gap-4">
-            {/* Example: Height */}
+            {/* Height - Feet and Inches */}
             <div className="space-y-2">
-              <Label htmlFor="height" className="text-gray-300">Height</Label>
-              <Input
-                id="height"
-                value={formData.characteristics.height || ""}
-                onChange={(e) => handleNestedChange("characteristics", "height", e.target.value)}
-                className="bg-white/10 border-purple-500/50 text-white"
-                placeholder="e.g., 5'10&quot;"
-              />
+              <Label className="text-gray-300">Height</Label>
+              <div className="flex gap-2">
+                <div className="flex-1">
+                  <Input
+                    id="height-feet"
+                    type="number"
+                    min="0"
+                    max="8"
+                    value={parseHeight(formData.characteristics.height || "").feet}
+                    onChange={(e) => handleHeightChange('feet', e.target.value)}
+                    className="bg-black/70 border-purple-500/50 text-white"
+                    placeholder="ft"
+                  />
+                  <Label htmlFor="height-feet" className="text-xs text-gray-400 mt-1 block">Feet</Label>
+                </div>
+                <div className="flex-1">
+                  <Input
+                    id="height-inches"
+                    type="number"
+                    min="0"
+                    max="11"
+                    value={parseHeight(formData.characteristics.height || "").inches}
+                    onChange={(e) => handleHeightChange('inches', e.target.value)}
+                    className="bg-black/70 border-purple-500/50 text-white"
+                    placeholder="in"
+                  />
+                  <Label htmlFor="height-inches" className="text-xs text-gray-400 mt-1 block">Inches</Label>
+                </div>
+              </div>
             </div>
-            {/* Example: Looking For */}
-            <div className="space-y-2">
-              <Label htmlFor="lookingFor" className="text-gray-300">Looking For</Label>
-              <Input
-                id="lookingFor"
-                value={formData.characteristics.lookingFor || ""}
-                onChange={(e) => handleNestedChange("characteristics", "lookingFor", e.target.value)}
-                className="bg-white/10 border-purple-500/50 text-white"
-                placeholder="e.g., Relationship"
-              />
+            {/* Looking For - Stagmatching Options */}
+            <div className="space-y-3">
+              <Label className="text-gray-300 flex items-center gap-2">
+                <Heart className="w-4 h-4" />
+                Looking For
+              </Label>
+              <div className="grid grid-cols-2 gap-2">
+                {[
+                  { value: "Relationship", label: "Relationship", emoji: "💕" },
+                  { value: "Casual Dating", label: "Casual Dating", emoji: "😊" },
+                  { value: "Friendship", label: "Friendship", emoji: "🤝" },
+                  { value: "Event Buddy", label: "Event Buddy", emoji: "🎉" },
+                  { value: "Travel Partner", label: "Travel Partner", emoji: "✈️" },
+                  { value: "Activity Partner", label: "Activity Partner", emoji: "🏃" }
+                ].map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    onClick={() => handleNestedChange("characteristics", "lookingFor", option.value)}
+                    className={`px-3 py-2 rounded-lg text-sm transition-all duration-300 flex items-center gap-2 ${
+                      formData.characteristics.lookingFor === option.value
+                        ? "bg-gradient-to-r from-pink-500 to-purple-600 text-white shadow-lg"
+                        : "bg-white/10 text-gray-300 hover:bg-white/20 border border-purple-500/30"
+                    }`}
+                  >
+                    <span className="text-lg">{option.emoji}</span>
+                    {option.label}
+                  </button>
+                ))}
+              </div>
             </div>
             {/* Add more characteristics as needed */}
           </CardContent>
@@ -455,27 +535,77 @@ export default function ProfileForm({ user, profile, preferences }: ProfileFormP
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            {/* Example Prompt 1 */}
+            {/* Stagmatching Prompt 1 */}
             <div className="space-y-2">
-              <Label htmlFor="prompt1" className="text-gray-300">I'm looking for someone who...</Label>
+              <Label htmlFor="prompt1" className="text-gray-300 flex items-center gap-2">
+                <span className="text-pink-400">1.</span> I'm looking for someone who...
+              </Label>
               <Textarea
                 id="prompt1"
                 value={formData.prompts.prompt1 || ""}
                 onChange={(e) => handleNestedChange("prompts", "prompt1", e.target.value)}
                 className="bg-white/10 border-purple-500/50 text-white"
-                placeholder="...shares my love for adventure."
+                placeholder="...loves attending music festivals and can dance all night long!"
                 rows={2}
               />
             </div>
-            {/* Example Prompt 2 */}
+            
+            {/* Stagmatching Prompt 2 */}
             <div className="space-y-2">
-              <Label htmlFor="prompt2" className="text-gray-300">A perfect date for me is...</Label>
+              <Label htmlFor="prompt2" className="text-gray-300 flex items-center gap-2">
+                <span className="text-pink-400">2.</span> My ideal event partner would...
+              </Label>
               <Textarea
                 id="prompt2"
                 value={formData.prompts.prompt2 || ""}
                 onChange={(e) => handleNestedChange("prompts", "prompt2", e.target.value)}
                 className="bg-white/10 border-purple-500/50 text-white"
-                placeholder="...a picnic in the park and stargazing."
+                placeholder="...be someone who enjoys trying new restaurants and exploring the city's nightlife."
+                rows={2}
+              />
+            </div>
+            
+            {/* Stagmatching Prompt 3 */}
+            <div className="space-y-2">
+              <Label htmlFor="prompt3" className="text-gray-300 flex items-center gap-2">
+                <span className="text-pink-400">3.</span> When it comes to events, I'm all about...
+              </Label>
+              <Textarea
+                id="prompt3"
+                value={formData.prompts.prompt3 || ""}
+                onChange={(e) => handleNestedChange("prompts", "prompt3", e.target.value)}
+                className="bg-white/10 border-purple-500/50 text-white"
+                placeholder="...the vibe, music, and meeting new people with similar energy levels."
+                rows={2}
+              />
+            </div>
+            
+            {/* Stagmatching Prompt 4 */}
+            <div className="space-y-2">
+              <Label htmlFor="prompt4" className="text-gray-300 flex items-center gap-2">
+                <span className="text-pink-400">4.</span> My perfect weekend plan involves...
+              </Label>
+              <Textarea
+                id="prompt4"
+                value={formData.prompts.prompt4 || ""}
+                onChange={(e) => handleNestedChange("prompts", "prompt4", e.target.value)}
+                className="bg-white/10 border-purple-500/50 text-white"
+                placeholder="...checking out new clubs, attending live concerts, or spontaneous road trips."
+                rows={2}
+              />
+            </div>
+            
+            {/* Stagmatching Prompt 5 */}
+            <div className="space-y-2">
+              <Label htmlFor="prompt5" className="text-gray-300 flex items-center gap-2">
+                <span className="text-pink-400">5.</span> Dealbreaker for me is someone who...
+              </Label>
+              <Textarea
+                id="prompt5"
+                value={formData.prompts.prompt5 || ""}
+                onChange={(e) => handleNestedChange("prompts", "prompt5", e.target.value)}
+                className="bg-white/10 border-purple-500/50 text-white"
+                placeholder="...doesn't respect personal space or can't handle their alcohol responsibly."
                 rows={2}
               />
             </div>
