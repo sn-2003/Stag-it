@@ -4,9 +4,24 @@ import { GeistSans } from 'geist/font/sans';
 import { GeistMono } from 'geist/font/mono';
 import { SessionProvider } from 'next-auth/react';
 import { ThemeProvider } from '@/components/theme-provider';
-import { useEffect, useState, useRef } from 'react';
-import GoogleAnalytics from '@/components/analytics/google-analytics';
+import { useEffect, useState, Suspense } from 'react';
+import dynamic from 'next/dynamic';
 import './globals.css';
+
+// Lazy load Google Analytics
+const GoogleAnalytics = dynamic(
+  () => import('@/components/analytics/google-analytics'),
+  { ssr: false }
+);
+
+// Loading component for Suspense fallback
+function LoadingFallback() {
+  return (
+    <div className="min-h-screen bg-background flex items-center justify-center">
+      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+    </div>
+  );
+}
 
 function RootLayoutContent({ children }: { children: React.ReactNode }) {
   const [mounted, setMounted] = useState(false);
@@ -17,14 +32,14 @@ function RootLayoutContent({ children }: { children: React.ReactNode }) {
 
   // Prevent hydration mismatch
   if (!mounted) {
-    return (
-      <div className="min-h-screen bg-background">
-        {/* Empty loading state */}
-      </div>
-    );
+    return <LoadingFallback />;
   }
 
-  return <>{children}</>;
+  return (
+    <Suspense fallback={<LoadingFallback />}>
+      {children}
+    </Suspense>
+  );
 }
 
 export default function RootLayout({
@@ -44,7 +59,6 @@ export default function RootLayout({
         `}</style>
       </head>
       <body className={`${GeistSans.variable} ${GeistMono.variable} min-h-screen`}>
-        <GoogleAnalytics />
         <SessionProvider
           basePath="/api/auth"
           refetchInterval={5 * 60} // Refetch session every 5 minutes
@@ -59,6 +73,8 @@ export default function RootLayout({
             {children}
           </ThemeProvider>
         </SessionProvider>
+        {/* Load analytics after page is interactive */}
+        <GoogleAnalytics />
       </body>
     </html>
   );

@@ -2,6 +2,7 @@ import { getServerSession } from "next-auth/next"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { redirect } from "next/navigation"
+import { Suspense } from "react"
 import { StagMatchmaking } from "@/components/stag/stag-matchmaking"
 
 export default async function StagPage() {
@@ -56,7 +57,13 @@ export default async function StagPage() {
       </div>
 
       <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <StagMatchmaking session={session} />
+        <Suspense fallback={
+          <div className="min-h-screen bg-gradient-to-br from-slate-950 via-black to-slate-900 text-white flex items-center justify-center">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-white"></div>
+          </div>
+        }>
+          <StagMatchmaking session={session} />
+        </Suspense>
       </div>
     </div>
   )

@@ -2,24 +2,40 @@ import { getServerSession } from "next-auth/next"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { redirect } from "next/navigation"
-import DashboardHome, { Event } from "@/components/dashboard/dashboard-home"
+import { Suspense } from "react"
+import DashboardHomeClient from "@/components/dashboard/dashboard-home-client"
+import DashboardSkeleton from "@/components/dashboard/dashboard-skeleton"
 
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 
 interface PageProps {
   searchParams: { [key: string]: string | string[] | undefined }
-  params: { slug: string }
 }
 
-export default async function DashboardPage({ searchParams }: PageProps) {
+// Optimize metadata for better SEO and caching
+export const metadata: Metadata = {
+  title: 'Dashboard - Stag-it',
+  description: 'Your personalized dashboard for events and clubs',
+  robots: {
+    index: false,
+    follow: false,
+  },
+}
+
+// Dashboard page component with optimized loading
+async function DashboardContent({ searchParams }: PageProps) {
   // Await searchParams to fix Next.js dynamic API warning
   const awaitedSearchParams = await searchParams
   const session = await getServerSession(authOptions) as any
-  let profile = null
   
-  // Only fetch profile if user is authenticated
-  if (session?.user) {
-    profile = await prisma.user.findUnique({
+  // Get location filter from awaited search params
+  const locationFilter = awaitedSearchParams.location
+
+  // Parallel data fetching for better performance
+  const [profile, eventsData] = await Promise.all([
+    // Only fetch profile if user is authenticated
+    session?.user ? prisma.user.findUnique({
       where: { email: session.user.email },
       select: {
         id: true,
@@ -30,185 +46,97 @@ export default async function DashboardPage({ searchParams }: PageProps) {
         createdAt: true,
         updatedAt: true
       }
+    }) : Promise.resolve(null),
+    
+    // Fetch events in parallel
+    prisma.event.findMany({
+      where: {
+        status: 'PUBLISHED',
+        OR: [
+          {
+            eventDate: {
+              gt: new Date()
+            }
+          },
+          {
+            eventDate: {
+              equals: new Date()
+            },
+            startTime: {
+              gte: new Date().toTimeString().split(' ')[0]
+            }
+          }
+        ],
+        club: locationFilter && typeof locationFilter === 'string' ? {
+          location: {
+            contains: locationFilter.includes('&') 
+              ? locationFilter.split('&')[0].trim() 
+              : locationFilter,
+            mode: 'insensitive'
+          }
+        } : undefined
+      },
+      include: {
+        club: {
+          select: {
+            id: true,
+            name: true,
+            location: true,
+            logoUrl: true,
+            isVerified: true
+          }
+        },
+        _count: {
+          select: {
+            tickets: true
+          }
+        }
+      },
+      orderBy: [
+        { eventDate: 'asc' },
+        { startTime: 'asc' }
+      ],
+      take: 50
     })
-  }
+  ])
 
-  // Get location filter from awaited search params
-  const locationFilter = awaitedSearchParams.location
-
-  // Get upcoming events with all required fields
-  let query = `
-    SELECT 
-      e.*,
-      COALESCE((
-        SELECT COUNT(*)::int 
-        FROM "tickets" r 
-        WHERE r."eventId" = e.id
-      ), 0) as "currentRegistrations",
-      (
-        SELECT COALESCE(json_agg(
-          json_build_object(
-            'id', tt.id,
-            'name', tt.name,
-            'description', tt.description,
-            'price', tt.price,
-            'maxQuantity', tt."maxQuantity",
-            'soldCount', (SELECT COUNT(*) FROM "tickets" t WHERE t."ticketTypeId" = tt.id)::int,
-            'isActive', tt."isActive",
-            'eventId', tt."eventId",
-            'createdAt', tt."createdAt",
-            'updatedAt', tt."updatedAt"
-          )
-        ), '[]'::json)
-        FROM "ticket_types" tt
-        WHERE tt."eventId" = e.id
-      ) as "ticketTypes",
-      json_build_object(
-        'id', c.id,
-        'name', c.name,
-        'description', c.description,
-        'location', c.location,
-        'address', c.address,
-        'phone', c.phone,
-        'email', c.email,
-        'websiteUrl', c."websiteUrl",
-        'instagramHandle', c."instagramHandle",
-        'logoUrl', c."logoUrl",
-        'coverImageUrl', c."coverImageUrl",
-        'musicGenres', c."musicGenres",
-        'isVerified', c."isVerified",
-        'licenseNumber', c."licenseNumber",
-        'ownerId', c."ownerId",
-        'verificationStatus', c."verificationStatus",
-        'createdAt', c."createdAt",
-        'updatedAt', c."updatedAt"
-      ) as club
-    FROM "events" e
-    JOIN "clubs" c ON e."clubId" = c.id
-    WHERE e.status = 'PUBLISHED' 
-    AND (e."eventDate" > CURRENT_DATE OR 
-         (e."eventDate" = CURRENT_DATE AND 
-          (e."startTime" IS NULL OR e."startTime" >= TO_CHAR(CURRENT_TIMESTAMP, 'HH24:MI:SS'))))
-  `
-  
-  const queryParams: any[] = []
-  
-  if (locationFilter) {
-    if (typeof locationFilter === 'string' && locationFilter.includes('&')) {
-      // Handle combined locations like 'Raipur & Bhilai'
-      const locations = locationFilter.split('&').map(loc => loc.trim())
-      query += ` AND (` + locations.map((_, i) => 
-        `LOWER(c.location) LIKE LOWER($${queryParams.length + i + 1})`
-      ).join(' OR ') + `)`
-      locations.forEach(loc => queryParams.push(`%${loc}%`))
-    } else {
-      // Handle single location
-      query += ` AND LOWER(c.location) LIKE LOWER($${queryParams.length + 1})`
-      queryParams.push(`%${locationFilter}%`)
-    }
-  }
-
-  query += ` ORDER BY e."eventDate" ASC, e."startTime" ASC LIMIT 6`
-
-  // Execute the query with parameters
-  const rawEvents = await prisma.$queryRawUnsafe<Array<{
-    id: string
-    title: string
-    description: string | null
-    eventDate: Date
-    startTime: string
-    endTime: string | null
-    status: string
-    eventType: string
-    maxCapacity: number | null
-    currentRegistrations: number
-    ageRestriction: number
-    dressCode: string | null
-    musicGenre: string | null
-    imageUrl: string | null
-    createdAt: Date
-    updatedAt: Date
-    clubId: string
-    ticketTypes: Array<{
-      id: string
-      name: string
-      description: string | null
-      price: number | { toNumber: () => number }
-      maxQuantity: number | null
-      soldCount: number
-      isActive: boolean
-      eventId: string
-      createdAt: Date
-      updatedAt: Date
-    }>
-    club: {
-      id: string
-      name: string
-      description: string | null
-      location: string
-      address: string
-      phone: string | null
-      email: string | null
-      websiteUrl: string | null
-      instagramHandle: string | null
-      logoUrl: string | null
-      coverImageUrl: string | null
-      musicGenres: string[]
-      isVerified: boolean
-      licenseNumber: string | null
-      ownerId: string
-      verificationStatus: string
-      createdAt: Date
-      updatedAt: Date
-    }
-  }>>(query, ...queryParams)
-
-  // Transform the raw query result to match the Event[] type
-  const events: Event[] = rawEvents.map((event: any) => ({
+  // Transform events to match expected format
+  const transformedEvents = eventsData.map(event => ({
     ...event,
-    eventDate: new Date(event.eventDate),
-    createdAt: new Date(event.createdAt),
-    updatedAt: new Date(event.updatedAt),
+    currentRegistrations: event._count.tickets,
+    createdAt: event.createdAt,
+    updatedAt: event.updatedAt,
     club: {
       ...event.club,
-      createdAt: new Date(event.club.createdAt),
-      updatedAt: new Date(event.club.updatedAt)
-    },
-    ticketTypes: (event.ticketTypes || []).map((ticketType: any) => ({
-      ...ticketType,
-      price: typeof ticketType.price === 'object' && ticketType.price !== null && 'toNumber' in ticketType.price
-        ? ticketType.price.toNumber()
-        : ticketType.price,
-      createdAt: new Date(ticketType.createdAt),
-      updatedAt: new Date(ticketType.updatedAt)
-    }))
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }
   }))
 
-  // Build clubs query with location filter
-  let clubsQuery: any = {
-    select: {
-      id: true,
-      name: true,
-      description: true,
-      location: true,
-      logoUrl: true,
-      coverImageUrl: true,
-      musicGenres: true,
-      isVerified: true,
-      address: true,
-      phone: true,
-      email: true,
-      websiteUrl: true,
-      instagramHandle: true,
-      licenseNumber: true,
-      ownerId: true,
-      verificationStatus: true,
-      createdAt: true,
-      updatedAt: true,
-    },
-    orderBy: {
-      createdAt: 'desc',
-    },
+  // Simplified clubs query - only fetch minimal data needed
+  let clubs: Array<{
+    id: string
+    name: string
+    location: string
+    logoUrl: string | null
+  }> = []
+  if (locationFilter && typeof locationFilter === 'string') {
+    clubs = await prisma.club.findMany({
+      where: {
+        verificationStatus: 'APPROVED',
+        isVerified: true
+      },
+      select: {
+        id: true,
+        name: true,
+        location: true,
+        logoUrl: true
+      },
+      orderBy: {
+        createdAt: 'desc'
+      },
+      take: 10 // Reduced limit for better performance
+    })
   }
 
   // Apply location filter to clubs query
@@ -216,90 +144,46 @@ export default async function DashboardPage({ searchParams }: PageProps) {
     if (typeof locationFilter === 'string' && locationFilter.includes('&')) {
       // Handle combined locations like 'Raipur & Bhilai'
       const locations = locationFilter.split('&').map(loc => loc.trim())
-      clubsQuery.where = {
-        OR: locations.map(loc => ({
-          location: {
-            contains: loc,
-            mode: 'insensitive'
-          }
-        }))
-      }
+      const filteredClubs = clubs.filter(club => locations.some(loc => club.location.includes(loc)))
+      return (
+        <DashboardHomeClient 
+          user={session?.user}
+          profile={profile}
+          events={transformedEvents}
+          clubs={filteredClubs}
+        />
+      )
     } else {
-      // Handle single location
-      clubsQuery.where = {
-        location: {
-          contains: locationFilter as string,
-          mode: 'insensitive'
-        }
-      }
+      // Single location
+      const filteredClubs = clubs.filter(club => club.location.includes(locationFilter as string))
+      return (
+        <DashboardHomeClient 
+          user={session?.user}
+          profile={profile}
+          events={transformedEvents}
+          clubs={filteredClubs}
+        />
+      )
     }
   }
 
-  // Execute the clubs query
-  let clubs: Array<{
-    id: string;
-    name: string;
-    description: string | null;
-    location: string;
-    logoUrl: string | null;
-    coverImageUrl: string | null;
-    musicGenres: string[];
-    isVerified: boolean;
-    address: string;
-    phone: string | null;
-    email: string | null;
-    websiteUrl: string | null;
-    instagramHandle: string | null;
-    licenseNumber: string | null;
-    ownerId: string;
-    verificationStatus: string;
-    createdAt: Date;
-    updatedAt: Date;
-    _count: { events: number };
-  }> = [];
-  try {
-    const clubsData = await prisma.club.findMany(clubsQuery);
-    
-    // Transform the data to match the expected Club type
-    clubs = clubsData.map((club: any) => ({
-      id: club.id,
-      name: club.name,
-      description: club.description,
-      location: club.location,
-      logoUrl: club.logoUrl,
-      coverImageUrl: club.coverImageUrl,
-      musicGenres: Array.isArray(club.musicGenres) ? club.musicGenres : [],
-      isVerified: club.isVerified,
-      address: club.address || '',
-      phone: club.phone,
-      email: club.email,
-      websiteUrl: club.websiteUrl,
-      instagramHandle: club.instagramHandle,
-      licenseNumber: club.licenseNumber,
-      ownerId: club.ownerId,
-      verificationStatus: club.verificationStatus || 'PENDING',
-      createdAt: new Date(club.createdAt),
-      updatedAt: new Date(club.updatedAt),
-      _count: club._count || { events: 0 }
-    }));
-    
-  } catch (error) {
-    console.error('Error fetching clubs:', error);
-    // Return empty array in case of error to prevent page crash
-    clubs = [];
-  }
-
-  // Ensure we have valid data before rendering
-  if (!events || !clubs) {
-    return <div>Loading...</div>
-  }
-
   return (
-    <DashboardHome 
-      user={session?.user || null} 
-      profile={profile} 
-      events={events} 
-      clubs={clubs} 
-    />
+    <Suspense fallback={<DashboardSkeleton />}>
+      <DashboardHomeClient 
+        user={session?.user}
+        profile={profile}
+        events={transformedEvents}
+        clubs={clubs}
+      />
+    </Suspense>
+  )
+}
+
+// Main page component with Suspense boundary and caching
+export default async function DashboardPage({ searchParams }: PageProps) {
+  return (
+    <Suspense fallback={<DashboardSkeleton />}>
+      <DashboardContent searchParams={searchParams} />
+    </Suspense>
   )
 }
