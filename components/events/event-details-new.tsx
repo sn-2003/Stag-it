@@ -27,11 +27,12 @@ import dynamic from "next/dynamic"
 import Script from 'next/script'
 import EditEventForm from "./edit-event-form"
 import { toast } from "sonner"
+import { initializePhonePePayment, redirectToPhonePeCheckout } from "@/lib/phonepe-payment"
 
 // Define the Ticket interface for TypeScript
 declare global {
   interface Window {
-    Razorpay: any;
+    PhonePe: any;
   }
 }
 
@@ -137,7 +138,7 @@ interface Event {
   status?: string;
   dressCode?: string | null;
   musicGenre?: string | null;
-  paymentMethod?: 'RAZORPAY' | 'WHATSAPP';
+  paymentMethod?: 'PHONEPE' | 'WHATSAPP';
   whatsappNumber?: string | null;
   categories?: Array<{
     category: {
@@ -192,22 +193,22 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
     date_of_birth: '' // This will be filled in the form
   } : null;
 
-  const loadRazorpay = (): Promise<boolean> => {
+  const loadPhonePe = (): Promise<boolean> => {
     return new Promise((resolve) => {
-      if (window.Razorpay) {
+      if (window.PhonePe) {
         resolve(true);
         return;
       }
 
       const script = document.createElement('script');
-      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+      script.src = 'https://mercury-uat.phonepe.com/web/bundle/checkout.js';
       script.async = true;
       script.onload = () => {
-        console.log('Razorpay script loaded successfully');
+        console.log('PhonePe script loaded successfully');
         resolve(true);
       };
       script.onerror = () => {
-        console.error('Failed to load Razorpay script');
+        console.error('Failed to load PhonePe script');
         resolve(false);
       };
       document.body.appendChild(script);
@@ -233,16 +234,11 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
         throw new Error('User not authenticated');
       }
 
-      // Debug logging
-      console.log('handleRegistrationComplete - formData received:', formData);
-
       // Check if we have tickets selected
       if (!formData.tickets || formData.tickets.length === 0) {
         throw new Error('No tickets selected');
       }
 
-      console.log('handleRegistrationComplete - all tickets:', formData.tickets);
-      
       // Calculate total amount for all ticket types
       let subtotalAmount = 0;
       for (const ticket of formData.tickets) {
@@ -257,13 +253,6 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
       const platformFeeRate = 0.03;
       const platformFee = Math.round(subtotalAmount * platformFeeRate);
       const totalAmount = subtotalAmount + platformFee;
-      
-      console.log('handleRegistrationComplete - pricing breakdown:', {
-        subtotalAmount,
-        platformFeeRate: `${(platformFeeRate * 100)}%`,
-        platformFee,
-        totalAmount
-      });
       
       // For now, we'll process all tickets as a single payment
       // The API will create PaymentItems for each ticket type
@@ -289,8 +278,6 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
         })),
       };
 
-      console.log('handleRegistrationComplete - registrationData prepared:', registrationData);
-
       // Process payment with registration data
       await processPayment(registrationData);
     } catch (error: any) {
@@ -308,11 +295,6 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
     setShowPaymentModal(true);
     
     try {
-      // Debug logging
-      console.log('processPayment - registrationData:', registrationData);
-      console.log('processPayment - event.ticketTypes:', event.ticketTypes);
-      console.log('processPayment - event.paymentMethod:', event.paymentMethod);
-      
       // Validate all ticket types
       const validatedTickets = [];
       for (const ticket of registrationData.tickets) {
@@ -324,12 +306,11 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
         validatedTickets.push({ ...ticket, ticketType });
       }
       
-      console.log('processPayment - validated tickets:', validatedTickets);
-      
       // Use the total amount calculated in handleRegistrationComplete (includes platform fee)
       const totalAmount = registrationData.totalAmount;
       const subtotalAmount = registrationData.subtotalAmount;
       const platformFee = registrationData.platformFee;
+      const platformFeeRate = subtotalAmount > 0 ? platformFee / subtotalAmount : 0.03;
       
       // Create order with registration data
       const requestBody = {
@@ -350,7 +331,7 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
           eventTitle: event.title,
           ticketTypes: validatedTickets.map(t => t.ticketType.name).join(', '),
           totalAmount: totalAmount,
-          paymentMethod: event.paymentMethod,
+          paymentMethod: 'PHONEPE',
           subtotalAmount,
           platformFee,
           platformFeeRate: registrationData.platformFeeRate,
@@ -358,12 +339,10 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
         }
       };
       
-      console.log('processPayment - sending to API:', requestBody);
-      
       // Use different API endpoint based on payment method
       const apiEndpoint = event.paymentMethod === 'WHATSAPP' 
         ? '/api/payments/create-whatsapp-payment'
-        : '/api/payments/create-order';
+        : '/api/payments/phonepe-create-order';
       
       const response = await fetch(apiEndpoint, {
         method: 'POST',
@@ -375,9 +354,6 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
       });
 
       const responseData = await response.json();
-      
-      console.log('processPayment - API response status:', response.status);
-      console.log('processPayment - API response data:', responseData);
 
       if (!response.ok) {
         console.error('processPayment - API error:', responseData);
@@ -386,7 +362,6 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
 
       // Handle WhatsApp payment flow
       if (event.paymentMethod === 'WHATSAPP') {
-        console.log('WhatsApp payment response data:', responseData);
         
         // Try to get WhatsApp number from response first, then fall back to event data
         const whatsappNumber = responseData.whatsappNumber || event.whatsappNumber || event.club?.phone;
@@ -439,108 +414,41 @@ Booking from Stag-It`;
         return;
       }
       
-      // Handle Razorpay payment flow
-      const razorpayKeyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
-      if (!razorpayKeyId) {
-        console.error('Razorpay key is not configured. Please check your environment variables.');
-        throw new Error('Payment processor is not properly configured. Please contact support.');
-      }
-
-      // Ensure amount is a number and in paise
-      const amountInPaise = responseData.amount && !isNaN(Number(responseData.amount))
-        ? Number(responseData.amount)
-        : Math.round(totalAmount * 100);
-
-      // Load Razorpay script if not already loaded
-      const razorpayLoaded = await loadRazorpay();
-      if (!razorpayLoaded) {
-        throw new Error('Failed to load payment processor. Please try again.');
-      }
-
-      if (!window.Razorpay) {
-        throw new Error('Payment processor not available. Please refresh the page and try again.');
-      }
-
-      const paymentOptions = {
-        key: razorpayKeyId,
-        amount: amountInPaise,
-        currency: responseData.currency || 'INR',
-        name: 'Stag-it',
-        description: `${validatedTickets.map(t => `${t.quantity}x ${t.ticketType.name}`).join(', ')} for ${event.title} (Subtotal: ₹${subtotalAmount}, Platform Fee: ₹${platformFee})`,
-        order_id: responseData.id,
-        prefill: {
-          name: registrationData.attendeeInfo.fullName,
-          email: registrationData.attendeeInfo.email,
-          contact: registrationData.attendeeInfo.phone,
-        },
-        theme: {
-          color: '#8b5cf6', // Purple color to match theme
-        },
-        modal: {
-          ondismiss: () => {
-            // Handle modal dismissal
-            setShowPaymentModal(false);
-            setIsProcessingPayment(false);
-          },
-        },
-        handler: async function (response: any) {
-          try {
-            // Verify payment on the server
-            const verifyResponse = await fetch('/api/payments/verify', {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${session?.user?.accessToken || ''}`
-              },
-              body: JSON.stringify({
-                razorpay_payment_id: response.razorpay_payment_id,
-                razorpay_order_id: response.razorpay_order_id,
-                razorpay_signature: response.razorpay_signature,
-                orderId: responseData.id,
-                registrationData: registrationData
-              }),
-            });
-
-            const result = await verifyResponse.json();
-
-            if (!verifyResponse.ok) {
-              throw new Error(result.error || 'Payment verification failed');
-            }
-
-            // Show success message
-            toast.success('Payment successful! Your tickets have been booked.');
-            
-            // Redirect to tickets page or show success message
-            router.push(`/tickets/${result.ticketId || ''}`);
-            
-          } catch (error: any) {
-            console.error('Payment verification failed:', error);
-            toast.error(error.message || 'Payment verification failed. Please contact support.');
-          } finally {
-            setShowPaymentModal(false);
-            setIsProcessingPayment(false);
-          }
-        },
+      
+      // Prepare PhonePe payment request
+      const phonePePaymentRequest = {
+        amount: totalAmount,
+        eventId: event.id,
+        ticketTypeId: validatedTickets.length > 0 ? validatedTickets[0].ticketTypeId : undefined,
+        quantity: validatedTickets.length > 0 ? validatedTickets[0].quantity : 1,
+        tickets: validatedTickets.length > 1 ? validatedTickets.map(t => ({
+          ticketTypeId: t.ticketTypeId,
+          quantity: t.quantity
+        })) : undefined,
+        subtotalAmount: subtotalAmount,
+        platformFee: platformFee,
+        platformFeeRate: platformFeeRate
       };
 
-      console.log('Initializing Razorpay with options:', {
-        ...paymentOptions,
-        key: paymentOptions.key ? '***KEY-PRESENT***' : '***KEY-MISSING***'
-      });
 
-      // Initialize Razorpay payment
-      const rzp = new window.Razorpay(paymentOptions);
+      // Initialize PhonePe payment
+      const phonePeResponse = await initializePhonePePayment(
+        phonePePaymentRequest,
+        session?.user?.accessToken || ''
+      );
+
+      if (!phonePeResponse.success || !phonePeResponse.data) {
+        console.error('PhonePe payment initialization failed:', phonePeResponse);
+        throw new Error(phonePeResponse.message || 'Failed to initialize PhonePe payment');
+      }
+
+
+      // Redirect to PhonePe checkout page
+      toast.success('Redirecting to PhonePe for payment completion...');
+      redirectToPhonePeCheckout(phonePeResponse.data.redirectUrl);
       
-      // Handle payment failed case
-      rzp.on('payment.failed', function (response: any) {
-        console.error('Payment failed:', response.error);
-        toast.error(`Payment failed: ${response.error?.description || 'Please try again'}`);
-        setShowPaymentModal(false);
-        setIsProcessingPayment(false);
-      });
-      
-      // Open Razorpay payment modal
-      rzp.open();
+      // Note: The modal will be closed and processing state reset after redirect
+      // The actual payment completion will be handled by the callback URL
     } catch (error) {
       console.error('Payment initialization failed:', error);
       setShowPaymentModal(false);
@@ -1073,8 +981,8 @@ Booking from Stag-It`;
 
       </div>
       <Script
-        id="razorpay-checkout-js"
-        src="https://checkout.razorpay.com/v1/checkout.js"
+        id="phonepe-checkout-js"
+        src="https://mercury-uat.phonepe.com/web/bundle/checkout.js"
       />
       
 {showRegistration && selectedTicketTypeId && userProfile && (

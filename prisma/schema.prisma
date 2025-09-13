@@ -125,15 +125,6 @@ model Club {
   licenseNumber        String?
   
   // Payment Integration
-  razorpayKeyId             String?   @map("razorpay_key_id")
-  razorpayKeySecret         String?   @map("razorpay_key_secret")
-
-  // Razorpay OAuth Integration
-  razorpayAccountId         String?   @unique @map("razorpay_account_id")
-  razorpayAccessToken       String?   @map("razorpay_access_token")
-  razorpayRefreshToken      String?   @map("razorpay_refresh_token")
-  razorpayTokenExpiresAt   DateTime? @map("razorpay_token_expires_at")
-  razorpayOauthSetupComplete Boolean  @default(false) @map("razorpay_oauth_setup_complete")
   isPaymentEnabled        Boolean   @default(false) @map("is_payment_enabled")
   
   createdAt            DateTime          @default(now())
@@ -149,6 +140,7 @@ model Club {
 
 enum PaymentMethod {
   RAZORPAY
+  PHONEPE
   WHATSAPP
 }
 
@@ -169,7 +161,7 @@ model Event {
   imageUrl             String?
   isActive             Boolean        @default(true)
   status               EventStatus    @default(DRAFT)
-  paymentMethod        PaymentMethod  @default(RAZORPAY)
+  paymentMethod        PaymentMethod  @default(PHONEPE)
   whatsappNumber       String?        @map("whatsapp_number")
   createdAt            DateTime       @default(now())
   updatedAt            DateTime       @updatedAt
@@ -259,9 +251,11 @@ model Payment {
   currency               String        @default("INR")
   paymentMethod          String
   paymentStatus          PaymentStatus @default(PENDING)
-  razorpayPaymentId      String?
-  razorpayOrderId        String?
-  razorpaySignature      String?
+  
+  // PhonePe fields
+  phonepeMerchantOrderId String?
+  phonepeTransactionId  String?
+  
   transactionFee         Decimal       @default(0) @db.Decimal(10, 2)
   netAmount              Decimal?      @db.Decimal(10, 2)
   

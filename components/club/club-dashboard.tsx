@@ -30,7 +30,6 @@ import { QRScanner } from "./qr-scanner"
 import { MenuUpload } from "./menu-upload"
 import { RegistrationTracker } from "./registration-tracker"
 import { CreateEventModal } from "./create-event-modal"
-import { RazorpayIntegration } from "./razorpay-integration"
 
 interface Club {
   id: string
@@ -312,7 +311,6 @@ export function ClubDashboard({ club }: ClubDashboardProps) {
           </TabsContent>
 
           <TabsContent value="payments" className="space-y-4">
-            <RazorpayIntegration clubId={club.id} />
           </TabsContent>
 
           <TabsContent value="menu" className="space-y-4">

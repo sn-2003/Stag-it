@@ -41,7 +41,7 @@ export async function PUT(
       eventType: data.eventType,
       ageRestriction: parseInt(data.ageRestriction),
       imageUrl: data.imageUrl,
-      paymentMethod: data.paymentMethod || 'RAZORPAY',
+      paymentMethod: data.paymentMethod || 'PHONEPE',
     };
 
     // Only include whatsappNumber if payment method is WHATSAPP
@@ -166,9 +166,41 @@ export async function DELETE(
       );
     }
 
-    // Delete the event
-    await prisma.event.delete({
-      where: { id: eventId },
+    // Delete the event and all its dependencies in the correct order
+    await prisma.$transaction(async (tx) => {
+      // First, delete payment items (they reference ticket types)
+      await tx.paymentItem.deleteMany({
+        where: {
+          ticketType: {
+            eventId: eventId
+          }
+        }
+      });
+      
+      // Then delete tickets (they reference event and ticket types)
+      await tx.ticket.deleteMany({
+        where: { eventId: eventId }
+      });
+      
+      // Then delete payments (they reference event)
+      await tx.payment.deleteMany({
+        where: { eventId: eventId }
+      });
+      
+      // Then delete ticket types (they reference event)
+      await tx.ticketType.deleteMany({
+        where: { eventId: eventId }
+      });
+      
+      // Finally delete event categories
+      await tx.eventCategory.deleteMany({
+        where: { eventId: eventId }
+      });
+      
+      // Now delete the event itself
+      await tx.event.delete({
+        where: { id: eventId },
+      });
     });
 
     return new NextResponse(null, { status: 204 });

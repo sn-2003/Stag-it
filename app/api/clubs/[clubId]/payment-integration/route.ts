@@ -29,7 +29,6 @@ export async function GET(
     const paymentSettings = await prisma.club.findUnique({
       where: { id: params.clubId },
       select: {
-        razorpayOauthSetupComplete: true,
         isPaymentEnabled: true,
       },
     });
@@ -39,7 +38,6 @@ export async function GET(
     }
 
     return NextResponse.json({
-      isRazorpayConnected: paymentSettings.razorpayOauthSetupComplete,
       isPaymentEnabled: paymentSettings.isPaymentEnabled,
     });
   } catch (error) {
@@ -80,7 +78,6 @@ export async function PUT(
         isPaymentEnabled: isPaymentEnabled,
       },
       select: {
-        razorpayOauthSetupComplete: true,
         isPaymentEnabled: true,
       },
     });
@@ -88,7 +85,6 @@ export async function PUT(
     return NextResponse.json({
       success: true,
       data: {
-        isRazorpayConnected: updatedClub.razorpayOauthSetupComplete,
         isPaymentEnabled: updatedClub.isPaymentEnabled,
       },
     });

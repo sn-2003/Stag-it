@@ -5,7 +5,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
-import { TicketQRDisplay } from "@/components/tickets/ticket-qr-display"
 import { 
   Ticket, 
   Calendar, 
@@ -65,7 +64,7 @@ interface TicketsViewProps {
 
 export default function TicketsView({ tickets: initialTickets }: TicketsViewProps) {
   const [tickets, setTickets] = useState<TicketData[]>(initialTickets)
-  const [selectedTicket, setSelectedTicket] = useState<TicketData | null>(null)
+  // Removed modal state - now navigating to individual pages
   const [searchQuery, setSearchQuery] = useState("")
   const [filterStatus, setFilterStatus] = useState<string>("all")
   const [sortBy, setSortBy] = useState<string>("date")
@@ -178,35 +177,7 @@ export default function TicketsView({ tickets: initialTickets }: TicketsViewProp
             </div>
           </div>
 
-          {/* Stats Cards */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-            <Card className="bg-black/40 border-white/10 backdrop-blur-xl rounded-2xl overflow-hidden">
-              <CardContent className="p-4 text-center">
-                <div className="text-2xl font-bold text-white">{tickets.length}</div>
-                <div className="text-sm text-gray-400">Total Tickets</div>
-              </CardContent>
-            </Card>
-            <Card className="bg-black/40 border-white/10 backdrop-blur-xl rounded-2xl overflow-hidden">
-              <CardContent className="p-4 text-center">
-                <div className="text-2xl font-bold text-emerald-400">{getTicketCount("active")}</div>
-                <div className="text-sm text-gray-400">Active</div>
-              </CardContent>
-            </Card>
-            <Card className="bg-black/40 border-white/10 backdrop-blur-xl rounded-2xl overflow-hidden">
-              <CardContent className="p-4 text-center">
-                <div className="text-2xl font-bold text-gray-400">{getTicketCount("used")}</div>
-                <div className="text-sm text-gray-400">Used</div>
-              </CardContent>
-            </Card>
-            <Card className="bg-black/40 border-white/10 backdrop-blur-xl rounded-2xl overflow-hidden">
-              <CardContent className="p-4 text-center">
-                <div className="text-2xl font-bold text-purple-400">
-                  ₹{tickets.reduce((sum, t) => sum + (t.ticketType?.price || 0) * t.quantity, 0).toLocaleString()}
-                </div>
-                <div className="text-sm text-gray-400">Total Spent</div>
-              </CardContent>
-            </Card>
-          </div>
+          
 
           {/* Enhanced Search and Filters */}
           <div className="flex flex-col lg:flex-row gap-4 mb-8">
@@ -275,138 +246,120 @@ export default function TicketsView({ tickets: initialTickets }: TicketsViewProp
         ) : (
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredTickets.map((ticket) => (
-              <Card
-                key={ticket.id}
-                className="group bg-black/40 border-white/10 backdrop-blur-xl rounded-3xl overflow-hidden hover:bg-black/60 transition-all duration-500 hover:scale-105 hover:shadow-2xl hover:shadow-purple-500/25 cursor-pointer"
-                onClick={() => setSelectedTicket(ticket)}
-              >
-                {/* Event Image */}
-                <div className="relative h-48 bg-gradient-to-br from-purple-500/20 to-pink-500/20 overflow-hidden">
-                  {ticket.event.imageUrl ? (
-                    <img
-                      src={ticket.event.imageUrl}
-                      alt={ticket.event.title}
-                      className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
-                    />
-                  ) : (
-                    <div className="flex items-center justify-center h-full">
-                      <Calendar className="w-16 h-16 text-purple-400/50" />
-                    </div>
-                  )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
-                  
-                  {/* Status Badge */}
-                  <div className="absolute top-4 right-4">
-                    {getStatusBadge(ticket.ticketStatus)}
-                  </div>
-
-                  {/* Upcoming Badge */}
-                  {isUpcoming(ticket.event.eventDate) && ticket.ticketStatus === 'ACTIVE' && (
-                    <div className="absolute top-4 left-4">
-                      <Badge className="bg-blue-500/20 text-blue-400 border-blue-500/30 px-3 py-1 rounded-full">
-                        Upcoming
-                      </Badge>
-                    </div>
-                  )}
-
-                  {/* Club Logo */}
-                  <div className="absolute bottom-4 left-4 flex items-center gap-2">
-                    {ticket.event.club.logoUrl ? (
+              <Link key={ticket.id} href={`/dashboard/tickets/${ticket.id}`}>
+                <Card className="group bg-black/40 border-white/10 backdrop-blur-xl rounded-3xl overflow-hidden hover:bg-black/60 transition-all duration-500 hover:scale-105 hover:shadow-2xl hover:shadow-purple-500/25 cursor-pointer">
+                  {/* Event Image */}
+                  <div className="relative h-48 bg-gradient-to-br from-purple-500/20 to-pink-500/20 overflow-hidden">
+                    {ticket.event.imageUrl ? (
                       <img
-                        src={ticket.event.club.logoUrl}
-                        alt={ticket.event.club.name}
-                        className="w-8 h-8 rounded-full border-2 border-white/20"
+                        src={ticket.event.imageUrl}
+                        alt={ticket.event.title}
+                        className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
                       />
                     ) : (
-                      <div className="w-8 h-8 rounded-full bg-purple-500/20 border-2 border-white/20 flex items-center justify-center">
-                        <Star className="w-4 h-4 text-white" />
+                      <div className="flex items-center justify-center h-full">
+                        <Calendar className="w-16 h-16 text-purple-400/50" />
                       </div>
                     )}
-                  </div>
-                </div>
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+                    
+                    {/* Status Badge */}
+                    <div className="absolute top-4 right-4">
+                      {getStatusBadge(ticket.ticketStatus)}
+                    </div>
 
-                <CardContent className="p-6">
-                  <h3 className="text-xl font-bold text-white mb-2 group-hover:text-purple-300 transition-colors duration-300 line-clamp-2">
-                    {ticket.event.title}
-                  </h3>
+                    {/* Upcoming Badge */}
+                    {isUpcoming(ticket.event.eventDate) && ticket.ticketStatus === 'ACTIVE' && (
+                      <div className="absolute top-4 left-4">
+                        <Badge className="bg-blue-500/20 text-blue-400 border-blue-500/30 px-3 py-1 rounded-full">
+                          Upcoming
+                        </Badge>
+                      </div>
+                    )}
 
-                  <div className="space-y-2 mb-4">
-                    <div className="flex items-center gap-2 text-gray-400">
-                      <Calendar className="w-4 h-4" />
-                      <span className="text-sm">
-                        {formatDate(ticket.event.eventDate)}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2 text-gray-400">
-                      <Clock className="w-4 h-4" />
-                      <span className="text-sm">
-                        {formatTime(ticket.event.startTime)}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2 text-gray-400">
-                      <MapPin className="w-4 h-4" />
-                      <span className="text-sm truncate">
-                        {ticket.event.club.name}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Ticket Type */}
-                  {ticket.ticketType && (
-                    <div className="mb-4">
-                      <Badge variant="secondary" className="bg-purple-600/20 text-purple-300 border-purple-500/30 rounded-full">
-                        {ticket.ticketType.name} × {ticket.quantity}
-                      </Badge>
-                    </div>
-                  )}
-
-                  {/* Price and ID */}
-                  <div className="flex items-center justify-between pt-4 border-t border-white/10">
-                    <div className="text-emerald-400 font-bold text-lg">
-                      ₹{ticket.ticketType ? (ticket.ticketType.price * ticket.quantity).toLocaleString() : 0}
-                    </div>
-                    <div className="text-xs text-gray-500">
-                      #{ticket.id.slice(0, 8)}
+                    {/* Club Logo */}
+                    <div className="absolute bottom-4 left-4 flex items-center gap-2">
+                      {ticket.event.club.logoUrl ? (
+                        <img
+                          src={ticket.event.club.logoUrl}
+                          alt={ticket.event.club.name}
+                          className="w-8 h-8 rounded-full border-2 border-white/20"
+                        />
+                      ) : (
+                        <div className="w-8 h-8 rounded-full bg-purple-500/20 border-2 border-white/20 flex items-center justify-center">
+                          <Star className="w-4 h-4 text-white" />
+                        </div>
+                      )}
                     </div>
                   </div>
 
-                  {/* Quick Actions */}
-                  <div className="mt-4 flex gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="flex-1 border-white/20 text-white hover:bg-white/10 rounded-xl transition-all duration-300 hover:scale-105"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        setSelectedTicket(ticket)
-                      }}
-                    >
-                      <QrCode className="w-4 h-4 mr-2" />
-                      View QR
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
+                  <CardContent className="p-6">
+                    <h3 className="text-xl font-bold text-white mb-2 group-hover:text-purple-300 transition-colors duration-300 line-clamp-2">
+                      {ticket.event.title}
+                    </h3>
+
+                    <div className="space-y-2 mb-4">
+                      <div className="flex items-center gap-2 text-gray-400">
+                        <Calendar className="w-4 h-4" />
+                        <span className="text-sm">
+                          {formatDate(ticket.event.eventDate)}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 text-gray-400">
+                        <Clock className="w-4 h-4" />
+                        <span className="text-sm">
+                          {formatTime(ticket.event.startTime)}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 text-gray-400">
+                        <MapPin className="w-4 h-4" />
+                        <span className="text-sm truncate">
+                          {ticket.event.club.name}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Ticket Type */}
+                    {ticket.ticketType && (
+                      <div className="mb-4">
+                        <Badge variant="secondary" className="bg-purple-600/20 text-purple-300 border-purple-500/30 rounded-full">
+                          {ticket.ticketType.name} × {ticket.quantity}
+                        </Badge>
+                      </div>
+                    )}
+
+                    {/* Price and ID */}
+                    <div className="flex items-center justify-between pt-4 border-t border-white/10">
+                      <div className="text-emerald-400 font-bold text-lg">
+                        ₹{ticket.ticketType ? (ticket.ticketType.price * ticket.quantity).toLocaleString() : 0}
+                      </div>
+                      <div className="text-xs text-gray-500">
+                        #{ticket.id.slice(0, 8)}
+                      </div>
+                    </div>
+
+                    {/* Quick Actions */}
+                    <div className="mt-4 flex gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="flex-1 border-white/20 text-white hover:bg-white/10 rounded-xl transition-all duration-300 hover:scale-105"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                        }}
+                      >
+                        <QrCode className="w-4 h-4 mr-2" />
+                        View Details
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              </Link>
             ))}
           </div>
         )}
 
-        {/* Enhanced QR Code Modal */}
-        {selectedTicket && (
-          <div className="fixed inset-0 bg-black/90 backdrop-blur-xl z-50 flex items-center justify-center p-4 animate-slide-up">
-            <div className="relative max-w-md w-full">
-              <Button
-                onClick={() => setSelectedTicket(null)}
-                variant="ghost"
-                size="sm"
-                className="absolute -top-12 right-0 text-gray-300 hover:text-white z-10 bg-black/40 backdrop-blur-sm rounded-xl px-4 py-2"
-              >
-                ✕ Close
-              </Button>
-              <TicketQRDisplay ticket={selectedTicket} />
-            </div>
-          </div>
-        )}
+        {/* Removed modal - now using individual pages */}
       </div>
     </div>
   )
