@@ -129,7 +129,7 @@ export default async function ClubDetailsPage({ params }: { params: { id: string
                 )}
                 <div className="flex-1">
                   <div className="flex flex-wrap items-center gap-3 mb-1">
-                    <h1 className="text-2xl md:text-4xl font-bold bg-gradient-to-r from-purple-300 to-pink-300 bg-clip-text text-transparent">
+                    <h1 className="text-2xl md:text-4xl font-bold bg-gradient-to-r from-purple-500 to-pink-500 bg-clip-text text-transparent">
                       {club.name}
                     </h1>
                     {club.isVerified && (

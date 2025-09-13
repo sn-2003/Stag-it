@@ -9,14 +9,22 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import { toast } from "sonner"
-import { User, Camera, Save, ArrowLeft, Settings, Music, Heart, Loader2, Trash2, Sparkles, MessageSquare } from "lucide-react"
+import { User, Camera, Save, ArrowLeft, Settings, Music, Heart, Loader2, Trash2, Sparkles, MessageSquare, GripVertical } from "lucide-react"
 import Link from "next/link"
 import Image from "next/image"
+import { Reorder, motion, AnimatePresence } from "framer-motion"
+import { useIsMobile } from "@/hooks/use-mobile"
 
 interface Photo {
   id: string
   url: string
   order: number
+}
+
+interface Characteristics {
+  height?: string
+  lookingFor: string[]
+  [key: string]: any // Allow other properties
 }
 
 interface ProfileFormProps {
@@ -58,7 +66,10 @@ export default function ProfileForm({ user, profile, preferences }: ProfileFormP
     location: profile?.location || "",
     bio: profile?.bio || "",
     interests: profile?.interests || [],
-    characteristics: profile?.characteristics || {},
+    characteristics: {
+      ...(profile?.characteristics || {}),
+      lookingFor: Array.isArray(profile?.characteristics?.lookingFor) ? profile.characteristics.lookingFor : []
+    } as Characteristics,
     prompts: profile?.prompts || {},
   })
 
@@ -79,7 +90,10 @@ export default function ProfileForm({ user, profile, preferences }: ProfileFormP
       location: profile?.location || "",
       bio: profile?.bio || "",
       interests: profile?.interests || [],
-      characteristics: profile?.characteristics || {},
+      characteristics: {
+        ...(profile?.characteristics || {}),
+        lookingFor: Array.isArray(profile?.characteristics?.lookingFor) ? profile.characteristics.lookingFor : []
+      } as Characteristics,
       prompts: profile?.prompts || {},
     })
     setPhotos(profile?.photos || [])
@@ -174,6 +188,43 @@ export default function ProfileForm({ user, profile, preferences }: ProfileFormP
   }
 
 
+  // Hook to detect mobile/desktop
+  const isMobile = useIsMobile()
+
+  const handleReorderPhotos = async (reorderedPhotos: Photo[]) => {
+    // Update local state with new orders
+    const updatedPhotos = reorderedPhotos.map((photo, index) => ({
+      ...photo,
+      order: index
+    }))
+    setPhotos(updatedPhotos)
+    
+    try {
+      // Update backend with new photo orders
+      const response = await fetch("/api/user/profile/photos/reorder", {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ 
+          photos: updatedPhotos.map(photo => ({
+            id: photo.id,
+            order: photo.order
+          }))
+        }),
+      })
+
+      if (!response.ok) {
+        throw new Error("Failed to update photo order")
+      }
+
+      toast.success("Photo order updated successfully!")
+    } catch (error) {
+      console.error("Error updating photo order:", error)
+      toast.error("Failed to update photo order")
+    }
+  }
+
   const handlePreferenceChange = (field: string, value: any) => {
     setPreferencesData((prev) => ({ ...prev, [field]: value }))
   }
@@ -200,7 +251,12 @@ export default function ProfileForm({ user, profile, preferences }: ProfileFormP
       }
 
       const newPhoto = await response.json()
-      setPhotos([...photos, newPhoto])
+      // Add new photo with order based on current photos length
+      const photoWithOrder = {
+        ...newPhoto,
+        order: photos.length
+      }
+      setPhotos([...photos, photoWithOrder])
       toast.success("Photo uploaded successfully!")
     } catch (error) {
       console.error("Error uploading photo:", error)
@@ -222,7 +278,15 @@ export default function ProfileForm({ user, profile, preferences }: ProfileFormP
         throw new Error("Failed to delete photo")
       }
 
-      setPhotos(photos.filter((p) => p.id !== photoId))
+      // Remove photo and update orders
+      const updatedPhotos = photos
+        .filter((p) => p.id !== photoId)
+        .map((photo, index) => ({
+          ...photo,
+          order: index
+        }))
+      
+      setPhotos(updatedPhotos)
       toast.success("Photo deleted successfully!")
     } catch (error) {
       console.error("Error deleting photo:", error)
@@ -411,27 +475,58 @@ export default function ProfileForm({ user, profile, preferences }: ProfileFormP
             <p className="text-gray-400 text-sm">Add photos to showcase yourself</p>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-              {photos.map((photo, index) => (
-                <div key={photo.id} className="relative group aspect-square">
-                  <Image
-                    src={photo.url}
-                    alt={`Photo ${index + 1}`}
-                    layout="fill"
-                    className="object-cover rounded-lg"
-                  />
-                  <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                    <Button
-                      type="button"
-                      variant="destructive"
-                      size="sm"
-                      onClick={() => handleRemovePhoto(photo.id)}
+            <div className={isMobile ? "flex flex-col gap-4" : "grid grid-cols-2 md:grid-cols-3 gap-4"}>
+              <Reorder.Group
+                axis={isMobile ? "y" : "x"}
+                values={photos}
+                onReorder={handleReorderPhotos}
+                className={isMobile ? "flex flex-col gap-4" : "contents"}
+              >
+              <AnimatePresence>
+                {photos.map((photo, index) => (
+                  <Reorder.Item
+                    key={photo.id}
+                    value={photo}
+                    as="div"
+                    className="relative group aspect-square cursor-grab active:cursor-grabbing"
+                  >
+                    <motion.div
+                      initial={{ opacity: 0, scale: 0.8 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.8 }}
+                      whileDrag={{ scale: 1.05, zIndex: 10 }}
+                      className="relative w-full h-full"
                     >
-                      <Trash2 className="w-4 h-4" />
-                    </Button>
-                  </div>
-                </div>
-              ))}
+                    <Image
+                      src={photo.url}
+                      alt={`Photo ${index + 1}`}
+                      layout="fill"
+                      className="object-cover rounded-lg"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                      <div className="absolute top-2 left-2 p-1 bg-black/50 rounded">
+                        <GripVertical className="w-4 h-4 text-white" />
+                      </div>
+                      <div className="absolute bottom-2 right-2">
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          size="sm"
+                          onClick={() => handleRemovePhoto(photo.id)}
+                          className="bg-red-600 hover:bg-red-700"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      </div>
+                      <div className="absolute bottom-2 left-2 bg-black/50 px-2 py-1 rounded text-xs text-white">
+                        {index + 1}
+                      </div>
+                    </div>
+                    </motion.div>
+                  </Reorder.Item>
+                ))}
+              </AnimatePresence>
+              </Reorder.Group>
               {photos.length < 3 && (
                 <div className="aspect-square flex items-center justify-center border-2 border-dashed border-purple-500/50 rounded-lg">
                   <Button
@@ -505,22 +600,43 @@ export default function ProfileForm({ user, profile, preferences }: ProfileFormP
                   { value: "Event Buddy", label: "Event Buddy", emoji: "🎉" },
                   { value: "Travel Partner", label: "Travel Partner", emoji: "✈️" },
                   { value: "Activity Partner", label: "Activity Partner", emoji: "🏃" }
-                ].map((option) => (
-                  <button
-                    key={option.value}
-                    type="button"
-                    onClick={() => handleNestedChange("characteristics", "lookingFor", option.value)}
-                    className={`px-3 py-2 rounded-lg text-sm transition-all duration-300 flex items-center gap-2 ${
-                      formData.characteristics.lookingFor === option.value
-                        ? "bg-gradient-to-r from-pink-500 to-purple-600 text-white shadow-lg"
-                        : "bg-white/10 text-gray-300 hover:bg-white/20 border border-purple-500/30"
-                    }`}
-                  >
-                    <span className="text-lg">{option.emoji}</span>
-                    {option.label}
-                  </button>
-                ))}
+                ].map((option) => {
+                  const currentLookingFor = formData.characteristics.lookingFor || [];
+                  const isSelected = Array.isArray(currentLookingFor) && currentLookingFor.includes(option.value);
+                  
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() => {
+                        const currentLookingFor = formData.characteristics.lookingFor || [];
+                        const newArray = Array.isArray(currentLookingFor) ? [...currentLookingFor] : [];
+                        
+                        if (newArray.includes(option.value)) {
+                          // Remove if already selected
+                          const updatedArray = newArray.filter(item => item !== option.value);
+                          handleNestedChange("characteristics", "lookingFor", updatedArray);
+                        } else {
+                          // Add if not selected
+                          newArray.push(option.value);
+                          handleNestedChange("characteristics", "lookingFor", newArray);
+                        }
+                      }}
+                      className={`px-3 py-2 rounded-lg text-sm transition-all duration-300 flex items-center gap-2 ${
+                        isSelected
+                          ? "bg-gradient-to-r from-pink-500 to-purple-600 text-white shadow-lg"
+                          : "bg-white/10 text-gray-300 hover:bg-white/20 border border-purple-500/30"
+                      }`}
+                    >
+                      <span className="text-lg">{option.emoji}</span>
+                      {option.label}
+                    </button>
+                  );
+                })}
               </div>
+              <p className="text-xs text-gray-400 mt-1">
+                Select all that apply ({Array.isArray(formData.characteristics.lookingFor) ? formData.characteristics.lookingFor.length : 0} selected)
+              </p>
             </div>
             {/* Add more characteristics as needed */}
           </CardContent>

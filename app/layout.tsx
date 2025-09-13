@@ -4,6 +4,7 @@ import { GeistSans } from 'geist/font/sans';
 import { GeistMono } from 'geist/font/mono';
 import { SessionProvider } from 'next-auth/react';
 import { ThemeProvider } from '@/components/theme-provider';
+import { Toaster } from '@/components/ui/sonner';
 import { useEffect, useState, Suspense } from 'react';
 import dynamic from 'next/dynamic';
 import './globals.css';
@@ -73,6 +74,7 @@ export default function RootLayout({
             {children}
           </ThemeProvider>
         </SessionProvider>
+        <Toaster />
         {/* Load analytics after page is interactive */}
         <GoogleAnalytics />
       </body>

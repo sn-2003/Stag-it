@@ -102,7 +102,22 @@ export async function DELETE(request: NextRequest) {
       }
     }
 
+    // Delete from database
     await prisma.userPhoto.delete({ where: { id: photoId } })
+
+    // Reorder remaining photos
+    const remainingPhotos = await prisma.userPhoto.findMany({
+      where: { userId: session.user.id },
+      orderBy: { order: 'asc' }
+    })
+
+    // Update orders sequentially
+    for (let i = 0; i < remainingPhotos.length; i++) {
+      await prisma.userPhoto.update({
+        where: { id: remainingPhotos[i].id },
+        data: { order: i + 1 }
+      })
+    }
 
     return NextResponse.json({ success: true, message: "Photo deleted successfully" })
 

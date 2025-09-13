@@ -216,7 +216,7 @@ export function StagRequestForm({ onRequestCreated, setActiveTab }: StagRequestF
                 id="note"
                 value={formData.note}
                 onChange={(e) => setFormData(prev => ({ ...prev, note: e.target.value }))}
-                placeholder="Tell potential matches about yourself or what you're looking for..."
+                placeholder="Tell potential matches about your plans..."
                 className="bg-white/10 border-purple-500/50 text-white placeholder:text-gray-400"
                 rows={3}
                 maxLength={200}
