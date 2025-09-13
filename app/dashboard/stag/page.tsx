@@ -2,8 +2,11 @@ import { getServerSession } from "next-auth/next"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { redirect } from "next/navigation"
-import { Suspense } from "react"
-import { StagMatchmaking } from "@/components/stag/stag-matchmaking"
+import { Suspense, lazy } from "react"
+import StagSkeleton from "@/components/dashboard/stag-skeleton"
+
+// Lazy load the heavy StagMatchmaking component
+const StagMatchmaking = lazy(() => import("@/components/stag/stag-matchmaking").then(module => ({ default: module.StagMatchmaking })))
 
 export default async function StagPage() {
   const session = await getServerSession(authOptions)
@@ -12,14 +15,13 @@ export default async function StagPage() {
     redirect("/auth/login")
   }
 
-  // Get user profile to check gender
+  // Optimized database query with minimal fields
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
     select: {
       id: true,
       gender: true,
-      dateOfBirth: true,
-      stagSettings: true
+      dateOfBirth: true
     }
   })
 
@@ -57,11 +59,7 @@ export default async function StagPage() {
       </div>
 
       <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <Suspense fallback={
-          <div className="min-h-screen bg-gradient-to-br from-slate-950 via-black to-slate-900 text-white flex items-center justify-center">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-white"></div>
-          </div>
-        }>
+        <Suspense fallback={<StagSkeleton />}>
           <StagMatchmaking session={session} />
         </Suspense>
       </div>

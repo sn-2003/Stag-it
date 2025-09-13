@@ -20,12 +20,11 @@ import {
   Settings,
   Plus,
   Filter,
-  Sparkles,
   Clock,
   Star,
+  Sparkles,
   ChevronLeft,
   ChevronRight,
-  Info,
   UserCircle
 } from "lucide-react"
 import Image from "next/image"
@@ -450,24 +449,40 @@ export function StagMatchmaking({ session }: StagMatchmakingProps) {
   }, [settings, selectedLocation])
 
   useEffect(() => {
-    if (session?.user) {
-      fetchSettings()
-      fetchMatches()
+    const initializeData = async () => {
+      if (session?.user) {
+        try {
+          // Fetch settings and matches in parallel
+          const [settingsResponse, matchesResponse] = await Promise.all([
+            fetch('/api/stag/settings'),
+            fetch('/api/stag/matches')
+          ])
+          
+          const settingsData = await settingsResponse.json()
+          const matchesData = await matchesResponse.json()
+          
+          if (settingsData.success) {
+            setSettings(settingsData.settings)
+          }
+          if (matchesData.success) {
+            setMatches(matchesData.matches)
+          }
+        } catch (error) {
+          console.error("Error initializing data:", error)
+        } finally {
+          setLoading(false)
+        }
+      }
     }
-  }, [session, isGirl, fetchSettings, fetchMatches])
+    
+    initializeData()
+  }, [session])
 
-  useEffect(() => {
-    if (settings?.isMatchmakingEnabled) {
-      fetchRequests()
-    }
-  }, [settings, fetchRequests])
-
-  // Additional useEffect to fetch requests when location becomes available
   useEffect(() => {
     if (settings?.isMatchmakingEnabled && selectedLocation) {
       fetchRequests()
     }
-  }, [selectedLocation, settings, fetchRequests])
+  }, [settings, selectedLocation, fetchRequests])
 
   const handleSwipe = async (requestId: string, action: 'accept' | 'reject') => {
     try {
