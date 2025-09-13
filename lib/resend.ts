@@ -2,6 +2,12 @@ import { Resend } from 'resend'
 
 const resend = new Resend(process.env.RESEND_API_KEY)
 
+interface OtpEmailData {
+  userName: string
+  userEmail: string
+  otp: string
+}
+
 interface TicketEmailData {
   userName: string
   userEmail: string
@@ -398,6 +404,138 @@ export async function sendPaymentFailureEmail(userEmail: string, userName: strin
     return result
   } catch (error) {
     console.error('Error in sendPaymentFailureEmail:', error)
+    throw error
+  }
+}
+
+export async function sendOtpEmail(data: OtpEmailData) {
+  try {
+    const { userName, userEmail, otp } = data
+
+    const subject = `🔐 Your OTP Code for Stag-it Signup`
+    
+    const html = `
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <title>OTP Verification</title>
+          <style>
+            body {
+              font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+              line-height: 1.6;
+              color: #333;
+              margin: 0;
+              padding: 0;
+              background-color: #f8fafc;
+            }
+            .container {
+              max-width: 600px;
+              margin: 0 auto;
+              padding: 20px;
+            }
+            .header {
+              background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+              color: white;
+              padding: 30px;
+              border-radius: 12px 12px 0 0;
+              text-align: center;
+            }
+            .content {
+              background: white;
+              padding: 40px 30px;
+              border-radius: 0 0 12px 12px;
+              box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            }
+            .otp-code {
+              font-size: 32px;
+              font-weight: bold;
+              color: #667eea;
+              text-align: center;
+              letter-spacing: 8px;
+              margin: 30px 0;
+              padding: 20px;
+              background: #f8fafc;
+              border-radius: 8px;
+              border: 2px dashed #667eea;
+            }
+            .warning {
+              background: #fef3c7;
+              border: 1px solid #f59e0b;
+              color: #92400e;
+              padding: 15px;
+              border-radius: 8px;
+              margin: 20px 0;
+              font-size: 14px;
+            }
+            .footer {
+              text-align: center;
+              margin-top: 30px;
+              color: #6b7280;
+              font-size: 14px;
+            }
+          </style>
+        </head>
+        <body>
+          <div class="container">
+            <div class="header">
+              <h1>🔐 Verify Your Email</h1>
+              <p>Complete your Stag-it account setup</p>
+            </div>
+            
+            <div class="content">
+              <p>Hi ${userName},</p>
+              <p>Thank you for signing up for Stag-it! To complete your registration, please use the following OTP code:</p>
+              
+              <div class="otp-code">${otp}</div>
+              
+              <div class="warning">
+                <strong>⚠️ Security Notice:</strong><br>
+                • This OTP will expire in 10 minutes<br>
+                • Never share this code with anyone<br>
+                • Stag-it will never ask for your OTP via phone or email
+              </div>
+              
+              <p>If you didn't request this code, please ignore this email or contact our support team.</p>
+              
+              <div class="footer">
+                <p>Best regards,<br>The Stag-it Team</p>
+                <p>🎉 Your gateway to amazing events and experiences</p>
+              </div>
+            </div>
+          </div>
+        </body>
+      </html>
+    `
+
+    const text = `
+      Hi ${userName},
+      
+      Thank you for signing up for Stag-it! To complete your registration, please use the following OTP code:
+      
+      OTP: ${otp}
+      
+      This OTP will expire in 10 minutes. Never share this code with anyone.
+      
+      If you didn't request this code, please ignore this email or contact our support team.
+      
+      Best regards,
+      The Stag-it Team
+    `
+
+    const result = await resend.emails.send({
+      from: 'Stag-it <noreply@stag-it.in>',
+      to: userEmail,
+      subject,
+      html,
+      text,
+    })
+
+    console.log('OTP email sent successfully:', result)
+    return result
+  } catch (error) {
+    console.error('Error in sendOtpEmail:', error)
     throw error
   }
 }

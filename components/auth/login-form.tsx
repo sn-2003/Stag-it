@@ -13,9 +13,8 @@ import {
   EyeOff, 
   Mail, 
   Lock, 
-  Loader2, 
-  LogIn, 
-  Sparkles,
+  Loader2,
+  LogIn,
   ArrowRight
 } from 'lucide-react';
 import Link from 'next/link';

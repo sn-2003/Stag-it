@@ -1,9 +1,11 @@
 import { getServerSession } from "next-auth/next"
 import { authOptions } from "@/lib/auth"
 import { redirect } from "next/navigation"
-import { LoginForm } from "@/components/auth/login-form"
+import { Suspense } from "react"
 import Link from "next/link"
 import { Sparkles } from "lucide-react"
+import { LoginForm } from "@/components/auth/login-form"
+import LoginSkeleton from "@/components/auth/login-skeleton"
 
 export default async function LoginPage() {
   // Check if user is already logged in
@@ -16,28 +18,26 @@ export default async function LoginPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-950 via-black to-slate-900 text-white overflow-hidden relative">
-      {/* Background Effects */}
+      {/* Optimized Background Effects */}
       <div className="fixed inset-0 z-0">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-purple-900/20 via-black to-black" />
-        <div className="absolute top-0 left-1/4 w-96 h-96 bg-purple-600/10 rounded-full mix-blend-multiply filter blur-3xl animate-blob animation-delay-2000" />
-        <div className="absolute top-0 right-1/4 w-96 h-96 bg-pink-600/10 rounded-full mix-blend-multiply filter blur-3xl animate-blob" />
-        <div className="absolute bottom-1/4 left-1/3 w-96 h-96 bg-blue-600/10 rounded-full mix-blend-multiply filter blur-3xl animate-blob animation-delay-4000" />
+        <div className="absolute top-0 left-1/4 w-96 h-96 bg-purple-600/10 rounded-full mix-blend-multiply filter blur-3xl animate-blob" />
+        <div className="absolute top-0 right-1/4 w-96 h-96 bg-pink-600/10 rounded-full mix-blend-multiply filter blur-3xl animate-blob animation-delay-2000" />
         <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
-        <div className="absolute inset-0 grid-pattern opacity-20" />
         
-        {/* Sparkle Particles */}
-        {[...Array(20)].map((_, i) => (
+        {/* Reduced Sparkle Particles */}
+        {[...Array(8)].map((_, i) => (
           <div 
             key={i}
-            className="absolute rounded-full bg-white/80 animate-sparkle"
+            className="absolute rounded-full bg-white/60 animate-sparkle"
             style={{
-              width: `${Math.random() * 4 + 2}px`,
-              height: `${Math.random() * 4 + 2}px`,
+              width: `${Math.random() * 3 + 1}px`,
+              height: `${Math.random() * 3 + 1}px`,
               left: `${Math.random() * 100}%`,
               top: `${Math.random() * 100}%`,
-              animationDelay: `${Math.random() * 5}s`,
-              animationDuration: `${Math.random() * 3 + 2}s`,
-              opacity: Math.random() * 0.5 + 0.3
+              animationDelay: `${Math.random() * 3}s`,
+              animationDuration: `${Math.random() * 2 + 1}s`,
+              opacity: Math.random() * 0.4 + 0.2
             }}
           />
         ))}
@@ -58,6 +58,7 @@ export default async function LoginPage() {
                     className="h-28 w-auto transform transition-transform duration-500 hover:scale-105"
                     src="/stag-it-logo-transparent.png"
                     alt="Stag It Logo"
+                    loading="lazy"
                   />
                 </div>
               </div>
@@ -96,7 +97,9 @@ export default async function LoginPage() {
           </div>
 
           <div className="mt-8">
-            <LoginForm />
+            <Suspense fallback={<LoginSkeleton />}>
+              <LoginForm />
+            </Suspense>
           </div>
         </div>
       </div>

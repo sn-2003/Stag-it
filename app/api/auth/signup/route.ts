@@ -25,6 +25,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "User with this email already exists" }, { status: 400 })
     }
 
+    // Check if phone number already exists
+    const existingPhone = await prisma.user.findFirst({
+      where: { phone }
+    })
+
+    if (existingPhone) {
+      return NextResponse.json({ error: "User with this phone number already exists" }, { status: 400 })
+    }
+
     // Hash password
     const hashedPassword = await bcrypt.hash(password, 12)
 
