@@ -37,19 +37,20 @@ export default async function TicketsPage() {
     ticketStatus: ticket.ticketStatus,
     ticketNumber: ticket.ticketNumber,
     qrCodeData: ticket.qrCodeData,
-    purchaseDate: ticket.purchaseDate.toISOString(),
-    amountPaid: ticket.amountPaid.toNumber(),
+    purchaseDate: new Date(ticket.purchaseDate).toISOString(),
+    amountPaid: typeof ticket.amountPaid === 'object' && ticket.amountPaid !== null ? ticket.amountPaid.toNumber() : Number(ticket.amountPaid),
     paymentMethod: ticket.paymentMethod || '',
     quantity: ticket.quantity,
-    usedAt: ticket.usedAt?.toISOString(),
-    createdAt: ticket.createdAt.toISOString(),
-    updatedAt: ticket.updatedAt.toISOString(),
+    usedAt: ticket.usedAt ? new Date(ticket.usedAt).toISOString() : undefined,
+    createdAt: new Date(ticket.createdAt).toISOString(),
+    updatedAt: new Date(ticket.updatedAt).toISOString(),
     event: {
       id: ticket.event.id,
       title: ticket.event.title,
-      eventDate: ticket.event.eventDate.toISOString(),
+      eventDate: new Date(ticket.event.eventDate).toISOString(),
       startTime: ticket.event.startTime,
-      ticketPrice: ticket.ticketType.price.toNumber(),
+      imageUrl: ticket.event.imageUrl || undefined,
+      ticketPrice: typeof ticket.ticketType.price === 'object' && ticket.ticketType.price !== null ? ticket.ticketType.price.toNumber() : Number(ticket.ticketType.price),
       club: {
         id: ticket.event.club.id,
         name: ticket.event.club.name,
@@ -61,7 +62,7 @@ export default async function TicketsPage() {
       id: ticket.ticketType.id,
       name: ticket.ticketType.name,
       description: ticket.ticketType.description || '',
-      price: ticket.ticketType.price.toNumber()
+      price: typeof ticket.ticketType.price === 'object' && ticket.ticketType.price !== null ? ticket.ticketType.price.toNumber() : Number(ticket.ticketType.price)
     }
   }))
 
