@@ -77,14 +77,26 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized - User ID mismatch" }, { status: 403 })
     }
 
-    // Get event details with club information
-    const event = await prisma.event.findUnique({
-      where: { id: eventId },
-      ...eventWithClubAndTicketsQuery,
-    })
+    // Get event details with club information and check existing tickets in parallel
+    const [event, existingTicket] = await Promise.all([
+      prisma.event.findUnique({
+        where: { id: eventId },
+        ...eventWithClubAndTicketsQuery,
+      }),
+      prisma.ticket.findFirst({
+        where: {
+          userId: effectiveUserId,
+          eventId
+        }
+      })
+    ])
 
     if (!event || !event.club) {
       return NextResponse.json({ error: "Event or club not found" }, { status: 404 })
+    }
+
+    if (existingTicket) {
+      return NextResponse.json({ error: "You already have a ticket for this event" }, { status: 400 })
     }
 
     // Check if this is a retry attempt
@@ -162,17 +174,6 @@ export async function POST(request: NextRequest) {
       validatedTickets.push({ ticketTypeId, quantity, ticketType })
     }
 
-    // Check if user already has a ticket
-    const existingTicket = await prisma.ticket.findFirst({
-      where: {
-        userId: effectiveUserId,
-        eventId
-      }
-    })
-
-    if (existingTicket) {
-      return NextResponse.json({ error: "You already have a ticket for this event" }, { status: 400 })
-    }
 
     // Create merchant order ID
     const merchantOrderId = `order_${Date.now()}_${crypto.randomBytes(8).toString("hex")}`
@@ -293,23 +294,25 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // Create PaymentItems for all ticket types
+    // Create PaymentItems for all ticket types in batch
     if (validatedTickets.length > 0) {
-      for (const ticket of validatedTickets) {
+      const paymentItems = validatedTickets.map(ticket => {
         const unitPrice = typeof ticket.ticketType.price === 'number' 
           ? ticket.ticketType.price 
           : Number(ticket.ticketType.price);
         
-        await prisma.paymentItem.create({
-          data: {
-            paymentId: payment.id,
-            ticketTypeId: ticket.ticketTypeId,
-            quantity: ticket.quantity,
-            unitPrice: unitPrice,
-            totalPrice: unitPrice * ticket.quantity,
-          },
-        });
-      }
+        return {
+          paymentId: payment.id,
+          ticketTypeId: ticket.ticketTypeId,
+          quantity: ticket.quantity,
+          unitPrice: unitPrice,
+          totalPrice: unitPrice * ticket.quantity,
+        };
+      });
+      
+      await prisma.paymentItem.createMany({
+        data: paymentItems
+      });
     }
 
     // Initiate PhonePe payment

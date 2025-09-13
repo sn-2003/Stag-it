@@ -267,7 +267,7 @@ function PaymentPendingContent() {
               <Button 
                 variant="outline"
                 onClick={handleCancelPayment}
-                className="w-full border-red-600 text-red-400 hover:bg-red-600/10"
+                className="w-full border-red-600 text-red-400 hover:bg-white-600/10"
               >
                 <XCircle className="w-4 h-4 mr-2" />
                 Cancel Payment

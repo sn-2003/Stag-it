@@ -100,15 +100,17 @@ export async function GET(request: NextRequest) {
       throw phonePeError
     }
 
-    // Find the corresponding payment record
-    // First try to find a pending payment
+    // Find the corresponding payment record with a single optimized query
     let payment = await prisma.payment.findFirst({
       where: {
         phonepeMerchantOrderId: merchantOrderId as any,
-        paymentStatus: "PENDING",
-      } as any,
+      },
       include: {
-        event: true,
+        event: {
+          include: {
+            club: true
+          }
+        },
         paymentItems: true,
         user: {
           select: {
@@ -120,45 +122,26 @@ export async function GET(request: NextRequest) {
       },
     })
 
-    // If no pending payment found, check if it was already processed
+    // If no payment found, return error
     if (!payment) {
-      const existingPayment = await prisma.payment.findFirst({
-        where: {
-          phonepeMerchantOrderId: merchantOrderId as any,
-        },
-        include: {
-          event: true,
-          paymentItems: true,
-          user: {
-            select: {
-              id: true,
-              name: true,
-              email: true
-            }
-          }
-        },
-      })
-
-      if (existingPayment) {
-        console.log(`Payment with PhonePe Merchant Order ID ${merchantOrderId} already processed with status: ${existingPayment.paymentStatus}`)
-        
-        // If already completed, redirect to success page
-        if (existingPayment.paymentStatus === "COMPLETED") {
-          return NextResponse.redirect(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/payment/success?orderId=${merchantOrderId}&paymentId=${existingPayment.id}&already_processed=true`)
-        }
-        
-        // If failed, redirect to failure page
-        if (existingPayment.paymentStatus === "FAILED") {
-          return NextResponse.redirect(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/payment/failure?orderId=${merchantOrderId}&code=${existingPayment.errorCode || 'ALREADY_FAILED'}&already_processed=true`)
-        }
-        
-        // For any other status, redirect to pending page
-        return NextResponse.redirect(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/payment/pending?orderId=${merchantOrderId}&already_processed=true`)
-      }
-
       console.log(`Payment with PhonePe Merchant Order ID ${merchantOrderId} not found in database.`)
-      // Redirect to error page with more specific error
       return NextResponse.redirect(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/payment/error?reason=payment_not_found&orderId=${merchantOrderId}`)
+    }
+
+    // Check if payment was already processed
+    if (payment.paymentStatus !== "PENDING") {
+      console.log(`Payment with PhonePe Merchant Order ID ${merchantOrderId} already processed with status: ${payment.paymentStatus}`)
+      
+      // Redirect based on existing status
+      if (payment.paymentStatus === "COMPLETED") {
+        return NextResponse.redirect(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/payment/success?orderId=${merchantOrderId}&paymentId=${payment.id}&already_processed=true`)
+      }
+      
+      if (payment.paymentStatus === "FAILED") {
+        return NextResponse.redirect(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/payment/failure?orderId=${merchantOrderId}&code=${payment.errorCode || 'ALREADY_FAILED'}&already_processed=true`)
+      }
+      
+      return NextResponse.redirect(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/payment/pending?orderId=${merchantOrderId}&already_processed=true`)
     }
 
     // Process payment based on status
@@ -170,9 +153,9 @@ export async function GET(request: NextRequest) {
         const platformFee = Number(payment.transactionFee || 0);
         const subtotalAmount = Number(payment.netAmount || totalAmountPaid - platformFee);
         
-        // Use a longer timeout for the transaction (30 seconds instead of default 5)
+        // Use optimized transaction with reduced timeout
         await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-          // First, update payment status (quick operation)
+          // Update payment status
           await tx.payment.update({
             where: { id: payment.id },
             data: {
@@ -182,243 +165,110 @@ export async function GET(request: NextRequest) {
             } as any,
           })
 
-          // Prepare all ticket creation data first (outside the loop for efficiency)
+          // Prepare ticket data and updates in parallel
           const ticketCreations: Prisma.TicketCreateManyInput[] = [];
           const ticketTypeUpdates: Array<{ id: string; increment: number }> = [];
 
-          // Pre-calculate all ticket data
+          // Pre-calculate all ticket data efficiently
           for (const item of payment.paymentItems) {
             const itemSubtotal = Number(item.totalPrice);
             const itemPlatformFee = Math.round((itemSubtotal / subtotalAmount) * platformFee);
             const itemTotalAmount = itemSubtotal + itemPlatformFee;
             const amountPerTicket = itemTotalAmount / item.quantity;
 
-            // Track ticket type updates
             ticketTypeUpdates.push({
               id: item.ticketTypeId,
               increment: item.quantity
             });
 
-            // Generate single ticket data for the entire quantity
-            const ticketNumber = `TKT-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
-            const qrCodeData = `EVENT-${payment.eventId}-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
-
+            // Generate ticket identifiers
+            const timestamp = Date.now();
+            const randomSuffix = crypto.randomBytes(4).toString('hex').toUpperCase();
+            
             ticketCreations.push({
               userId: payment.userId,
               eventId: payment.eventId!,
               ticketTypeId: item.ticketTypeId,
               paymentId: payment.id,
-              ticketNumber: ticketNumber,
-              qrCodeData: qrCodeData,
-              amountPaid: amountPerTicket * item.quantity, // Total amount for all tickets
+              ticketNumber: `TKT-${timestamp}-${randomSuffix}`,
+              qrCodeData: `EVENT-${payment.eventId}-${timestamp}-${randomSuffix}`,
+              amountPaid: amountPerTicket * item.quantity,
               paymentMethod: payment.paymentMethod,
               ticketStatus: "ACTIVE",
-              quantity: item.quantity // Use the actual quantity purchased
+              quantity: item.quantity
             } as any);
           }
 
-          // Create all tickets in a single batch operation
+          // Batch create tickets
           if (ticketCreations.length > 0) {
-            await tx.ticket.createMany({
-              data: ticketCreations
-            });
+            await tx.ticket.createMany({ data: ticketCreations });
           }
 
-          // Update all ticket type counts in batch
-          for (const update of ticketTypeUpdates) {
-            await tx.ticketType.update({
-              where: { id: update.id },
-              data: { soldCount: { increment: update.increment } },
-            });
-          }
+          // Batch update ticket type counts
+          await Promise.all(
+            ticketTypeUpdates.map(update =>
+              tx.ticketType.update({
+                where: { id: update.id },
+                data: { soldCount: { increment: update.increment } },
+              })
+            )
+          );
         }, {
-          maxWait: 30000, // 30 seconds
-          timeout: 30000, // 30 seconds
+          maxWait: 15000, // Reduced to 15 seconds
+          timeout: 15000, // Reduced to 15 seconds
         })
 
         console.log(`Successfully processed PhonePe payment and created tickets for Order ID: ${merchantOrderId}`)
       } catch (transactionError) {
         console.error('Prisma transaction error:', transactionError)
         
-        // Check if this is a transaction connection error
-        const transactionErrorMessage = transactionError instanceof Error ? transactionError.message : String(transactionError)
-        const isTransactionError = transactionErrorMessage.includes('Transaction not found') || 
-                                  transactionErrorMessage.includes('old closed transaction') ||
-                                  transactionErrorMessage.includes('Prisma doesn\'t have information') ||
-                                  transactionErrorMessage.includes('disconnecting') ||
-                                  transactionErrorMessage.includes('connection')
-        
-        if (isTransactionError) {
-          console.log(`Transaction error occurred, trying to update payment status without transaction`)
-          
-          // Try to update payment status outside of transaction
-          try {
-            await prisma.payment.update({
-              where: { id: payment.id },
-              data: {
-                paymentStatus: "COMPLETED",
-                phonepeTransactionId: transactionId as any,
-                completedAt: new Date(),
-              } as any,
-            })
-            
-            console.log(`Payment status updated successfully for Order ID: ${merchantOrderId}`)
-            
-            // Try to create tickets outside of transaction as fallback
-            try {
-              console.log(`Attempting to create tickets outside of transaction for Order ID: ${merchantOrderId}`)
-              
-              // Calculate total amount paid (including platform fee)
-              const totalAmountPaid = Number(payment.amount);
-              const platformFee = Number(payment.transactionFee || 0);
-              const subtotalAmount = Number(payment.netAmount || totalAmountPaid - platformFee);
-              
-              // Create tickets for each payment item
-              for (const item of payment.paymentItems) {
-                // Calculate the amount per ticket for this ticket type
-                const itemSubtotal = Number(item.totalPrice);
-                const itemPlatformFee = Math.round((itemSubtotal / subtotalAmount) * platformFee);
-                const itemTotalAmount = itemSubtotal + itemPlatformFee;
-                const amountPerTicket = itemTotalAmount / item.quantity;
-                
-                // Generate single ticket data for the entire quantity
-                const ticketNumber = `TKT-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
-                const qrCodeData = `EVENT-${payment.eventId}-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
-                
-                await prisma.ticket.create({
-                  data: {
-                    userId: payment.userId,
-                    eventId: payment.eventId!,
-                    ticketTypeId: item.ticketTypeId,
-                    paymentId: payment.id,
-                    ticketNumber: ticketNumber,
-                    qrCodeData: qrCodeData,
-                    amountPaid: amountPerTicket * item.quantity, // Total amount for all tickets
-                    paymentMethod: payment.paymentMethod,
-                    ticketStatus: "ACTIVE",
-                    quantity: item.quantity // Use the actual quantity purchased
-                  } as any,
-                })
-                
-                // Update ticket type sold count
-                await prisma.ticketType.update({
-                  where: { id: item.ticketTypeId },
-                  data: { soldCount: { increment: item.quantity } },
-                })
-              }
-              
-              console.log(`Successfully created tickets outside of transaction for Order ID: ${merchantOrderId}`)
-              
-              // Try to send ticket confirmation email
-              try {
-                const tickets = await prisma.ticket.findMany({
-                  where: { paymentId: payment.id },
-                  include: {
-                    event: {
-                      include: { club: true }
-                    },
-                    user: true,
-                    ticketType: true
-                  }
-                })
-                
-                if (tickets.length > 0) {
-                  const ticket = tickets[0]
-                  const totalQuantity = tickets.reduce((sum, t) => sum + t.quantity, 0)
-                  const totalAmount = tickets.reduce((sum, t) => sum + Number(t.amountPaid), 0)
-                  
-                  await sendTicketConfirmationEmail({
-                    userName: payment.user.name || 'Valued Customer',
-                    userEmail: payment.user.email || '',
-                    eventName: ticket.event.title,
-                    eventDate: new Date(ticket.event.eventDate).toLocaleDateString('en-US', {
-                      weekday: 'long',
-                      year: 'numeric',
-                      month: 'long',
-                      day: 'numeric'
-                    }),
-                    eventTime: ticket.event.startTime,
-                    eventLocation: ticket.event.club.address || 'Location TBD',
-                    ticketNumber: ticket.ticketNumber,
-                    qrCodeData: ticket.qrCodeData,
-                    quantity: totalQuantity,
-                    amountPaid: totalAmount,
-                    clubName: ticket.event.club.name,
-                    attendeeName: ticket.attendeeName,
-                    attendeeEmail: ticket.attendeeEmail
-                  })
-                  
-                  console.log(`Ticket confirmation email sent to ${payment.user.email}`)
-                }
-              } catch (emailError) {
-                console.error('Error sending ticket confirmation email:', emailError)
-              }
-              
-              // Redirect to success page with tickets created
-              return NextResponse.redirect(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/payment/success?orderId=${merchantOrderId}&paymentId=${payment.id}&tickets_created_fallback=true`)
-              
-            } catch (ticketCreationError) {
-              console.error('Failed to create tickets outside of transaction:', ticketCreationError)
-              
-              // Redirect to success page but indicate tickets need manual creation
-              return NextResponse.redirect(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/payment/success?orderId=${merchantOrderId}&paymentId=${payment.id}&tickets_creation_failed=true&manual_intervention_required=true`)
-            }
-          } catch (updateError) {
-            console.error('Failed to update payment status:', updateError)
-            // Redirect to error page
-            return NextResponse.redirect(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/payment/error?reason=payment_update_failed&orderId=${merchantOrderId}`)
-          }
+        // For transaction errors, mark payment as failed and redirect to error page
+        try {
+          await prisma.payment.update({
+            where: { id: payment.id },
+            data: {
+              paymentStatus: "FAILED",
+              errorCode: "TRANSACTION_ERROR",
+              errorDescription: "Failed to create tickets and update payment status",
+              failedAt: new Date(),
+            } as any,
+          })
+        } catch (updateError) {
+          console.error('Failed to update payment status after transaction error:', updateError)
         }
         
-        // Re-throw other transaction errors
-        throw transactionError
+        return NextResponse.redirect(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/payment/error?reason=transaction_failed&orderId=${merchantOrderId}`)
       }
       
-      // Send ticket confirmation email
+      // Send ticket confirmation email (non-blocking)
       try {
-        // Fetch the created tickets with full details
-        const tickets = await prisma.ticket.findMany({
-          where: { paymentId: payment.id },
-          include: {
-            event: {
-              include: {
-                club: true
-              }
-            },
-            user: true,
-            ticketType: true
-          }
+        // Use payment data we already have instead of fetching tickets again
+        const totalQuantity = payment.paymentItems.reduce((sum, item) => sum + item.quantity, 0)
+        const totalAmount = Number(payment.amount)
+        
+        // Send email using existing payment data
+        await sendTicketConfirmationEmail({
+          userName: payment.user.name || 'Valued Customer',
+          userEmail: payment.user.email || '',
+          eventName: payment.event.title,
+          eventDate: new Date(payment.event.eventDate).toLocaleDateString('en-US', {
+            weekday: 'long',
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric'
+          }),
+          eventTime: payment.event.startTime,
+          eventLocation: payment.event.club?.address || 'Location TBD',
+          ticketNumber: `TKT-${merchantOrderId}`,
+          qrCodeData: `EVENT-${payment.eventId}-${merchantOrderId}`,
+          quantity: totalQuantity,
+          amountPaid: totalAmount,
+          clubName: payment.event.club?.name || 'Club',
+          attendeeName: payment.user.name,
+          attendeeEmail: payment.user.email
         })
         
-        if (tickets.length > 0) {
-          // Send email for each ticket (or group by user if multiple tickets)
-          const ticket = tickets[0] // Use first ticket as reference
-          const totalQuantity = tickets.reduce((sum, t) => sum + t.quantity, 0)
-          const totalAmount = tickets.reduce((sum, t) => sum + Number(t.amountPaid), 0)
-          
-          await sendTicketConfirmationEmail({
-            userName: payment.user.name || 'Valued Customer',
-            userEmail: payment.user.email || '',
-            eventName: ticket.event.title,
-            eventDate: new Date(ticket.event.eventDate).toLocaleDateString('en-US', {
-              weekday: 'long',
-              year: 'numeric',
-              month: 'long',
-              day: 'numeric'
-            }),
-            eventTime: ticket.event.startTime,
-            eventLocation: ticket.event.club.address || 'Location TBD',
-            ticketNumber: ticket.ticketNumber,
-            qrCodeData: ticket.qrCodeData,
-            quantity: totalQuantity,
-            amountPaid: totalAmount,
-            clubName: ticket.event.club.name,
-            attendeeName: ticket.attendeeName,
-            attendeeEmail: ticket.attendeeEmail
-          })
-          
-          console.log(`Ticket confirmation email sent to ${payment.user.email}`)
-        }
+        console.log(`Ticket confirmation email sent to ${payment.user.email}`)
       } catch (emailError) {
         console.error('Error sending ticket confirmation email:', emailError)
         // Don't fail the payment process if email fails, just log the error
