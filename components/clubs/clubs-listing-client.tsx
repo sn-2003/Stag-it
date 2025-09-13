@@ -18,8 +18,14 @@ const ClubsListing = dynamic(
 interface ClubsListingClientProps {
   clubs: any[]
   user: any
+  pagination?: {
+    currentPage: number
+    totalPages: number
+    totalCount: number
+    limit: number
+  }
 }
 
-export default function ClubsListingClient({ clubs, user }: ClubsListingClientProps) {
-  return <ClubsListing clubs={clubs} user={user} />
+export default function ClubsListingClient({ clubs, user, pagination }: ClubsListingClientProps) {
+  return <ClubsListing clubs={clubs} user={user} pagination={pagination} />
 }

@@ -63,13 +63,22 @@ interface ClubsListingProps {
   clubs: Club[];
   user: User | null;
   searchParams?: { search?: string; location?: string; genre?: string };
+  search?: string;
+  location?: string;
+  genre?: string;
+  pagination?: {
+    currentPage: number;
+    totalPages: number;
+    totalCount: number;
+    limit: number;
+  };
 }
 
 const musicGenres = [
   "Electronic", "Hip Hop", "Bollywood", "Rock", "Pop", "Jazz", "Classical", "Reggae", "House", "Techno"
 ]
 
-export default function ClubsListing({ clubs, user, searchParams = {} }: ClubsListingProps) {
+export default function ClubsListing({ clubs, user, searchParams = {}, pagination }: ClubsListingProps) {
   const router = useRouter()
   const { selectedLocation, updateLocation } = useLocation()
   const [searchQuery, setSearchQuery] = useState(searchParams.search || "")
@@ -455,6 +464,59 @@ export default function ClubsListing({ clubs, user, searchParams = {} }: ClubsLi
                 </CardContent>
               </Card>
             ))}
+          </div>
+        )}
+
+        {/* Pagination Controls */}
+        {pagination && pagination.totalPages > 1 && (
+          <div className="mt-8 flex justify-center">
+            <div className="flex items-center gap-2 bg-black/40 backdrop-blur-xl border border-white/20 rounded-xl p-2">
+              <Button
+                onClick={() => router.push(`/clubs?page=${pagination.currentPage - 1}&limit=${pagination.limit}`)}
+                disabled={pagination.currentPage <= 1}
+                variant="outline"
+                className="border-white/20 text-white hover:bg-white/10 disabled:opacity-50 disabled:cursor-not-allowed px-3 py-2"
+              >
+                Previous
+              </Button>
+              
+              <div className="flex items-center gap-1">
+                {Array.from({ length: Math.min(pagination.totalPages, 5) }, (_, i) => {
+                  let pageNum;
+                  if (pagination.totalPages <= 5) {
+                    pageNum = i + 1;
+                  } else if (pagination.currentPage <= 3) {
+                    pageNum = i + 1;
+                  } else if (pagination.currentPage >= pagination.totalPages - 2) {
+                    pageNum = pagination.totalPages - 4 + i;
+                  } else {
+                    pageNum = pagination.currentPage - 2 + i;
+                  }
+                  
+                  return (
+                    <Button
+                      key={pageNum}
+                      onClick={() => router.push(`/clubs?page=${pageNum}&limit=${pagination.limit}`)}
+                      variant={pageNum === pagination.currentPage ? "default" : "outline"}
+                      className={`w-10 h-10 p-0 ${pageNum === pagination.currentPage 
+                        ? "bg-gradient-to-r from-purple-600 to-pink-600 text-white" 
+                        : "border-white/20 text-white hover:bg-white/10"}`}
+                    >
+                      {pageNum}
+                    </Button>
+                  );
+                })}
+              </div>
+              
+              <Button
+                onClick={() => router.push(`/clubs?page=${pagination.currentPage + 1}&limit=${pagination.limit}`)}
+                disabled={pagination.currentPage >= pagination.totalPages}
+                variant="outline"
+                className="border-white/20 text-white hover:bg-white/10 disabled:opacity-50 disabled:cursor-not-allowed px-3 py-2"
+              >
+                Next
+              </Button>
+            </div>
           </div>
         )}
       </div>

@@ -137,6 +137,11 @@ model Club {
   galleryImages        ClubGalleryImage[]
   stagRequests         StagRequest[]
 
+  // Performance indexes
+  @@index([verificationStatus, isVerified])
+  @@index([isVerified, createdAt])
+  @@index([location])
+  @@index([name])
   @@map("clubs")
 }
 
@@ -174,6 +179,10 @@ model Event {
   payments             Payment[]
   categories           EventCategory[]
 
+  // Performance indexes
+  @@index([clubId, status, eventDate])
+  @@index([status, eventDate])
+  @@index([clubId])
   @@map("events")
 }
 

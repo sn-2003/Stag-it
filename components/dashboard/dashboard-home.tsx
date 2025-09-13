@@ -124,6 +124,10 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
   const [activeTab, setActiveTab] = useState<"events" | "clubs">("events")
   const [searchQuery, setSearchQuery] = useState("")
   const [isMenuOpen, setIsMenuOpen] = useState(false)
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false)
+  const [selectedMusicGenres, setSelectedMusicGenres] = useState<string[]>([])
+  const [selectedEventTypes, setSelectedEventTypes] = useState<string[]>([])
+  const [priceRange, setPriceRange] = useState<[number, number]>([0, 5000])
   const { selectedLocation, updateLocation, isLoading: locationLoading } = useLocation()
   
   const filteredEvents = events.filter((event) => {
@@ -144,7 +148,30 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
       }
     }
     
-    return matchesSearch && matchesLocation;
+    // Advanced filters
+    let matchesMusicGenre = true;
+    if (selectedMusicGenres.length > 0 && event.musicGenre) {
+      matchesMusicGenre = selectedMusicGenres.some(genre => 
+        event.musicGenre?.toLowerCase().includes(genre.toLowerCase())
+      );
+    }
+    
+    let matchesEventType = true;
+    if (selectedEventTypes.length > 0) {
+      matchesEventType = selectedEventTypes.some(type => 
+        event.eventType.toLowerCase().includes(type.toLowerCase())
+      );
+    }
+    
+    let matchesPrice = true;
+    if (event.ticketTypes && event.ticketTypes.length > 0) {
+      const minPrice = Math.min(...event.ticketTypes.map(ticket => 
+        typeof ticket.price === 'number' ? ticket.price : ticket.price.toNumber()
+      ));
+      matchesPrice = minPrice >= priceRange[0] && minPrice <= priceRange[1];
+    }
+    
+    return matchesSearch && matchesLocation && matchesMusicGenre && matchesEventType && matchesPrice;
   })
 
   const filteredClubs = clubs.filter((club) => {
@@ -169,7 +196,17 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
       }
     }
     
-    return matchesSearch && matchesLocation;
+    // Advanced filters for clubs
+    let matchesMusicGenre = true;
+    if (selectedMusicGenres.length > 0 && club.musicGenres) {
+      matchesMusicGenre = selectedMusicGenres.some(genre => 
+        club.musicGenres.some(clubGenre => 
+          clubGenre.toLowerCase().includes(genre.toLowerCase())
+        )
+      );
+    }
+    
+    return matchesSearch && matchesLocation && matchesMusicGenre;
   })
 
   return (
@@ -420,7 +457,10 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="pl-14 pr-4 py-4 bg-transparent border-none text-white placeholder:text-gray-400 text-lg focus:ring-0 focus:outline-none"
                 />
-                <Button className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white px-6 py-3 rounded-xl transition-all duration-300 hover:scale-105">
+                <Button 
+                  onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
+                  className={`bg-gradient-to-r ${showAdvancedFilters ? 'from-purple-700 to-pink-700' : 'from-purple-600 to-pink-600'} hover:from-purple-700 hover:to-pink-700 text-white px-6 py-3 rounded-xl font-medium transition-all duration-300 hover:scale-105`}
+                >
                   <Filter className="w-4 h-4 mr-2" />
                   Filter
                 </Button>
@@ -428,6 +468,113 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
             </div>
           </div>
         </div>
+
+        {/* Advanced Filters Section */}
+        {showAdvancedFilters && (
+          <div className="mb-8">
+            <Card className="bg-black/40 backdrop-blur-xl border-white/20 rounded-2xl p-6">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                {/* Music Genres Filter */}
+                <div className="space-y-3">
+                  <h3 className="text-white font-medium flex items-center gap-2">
+                    <Music className="w-4 h-4 text-purple-400" />
+                    Music Genres
+                  </h3>
+                  <div className="flex flex-wrap gap-2">
+                    {["Electronic", "Hip Hop", "Rock", "Pop", "Bollywood", "EDM", "House", "Techno"].map((genre) => (
+                      <button
+                        key={genre}
+                        onClick={() => {
+                          if (selectedMusicGenres.includes(genre)) {
+                            setSelectedMusicGenres(selectedMusicGenres.filter(g => g !== genre))
+                          } else {
+                            setSelectedMusicGenres([...selectedMusicGenres, genre])
+                          }
+                        }}
+                        className={`px-3 py-1 rounded-full text-sm font-medium transition-all duration-200 ${
+                          selectedMusicGenres.includes(genre)
+                            ? "bg-purple-600 text-white"
+                            : "bg-white/10 text-gray-300 hover:bg-white/20"
+                        }`}
+                      >
+                        {genre}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Event Types Filter */}
+                <div className="space-y-3">
+                  <h3 className="text-white font-medium flex items-center gap-2">
+                    <Calendar className="w-4 h-4 text-pink-400" />
+                    Event Types
+                  </h3>
+                  <div className="flex flex-wrap gap-2">
+                    {["Party", "Concert", "Festival", "Nightclub", "Live Music", "DJ Night", "Theme Night", "Special Event"].map((type) => (
+                      <button
+                        key={type}
+                        onClick={() => {
+                          if (selectedEventTypes.includes(type)) {
+                            setSelectedEventTypes(selectedEventTypes.filter(t => t !== type))
+                          } else {
+                            setSelectedEventTypes([...selectedEventTypes, type])
+                          }
+                        }}
+                        className={`px-3 py-1 rounded-full text-sm font-medium transition-all duration-200 ${
+                          selectedEventTypes.includes(type)
+                            ? "bg-pink-600 text-white"
+                            : "bg-white/10 text-gray-300 hover:bg-white/20"
+                        }`}
+                      >
+                        {type}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Price Range Filter */}
+                <div className="space-y-3">
+                  <h3 className="text-white font-medium flex items-center gap-2">
+                    <Ticket className="w-4 h-4 text-green-400" />
+                    Price Range
+                  </h3>
+                  <div className="space-y-2">
+                    <div className="flex justify-between text-sm text-gray-400">
+                      <span>₹{priceRange[0]}</span>
+                      <span>₹{priceRange[1]}</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0"
+                      max="5000"
+                      value={priceRange[1]}
+                      onChange={(e) => setPriceRange([priceRange[0], parseInt(e.target.value)])}
+                      className="w-full h-2 bg-white/20 rounded-lg appearance-none cursor-pointer"
+                    />
+                    <div className="text-xs text-gray-500 text-center">
+                      Maximum ticket price
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Clear Filters Button */}
+              <div className="mt-6 flex justify-center">
+                <Button
+                  onClick={() => {
+                    setSelectedMusicGenres([])
+                    setSelectedEventTypes([])
+                    setPriceRange([0, 5000])
+                  }}
+                  variant="outline"
+                  className="border-white/20 text-gray-300 hover:bg-white/10 hover:text-white"
+                >
+                  Clear All Filters
+                </Button>
+              </div>
+            </Card>
+          </div>
+        )}
 
         {/* Enhanced Tab Navigation */}
         <div className="mb-8">
