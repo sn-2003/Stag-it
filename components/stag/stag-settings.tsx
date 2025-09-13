@@ -14,7 +14,6 @@ import { toast } from "sonner"
 
 interface UserSettings {
   isMatchmakingEnabled: boolean
-  maxDistance: number
   minAge: number
   maxAge: number
   hideFullName: boolean
@@ -36,7 +35,6 @@ export function StagSettings({ settings, onSettingsUpdate }: StagSettingsProps) 
   const [formData, setFormData] = useState<UserSettings>(
     settings || {
       isMatchmakingEnabled: false,
-      maxDistance: 10,
       minAge: 18,
       maxAge: 35,
       hideFullName: true,
@@ -153,31 +151,6 @@ export function StagSettings({ settings, onSettingsUpdate }: StagSettingsProps) 
           {formData.isMatchmakingEnabled && (
             <>
               {/* Distance Settings */}
-              <div className="space-y-4">
-                <h3 className="text-white font-medium flex items-center gap-2">
-                  <MapPin className="w-4 h-4" />
-                  Distance Preferences
-                </h3>
-                <div className="space-y-3">
-                  <Label className="text-gray-300">
-                    Maximum Distance: {formData.maxDistance} km
-                  </Label>
-                  <Slider
-                    value={[formData.maxDistance]}
-                    onValueChange={([value]) => 
-                      setFormData(prev => ({ ...prev, maxDistance: value }))
-                    }
-                    max={50}
-                    min={1}
-                    step={1}
-                    className="w-full"
-                  />
-                  <div className="flex justify-between text-xs text-gray-400">
-                    <span>1 km</span>
-                    <span>50 km</span>
-                  </div>
-                </div>
-              </div>
 
               {/* Age Range Settings */}
               <div className="space-y-4">

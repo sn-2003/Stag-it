@@ -8,17 +8,20 @@ const createRequestSchema = z.object({
   preferredClubId: z.string().optional(),
   preferredEventId: z.string().optional(),
   note: z.string().max(200).optional(),
+  location: z.string().optional(),
   latitude: z.number().min(-90).max(90).optional(),
   longitude: z.number().min(-180).max(180).optional(),
 })
 
 const getRequestsSchema = z.object({
+  location: z.string().optional(),
   latitude: z.string().optional(),
   longitude: z.string().optional(),
   maxDistance: z.string().optional(),
   minAge: z.string().optional(),
   maxAge: z.string().optional(),
   clubId: z.string().optional(),
+  eventId: z.string().optional(),
   limit: z.string().optional(),
   offset: z.string().optional(),
 })
@@ -58,7 +61,7 @@ export async function POST(request: NextRequest) {
       }, { status: 400 })
     }
 
-    const { preferredClubId, preferredEventId, note, latitude, longitude } = validation.data
+    const { preferredClubId, preferredEventId, note, location, latitude, longitude } = validation.data
 
     // Validate preferredClubId if provided
     let validPreferredClubId = null
@@ -132,6 +135,7 @@ export async function POST(request: NextRequest) {
         preferredClubId: validPreferredClubId,
         preferredEventId: validPreferredEventId,
         note,
+        location,
         latitude,
         longitude,
         expiresAt,
@@ -217,12 +221,14 @@ export async function GET(request: NextRequest) {
     }
 
     const {
+      location,
       latitude,
       longitude,
       maxDistance,
       minAge,
       maxAge,
       clubId,
+      eventId,
       limit = "20",
       offset = "0"
     } = validation.data
@@ -253,6 +259,14 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    // Filter by location if specified
+    if (location) {
+      whereClause.location = {
+        contains: location,
+        mode: 'insensitive'
+      }
+    }
+
     // Filter by club if specified
     if (clubId) {
       whereClause.preferredClubId = clubId
@@ -261,6 +275,11 @@ export async function GET(request: NextRequest) {
         { preferredClubId: { in: settings.allowedClubIds } },
         { preferredClubId: null }
       ]
+    }
+
+    // Filter by event if specified
+    if (eventId) {
+      whereClause.preferredEventId = eventId
     }
 
     // Get requests with user info
@@ -295,6 +314,20 @@ export async function GET(request: NextRequest) {
             name: true,
             location: true
           }
+        },
+        preferredEvent: {
+          select: {
+            id: true,
+            title: true,
+            eventDate: true,
+            club: {
+              select: {
+                id: true,
+                name: true,
+                location: true
+              }
+            }
+          }
         }
       },
       orderBy: { createdAt: 'desc' },
@@ -302,20 +335,12 @@ export async function GET(request: NextRequest) {
       skip: parseInt(offset)
     })
 
-    // Filter by age and distance
+    // Filter by age only (location is already handled in database query)
     const filteredRequests = requests.filter((req: any) => {
       // Age filter
       if (req.user.dateOfBirth) {
         const age = new Date().getFullYear() - new Date(req.user.dateOfBirth).getFullYear()
         if (age < minAgeFilter || age > maxAgeFilter) {
-          return false
-        }
-      }
-
-      // Distance filter
-      if (userLat && userLng && req.latitude && req.longitude) {
-        const distance = calculateDistance(userLat, userLng, req.latitude, req.longitude)
-        if (distance > maxDist) {
           return false
         }
       }
@@ -337,20 +362,15 @@ export async function GET(request: NextRequest) {
     // Filter out already matched requests
     const availableRequests = filteredRequests.filter((req: any) => !matchedRequestIds.has(req.id))
 
-    // Calculate age and distance for each request
+    // Calculate age for each request
     const requestsWithMetadata = availableRequests.map((req: any) => {
       const age = req.user.dateOfBirth 
         ? new Date().getFullYear() - new Date(req.user.dateOfBirth).getFullYear()
         : null
 
-      const distance = userLat && userLng && req.latitude && req.longitude
-        ? calculateDistance(userLat, userLng, req.latitude, req.longitude)
-        : null
-
       return {
         ...req,
-        userAge: age,
-        distance: distance ? Math.round(distance * 10) / 10 : null
+        userAge: age
       }
     })
 
@@ -363,16 +383,4 @@ export async function GET(request: NextRequest) {
     console.error("Error fetching stag requests:", error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
-}
-
-// Helper function to calculate distance between two points
-function calculateDistance(lat1: number, lng1: number, lat2: number, lng2: number): number {
-  const R = 6371 // Earth's radius in kilometers
-  const dLat = (lat2 - lat1) * Math.PI / 180
-  const dLng = (lng2 - lng1) * Math.PI / 180
-  const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-    Math.sin(dLng / 2) * Math.sin(dLng / 2)
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
-  return R * c
 }

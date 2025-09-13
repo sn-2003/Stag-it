@@ -583,6 +583,87 @@ export default function EventsListing({
                       size="sm"
                       variant="ghost"
                       className="bg-black/50 backdrop-blur-sm hover:bg-black/70 text-white p-2 h-auto rounded-lg transition-all duration-300"
+                      onClick={async (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        
+                        // Fetch the event image if available
+                        const files: File[] = [];
+                        if (event.imageUrl) {
+                          try {
+                            const response = await fetch(event.imageUrl);
+                            const blob = await response.blob();
+                            const file = new File([blob], 'event-image.jpg', { type: blob.type });
+                            files.push(file);
+                          } catch (error) {
+                            console.error('Error fetching event image:', error);
+                          }
+                        }
+
+                        const shareData: any = {
+                          title: event.title,
+                          text: `Check out ${event.title} at ${event.club.name} on ${new Date(event.eventDate).toLocaleDateString()}`,
+                          url: `${window.location.origin}/events/${event.id}`,
+                        };
+                        
+                        // Add files to share data if available (some browsers support this)
+                        if (files.length > 0 && navigator.canShare && navigator.canShare({ files })) {
+                          shareData.files = files;
+                        }
+
+                        // Function to copy text to clipboard
+                        const copyToClipboard = async (text: string) => {
+                          try {
+                            if (navigator.clipboard) {
+                              await navigator.clipboard.writeText(text);
+                              return true;
+                            }
+                            
+                            // Fallback for older browsers
+                            const textArea = document.createElement('textarea');
+                            textArea.value = text;
+                            textArea.style.position = 'fixed';
+                            textArea.style.left = '0';
+                            textArea.style.top = '0';
+                            textArea.style.opacity = '0';
+                            document.body.appendChild(textArea);
+                            textArea.focus();
+                            textArea.select();
+                            
+                            try {
+                              const successful = document.execCommand('copy');
+                              return successful;
+                            } finally {
+                              document.body.removeChild(textArea);
+                            }
+                          } catch (err) {
+                            console.error('Failed to copy:', err);
+                            return false;
+                          }
+                        };
+
+                        try {
+                          // Try Web Share API first (mobile)
+                          if (navigator.share) {
+                            await navigator.share(shareData);
+                          } else {
+                            // Fallback to clipboard copy
+                            const success = await copyToClipboard(shareData.url);
+                            if (success) {
+                              alert('Link copied to clipboard!');
+                            } else {
+                              alert('Could not copy automatically. Please copy this link: ' + shareData.url);
+                            }
+                          }
+                        } catch (err) {
+                          console.error('Error sharing:', err);
+                          // If sharing fails, try to copy to clipboard
+                          await copyToClipboard(shareData.url);
+                          alert('Link copied to clipboard!');
+                        }
+                      }}
+                      title="Share this event"
+                      aria-label="Share this event"
                     >
                       <Share2 className="w-4 h-4" />
                     </Button>

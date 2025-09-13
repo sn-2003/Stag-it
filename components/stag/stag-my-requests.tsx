@@ -30,6 +30,9 @@ interface StagRequest {
       image?: string
     }
   }>
+  _count: {
+    matches: number
+  }
 }
 
 export function StagMyRequests() {
@@ -159,6 +162,11 @@ export function StagMyRequests() {
                           <Badge className={`${status.color} px-3 py-1 rounded-full`}>
                             {status.label}
                           </Badge>
+                          {request._count.matches > 0 && (
+                            <Badge className="bg-pink-500/20 text-pink-400 border-pink-500/30 px-3 py-1 rounded-full">
+                              {request._count.matches} {request._count.matches === 1 ? 'like' : 'likes'}
+                            </Badge>
+                          )}
                           {request.isActive && new Date(request.expiresAt) > new Date() && (
                             <span className="text-gray-400 text-sm">
                               {formatTimeRemaining(request.expiresAt)}

@@ -41,7 +41,6 @@ interface StagRequest {
   note?: string
   location?: string
   userAge?: number
-  distance?: number
   createdAt: string
   expiresAt: string
   user: {
@@ -62,6 +61,16 @@ interface StagRequest {
     id: string
     name: string
     location: string
+  }
+  preferredEvent?: {
+    id: string
+    title: string
+    eventDate: string
+    club?: {
+      id: string
+      name: string
+      location: string
+    }
   }
 }
 
@@ -96,7 +105,6 @@ interface StagMatch {
 
 interface UserSettings {
   isMatchmakingEnabled: boolean
-  maxDistance: number
   minAge: number
   maxAge: number
   hideFullName: boolean
@@ -169,7 +177,204 @@ function EnhancedProfileCard({ request, onSwipe }: {
   
   return (
     <div className="relative w-full max-w-4xl mx-auto">
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      {/* Mobile: Single scrollable container */}
+      <div className="md:hidden max-h-[80vh] overflow-y-auto mobile-scroll">
+        <style jsx>{`
+          .mobile-scroll {
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
+          }
+          .mobile-scroll::-webkit-scrollbar {
+            width: 6px;
+          }
+          .mobile-scroll::-webkit-scrollbar-track {
+            background: transparent;
+          }
+          .mobile-scroll::-webkit-scrollbar-thumb {
+            background-color: rgba(255, 255, 255, 0.3);
+            border-radius: 3px;
+          }
+        `}</style>
+        <div className="space-y-6">
+          {/* Photo Section */}
+          <div {...swipeHandlers} className="relative h-96 rounded-2xl overflow-hidden bg-gradient-to-br from-pink-500/20 to-purple-500/20 cursor-grab active:cursor-grabbing">
+            <AnimatePresence initial={false} custom={direction}>
+              {currentPhoto ? (
+                <motion.div
+                  key={page}
+                  className="w-full h-full absolute"
+                  custom={direction}
+                  variants={variants}
+                  initial="enter"
+                  animate="center"
+                  exit="exit"
+                  transition={{ x: { type: "spring", stiffness: 300, damping: 30 }, opacity: { duration: 0.2 } }}
+                  drag="x"
+                  dragConstraints={{ left: 0, right: 0 }}
+                  dragElastic={1}
+                  onDragEnd={(e, { offset, velocity }) => {
+                    const swipe = swipePower(offset.x, velocity.x);
+                    if (swipe < -swipeConfidenceThreshold) {
+                      paginate(1);
+                    } else if (swipe > swipeConfidenceThreshold) {
+                      paginate(-1);
+                    }
+                  }}
+                >
+                  <Image
+                    src={currentPhoto.url}
+                    alt={`${request.user.name}'s photo`}
+                    fill
+                    className="object-cover"
+                    priority
+                  />
+                </motion.div>
+              ) : (
+                <div className="flex items-center justify-center h-full">
+                  <UserCircle className="w-32 h-32 text-white/50" />
+                </div>
+              )}
+            </AnimatePresence>
+            
+            {/* Photo Navigation */}
+            {hasPhotos && photos.length > 1 && (
+              <>
+                <div className="absolute top-2 left-2 bg-black/50 backdrop-blur-sm rounded-full px-2 py-1 text-white text-xs z-10">
+                  {imageIndex + 1} / {photos.length}
+                </div>
+                <button
+                  onClick={(e) => { e.preventDefault(); e.stopPropagation(); handlePrevPhoto(); }}
+                  className="absolute left-2 top-1/2 -translate-y-1/2 bg-black/50 backdrop-blur-sm rounded-full p-2 text-white hover:bg-black/70 transition-colors z-10"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleNextPhoto(); }}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 bg-black/50 backdrop-blur-sm rounded-full p-2 text-white hover:bg-black/70 transition-colors z-10"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+                <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1 z-10">
+                  {photos.map((_, index) => (
+                    <motion.div
+                      key={index}
+                      className={`w-2 h-2 rounded-full transition-colors ${
+                        index === imageIndex ? 'bg-white' : 'bg-white/50'
+                      }`}
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      transition={{ duration: 0.2 }}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
+            
+            {/* Basic Info Overlay */}
+            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent z-10" />
+            <div className="absolute bottom-0 left-0 right-0 p-6 z-20">
+              <h2 className="text-3xl font-bold text-white mb-2">
+                {request.user.name.split(' ')[0].charAt(0)}, {request.userAge}
+              </h2>
+              <div className="flex items-center gap-3 text-white/90 mb-2">
+                <MapPin className="w-4 h-4" />
+                <span>{request.location || 'Location not specified'}</span>
+              </div>
+              <div className="flex items-center gap-4 flex-wrap">
+                {request.preferredEvent && (
+                  <div className="flex items-center gap-2">
+                    <Calendar className="w-4 h-4 text-purple-400" />
+                    <span className="text-purple-300 text-sm">
+                      {request.preferredEvent.title}
+                    </span>
+                  </div>
+                )}
+                {request.preferredClub && (
+                  <div className="flex items-center gap-2">
+                    <Star className="w-4 h-4 text-yellow-400" />
+                    <span className="text-yellow-300 text-sm">
+                      Prefers {request.preferredClub.name}
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+          
+          {/* Detailed Info Section */}
+          <div className="space-y-4 pb-4">
+            {request.user.bio && (
+              <div>
+                <h3 className="text-white font-semibold mb-2">About</h3>
+                <p className="text-gray-300 text-sm">{request.user.bio}</p>
+              </div>
+            )}
+            
+            {request.user.characteristics && (request.user.characteristics.height || (request.user.characteristics.lookingFor && Array.isArray(request.user.characteristics.lookingFor) && request.user.characteristics.lookingFor.length > 0)) && (
+              <div>
+                <h3 className="text-white font-semibold mb-2">Characteristics</h3>
+                <div className="flex flex-wrap gap-1">
+                  {request.user.characteristics.height && (
+                    <Badge variant="secondary" className="bg-pink-500/20 text-pink-300 border-pink-500/30 px-2 py-0.5">
+                      {request.user.characteristics.height}
+                    </Badge>
+                  )}
+                  {request.user.characteristics.lookingFor && Array.isArray(request.user.characteristics.lookingFor) && request.user.characteristics.lookingFor.map((characteristic, index) => (
+                    <Badge key={index} variant="secondary" className="bg-pink-500/20 text-pink-300 border-pink-500/30 px-2 py-0.5">
+                      {characteristic}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            )}
+            
+            {request.user.prompts && Object.keys(request.user.prompts).length > 0 && (
+              <div>
+                <h3 className="text-white font-semibold mb-2">Prompts</h3>
+                <div className="space-y-3">
+                  {Object.entries(request.user.prompts).map(([key, value]) => {
+                    // Map prompt keys to actual question text
+                    const getPromptQuestion = (promptKey: string) => {
+                      switch (promptKey) {
+                        case 'prompt1':
+                          return "I'm looking for someone who...";
+                        case 'prompt2':
+                          return "My ideal event partner would...";
+                        case 'prompt3':
+                          return "When it comes to events, I'm all about...";
+                        case 'prompt4':
+                          return "My perfect weekend plan involves...";
+                        case 'prompt5':
+                          return "Dealbreaker for me is someone who...";
+                        default:
+                          return promptKey;
+                      }
+                    };
+                    
+                    return (
+                      <div key={key} className="bg-white/5 rounded-lg p-3">
+                        <p className="text-gray-400 text-xs mb-1">{getPromptQuestion(key)}</p>
+                        <p className="text-white text-sm">{String(value)}</p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+            
+            {request.note && (
+              <div>
+                <h3 className="text-white font-semibold mb-2">Looking for</h3>
+                <p className="text-gray-300 text-sm italic">"{request.note}"</p>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+      
+      {/* Desktop: Two-column layout */}
+      <div className="hidden md:grid md:grid-cols-2 md:gap-6">
         {/* Left side: Photo */}
         <div {...swipeHandlers} className="relative h-96 md:h-auto md:aspect-[3/4] w-full rounded-2xl overflow-hidden bg-gradient-to-br from-pink-500/20 to-purple-500/20 cursor-grab active:cursor-grabbing">
           <AnimatePresence initial={false} custom={direction}>
@@ -245,23 +450,33 @@ function EnhancedProfileCard({ request, onSwipe }: {
           )}
           
           {/* Basic Info Overlay */}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent" />
-          <div className="absolute bottom-0 left-0 right-0 p-6">
+          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent z-10" />
+          <div className="absolute bottom-0 left-0 right-0 p-6 z-20">
             <h2 className="text-3xl font-bold text-white mb-2">
               {request.user.name.split(' ')[0].charAt(0)}, {request.userAge}
             </h2>
             <div className="flex items-center gap-3 text-white/90 mb-2">
               <MapPin className="w-4 h-4" />
-              <span>{request.distance} km away</span>
+              <span>{request.location || 'Location not specified'}</span>
             </div>
-            {request.preferredClub && (
-              <div className="flex items-center gap-2">
-                <Star className="w-4 h-4 text-yellow-400" />
-                <span className="text-yellow-300 text-sm">
-                  Prefers {request.preferredClub.name}
-                </span>
-              </div>
-            )}
+            <div className="flex items-center gap-4 flex-wrap">
+              {request.preferredEvent && (
+                <div className="flex items-center gap-2">
+                  <Calendar className="w-4 h-4 text-purple-400" />
+                  <span className="text-purple-300 text-sm">
+                    {request.preferredEvent.title}
+                  </span>
+                </div>
+              )}
+              {request.preferredClub && (
+                <div className="flex items-center gap-2">
+                  <Star className="w-4 h-4 text-yellow-400" />
+                  <span className="text-yellow-300 text-sm">
+                    Prefers {request.preferredClub.name}
+                  </span>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
@@ -292,13 +507,18 @@ function EnhancedProfileCard({ request, onSwipe }: {
               </div>
             )}
             
-            {request.user.characteristics && Object.keys(request.user.characteristics).length > 0 && (
+            {request.user.characteristics && (request.user.characteristics.height || (request.user.characteristics.lookingFor && Array.isArray(request.user.characteristics.lookingFor) && request.user.characteristics.lookingFor.length > 0)) && (
               <div>
                 <h3 className="text-white font-semibold mb-2">Characteristics</h3>
-                <div className="flex flex-wrap gap-2">
-                  {Object.entries(request.user.characteristics).map(([key, value]) => (
-                    <Badge key={key} variant="secondary" className="bg-pink-500/20 text-pink-300 border-pink-500/30">
-                      {String(value)}
+                <div className="flex flex-wrap gap-1">
+                  {request.user.characteristics.height && (
+                    <Badge variant="secondary" className="bg-pink-500/20 text-pink-300 border-pink-500/30 px-2 py-0.5">
+                      {request.user.characteristics.height}
+                    </Badge>
+                  )}
+                  {request.user.characteristics.lookingFor && Array.isArray(request.user.characteristics.lookingFor) && request.user.characteristics.lookingFor.map((characteristic, index) => (
+                    <Badge key={index} variant="secondary" className="bg-pink-500/20 text-pink-300 border-pink-500/30 px-2 py-0.5">
+                      {characteristic}
                     </Badge>
                   ))}
                 </div>
@@ -309,12 +529,32 @@ function EnhancedProfileCard({ request, onSwipe }: {
               <div>
                 <h3 className="text-white font-semibold mb-2">Prompts</h3>
                 <div className="space-y-3">
-                  {Object.entries(request.user.prompts).map(([key, value]) => (
-                    <div key={key} className="bg-white/5 rounded-lg p-3">
-                      <p className="text-gray-400 text-xs mb-1">{String(key)}</p>
-                      <p className="text-white text-sm">{String(value)}</p>
-                    </div>
-                  ))}
+                  {Object.entries(request.user.prompts).map(([key, value]) => {
+                    // Map prompt keys to actual question text
+                    const getPromptQuestion = (promptKey: string) => {
+                      switch (promptKey) {
+                        case 'prompt1':
+                          return "I'm looking for someone who...";
+                        case 'prompt2':
+                          return "My ideal event partner would...";
+                        case 'prompt3':
+                          return "When it comes to events, I'm all about...";
+                        case 'prompt4':
+                          return "My perfect weekend plan involves...";
+                        case 'prompt5':
+                          return "Dealbreaker for me is someone who...";
+                        default:
+                          return promptKey;
+                      }
+                    };
+                    
+                    return (
+                      <div key={key} className="bg-white/5 rounded-lg p-3">
+                        <p className="text-gray-400 text-xs mb-1">{getPromptQuestion(key)}</p>
+                        <p className="text-white text-sm">{String(value)}</p>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -353,8 +593,12 @@ function EnhancedProfileCard({ request, onSwipe }: {
 
 export function StagMatchmaking({ session }: StagMatchmakingProps) {
   const router = useRouter()
-  const { selectedLocation, isLoading: isLocationLoading } = useLocation()
+  const { selectedLocation: autoDetectedLocation, isLoading: isLocationLoading } = useLocation()
   const [activeTab, setActiveTab] = useState("browse")
+  const [manualLocation, setManualLocation] = useState<string | null>(null)
+  
+  // Use manual location if set, otherwise use auto-detected location
+  const selectedLocation = manualLocation || autoDetectedLocation
   const [requests, setRequests] = useState<StagRequest[]>([])
   const [matches, setMatches] = useState<StagMatch[]>([])
   const [settings, setSettings] = useState<UserSettings | null>(null)
@@ -362,12 +606,28 @@ export function StagMatchmaking({ session }: StagMatchmakingProps) {
   const [currentRequestIndex, setCurrentRequestIndex] = useState(0)
   const [showFilters, setShowFilters] = useState(false)
   const [selectedMatch, setSelectedMatch] = useState<StagMatch | null>(null)
+  const [activeFilters, setActiveFilters] = useState({
+    minAge: 18,
+    maxAge: 35,
+    clubId: "any",
+    eventId: "any"
+  })
   
   // Derive values from session after hooks
   const userGender = session?.user?.gender || null
   const isGirl = userGender === 'FEMALE'
   const isBoy = userGender === 'MALE'
+  const userId = session?.user?.id
 
+  // Initialize manual location from localStorage
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const savedLocation = localStorage.getItem('stag-it-selected-location')
+      if (savedLocation) {
+        setManualLocation(savedLocation || null)
+      }
+    }
+  }, [])
 
   const handleSaveSettings = async (updatedSettings: UserSettings) => {
     try {
@@ -423,14 +683,15 @@ export function StagMatchmaking({ session }: StagMatchmakingProps) {
   }, [])
 
   const fetchRequests = useCallback(async (filters?: any) => {
-
     try {
+      const finalFilters = { ...activeFilters, ...filters }
       const params = new URLSearchParams({
-        maxDistance: (filters?.maxDistance || settings?.maxDistance || 10).toString(),
-        minAge: (filters?.minAge || settings?.minAge || 18).toString(),
-        maxAge: (filters?.maxAge || settings?.maxAge || 35).toString(),
-        ...(filters?.clubId && { clubId: filters.clubId }),
-        ...(selectedLocation && { location: selectedLocation }),
+        minAge: (finalFilters.minAge || settings?.minAge || 18).toString(),
+        maxAge: (finalFilters.maxAge || settings?.maxAge || 35).toString(),
+        ...(finalFilters.clubId && finalFilters.clubId !== 'any' && { clubId: finalFilters.clubId }),
+        ...(finalFilters.eventId && finalFilters.eventId !== 'any' && { eventId: finalFilters.eventId }),
+        ...(filters?.location && { location: filters.location }),
+        ...(!filters?.location && selectedLocation && { location: selectedLocation }),
         limit: "50"
       })
 
@@ -463,6 +724,12 @@ export function StagMatchmaking({ session }: StagMatchmakingProps) {
           
           if (settingsData.success) {
             setSettings(settingsData.settings)
+            setActiveFilters({
+              minAge: settingsData.settings.minAge || 18,
+              maxAge: settingsData.settings.maxAge || 35,
+              clubId: "any",
+              eventId: settingsData.settings.eventId || "any"
+            })
           }
           if (matchesData.success) {
             setMatches(matchesData.matches)
@@ -482,7 +749,7 @@ export function StagMatchmaking({ session }: StagMatchmakingProps) {
     if (settings?.isMatchmakingEnabled && selectedLocation) {
       fetchRequests()
     }
-  }, [settings, selectedLocation, fetchRequests])
+  }, [settings, selectedLocation, activeFilters, fetchRequests])
 
   const handleSwipe = async (requestId: string, action: 'accept' | 'reject') => {
     try {
@@ -498,6 +765,7 @@ export function StagMatchmaking({ session }: StagMatchmakingProps) {
           if (data.match) {
             toast.success("It's a Match! 🎉");
             fetchMatches(); // Refresh the matches list
+            fetchRequests(); // Refresh the requests list to hide matched requests
           } else {
             toast.success("Like sent successfully!");
           }
@@ -596,7 +864,36 @@ export function StagMatchmaking({ session }: StagMatchmakingProps) {
           </h1>
           <p className="text-gray-400">Swipe for stag entries</p>
         </div>
-        {/* <StagStatsCard /> */}      </div>
+        
+        {/* Location Selector */}
+        <div className="relative">
+          <select 
+            value={selectedLocation || ''}
+            onChange={(e) => {
+              const newLocation = e.target.value || null
+              // Update manual location state
+              setManualLocation(newLocation)
+              // Update location in localStorage
+              if (typeof window !== 'undefined') {
+                localStorage.setItem('stag-it-selected-location', newLocation || '')
+                // Trigger a refetch of requests with new location
+                fetchRequests({ location: newLocation })
+              }
+            }}
+            className="flex items-center gap-2 bg-black/40 border border-white/10 backdrop-blur-xl rounded-full px-4 py-2 text-white font-medium appearance-none cursor-pointer pr-8 hover:bg-black/50 transition-colors"
+            disabled={isLocationLoading}
+          >
+            <option value="">All Locations</option>
+            <option value="Jaipur">Jaipur</option>
+            <option value="Raipur">Raipur</option>
+            <option value="Bhilai">Bhilai</option>
+          </select>
+          <MapPin className="w-4 h-4 text-pink-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          {isLocationLoading && (
+            <div className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 border-2 border-pink-400 border-t-transparent rounded-full animate-spin pointer-events-none" />
+          )}
+        </div>
+      </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
         {/* Desktop Navigation - Full Grid */}
@@ -720,6 +1017,9 @@ export function StagMatchmaking({ session }: StagMatchmakingProps) {
                 onApplyFilters={fetchRequests}
                 onClose={() => setShowFilters(false)}
                 settings={settings}
+                location={selectedLocation}
+                filters={activeFilters}
+                onFiltersChange={setActiveFilters}
               />
             )}
 
@@ -826,7 +1126,7 @@ export function StagMatchmaking({ session }: StagMatchmakingProps) {
                       </div>
                       
                       <div className="flex-1">
-                        <h4 className="text-white font-medium">{otherUser.name}</h4>
+                        <h4 className="text-white font-medium">{getInitial(otherUser.name)}</h4>
                         {match.request.preferredClub && (
                           <div className="flex items-center gap-1">
                             <Star className="w-3 h-3 text-yellow-400" />

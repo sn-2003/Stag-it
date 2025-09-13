@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { MapPin, Building2, MessageSquare, Loader2, Plus, Clock, Calendar } from "lucide-react"
+import { MapPin, Building2, MessageSquare, Loader2, Plus, Clock, Calendar, Navigation } from "lucide-react"
 import { toast } from "sonner"
 
 interface Club {
@@ -39,6 +39,8 @@ export function StagRequestForm({ onRequestCreated, setActiveTab }: StagRequestF
   const [clubs, setClubs] = useState<Club[]>([])
   const [events, setEvents] = useState<Event[]>([])
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null)
+  const [selectedLocation, setSelectedLocation] = useState<string>("")
+  const [isDetectingLocation, setIsDetectingLocation] = useState(false)
   const [hasActiveRequest, setHasActiveRequest] = useState(false)
   const [activeRequestMessage, setActiveRequestMessage] = useState("")
   const [formData, setFormData] = useState({
@@ -47,9 +49,12 @@ export function StagRequestForm({ onRequestCreated, setActiveTab }: StagRequestF
     note: ""
   })
 
-  const fetchClubs = useCallback(async () => {
+  const SUPPORTED_CITIES = ["Jaipur", "Raipur", "Bhilai"]
+
+  const fetchClubs = useCallback(async (location?: string) => {
     try {
-      const response = await fetch('/api/clubs')
+      const url = location ? `/api/clubs?location=${encodeURIComponent(location)}` : '/api/clubs'
+      const response = await fetch(url)
       const data = await response.json()
       if (Array.isArray(data)) {
         setClubs(data)
@@ -59,9 +64,10 @@ export function StagRequestForm({ onRequestCreated, setActiveTab }: StagRequestF
     }
   }, [])
 
-  const fetchEvents = useCallback(async () => {
+  const fetchEvents = useCallback(async (location?: string) => {
     try {
-      const response = await fetch('/api/events')
+      const url = location ? `/api/events?location=${encodeURIComponent(location)}` : '/api/events'
+      const response = await fetch(url)
       const data = await response.json()
       if (Array.isArray(data)) {
         setEvents(data)
@@ -72,10 +78,15 @@ export function StagRequestForm({ onRequestCreated, setActiveTab }: StagRequestF
   }, [])
 
   useEffect(() => {
-    fetchClubs()
-    fetchEvents()
+    if (selectedLocation) {
+      fetchClubs(selectedLocation)
+      fetchEvents(selectedLocation)
+    } else {
+      fetchClubs()
+      fetchEvents()
+    }
     getUserLocation()
-  }, [fetchClubs, fetchEvents])
+  }, [fetchClubs, fetchEvents, selectedLocation])
 
   const getUserLocation = () => {
     if (navigator.geolocation) {
@@ -93,15 +104,92 @@ export function StagRequestForm({ onRequestCreated, setActiveTab }: StagRequestF
     }
   }
 
+  const detectUserLocation = async () => {
+    setIsDetectingLocation(true);
+    if (!navigator.geolocation) {
+      console.error("Geolocation is not supported by this browser.");
+      toast.error("Geolocation is not supported by this browser.");
+      setIsDetectingLocation(false);
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        const { latitude, longitude } = position.coords;
+        try {
+          const response = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=en`);
+          const data = await response.json();
+          let detectedCity = "";
+          if (data.localityInfo && data.localityInfo.administrative) {
+            // Find a parent administrative area that matches one of our supported cities
+            for (const admin of data.localityInfo.administrative) {
+              const adminName = admin.name.toLowerCase();
+              const matchedCity = SUPPORTED_CITIES.find(supported => adminName.includes(supported.toLowerCase()));
+              if (matchedCity) {
+                detectedCity = matchedCity; // e.g., 'Jaipur' from 'Jaipur district'
+                break;
+              }
+            }
+          }
+
+          // If no match was found in the hierarchy, check the main city/locality fields as a fallback
+          if (!detectedCity) {
+            const mainLocality = (data.city || data.locality || "").toLowerCase();
+            const matchedCity = SUPPORTED_CITIES.find(supported => mainLocality.includes(supported.toLowerCase()));
+            if (matchedCity) {
+              detectedCity = matchedCity;
+            }
+          }
+
+          if (detectedCity) {
+            setSelectedLocation(detectedCity);
+            // Reset club and event selections when location is detected
+            setFormData(prev => ({
+              ...prev,
+              preferredClubId: "none",
+              preferredEventId: "none"
+            }));
+            toast.success(`Location detected: ${detectedCity}`);
+          } else {
+            toast.error("Your location is not supported. Please select a city manually.");
+          }
+        } catch (error) {
+          console.error("Error fetching city from coordinates:", error);
+          toast.error("Failed to detect your location. Please select a city manually.");
+        } finally {
+          setIsDetectingLocation(false);
+        }
+      },
+      (error) => {
+        console.error("Geolocation error:", error);
+        toast.error("Failed to get your location. Please select a city manually.");
+        setIsDetectingLocation(false);
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 0,
+      }
+    );
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
 
     try {
+      // Validate location selection
+      if (!selectedLocation) {
+        toast.error("Please select your location before creating a request.");
+        setLoading(false);
+        return;
+      }
+
       const requestData = {
         note: formData.note,
         preferredEventId: formData.preferredEventId && formData.preferredEventId !== "none" ? formData.preferredEventId : undefined,
         preferredClubId: formData.preferredClubId && formData.preferredClubId !== "none" ? formData.preferredClubId : undefined,
+        location: selectedLocation,
         latitude: userLocation?.lat,
         longitude: userLocation?.lng
       }
@@ -115,7 +203,7 @@ export function StagRequestForm({ onRequestCreated, setActiveTab }: StagRequestF
       const data = await response.json()
 
       if (data.success) {
-        toast.success("Request created! Girls in your area can now see it.")
+        toast.success("Request created successfully !")
         setFormData({ preferredClubId: "none", preferredEventId: "none", note: "" })
         onRequestCreated()
       } else {
@@ -182,6 +270,56 @@ export function StagRequestForm({ onRequestCreated, setActiveTab }: StagRequestF
         
         <form onSubmit={handleSubmit} className="space-y-6">
           <div className="space-y-4">
+            {/* Location Selection */}
+            <div>
+              <Label htmlFor="location" className="text-gray-300">
+                Your Location <span className="text-red-400">*</span>
+              </Label>
+              <div className="flex gap-2">
+                <Select
+                  value={selectedLocation}
+                  onValueChange={(value) => {
+                    setSelectedLocation(value)
+                    // Reset club and event selections when location changes
+                    setFormData(prev => ({
+                      ...prev,
+                      preferredClubId: "none",
+                      preferredEventId: "none"
+                    }))
+                  }}
+                >
+                  <SelectTrigger className="bg-white/10 border-purple-500/50 text-white flex-1">
+                    <SelectValue placeholder="Select your city" />
+                  </SelectTrigger>
+                  <SelectContent className="bg-gray-900 border-gray-700">
+                    {SUPPORTED_CITIES.map((city) => (
+                      <SelectItem key={city} value={city}>
+                        <div className="flex items-center gap-2">
+                          <MapPin className="w-4 h-4" />
+                          <span>{city}</span>
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button
+                  type="button"
+                  onClick={detectUserLocation}
+                  disabled={isDetectingLocation}
+                  className="bg-purple-600 hover:bg-purple-700 text-white px-3 py-2 rounded-lg"
+                >
+                  {isDetectingLocation ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Navigation className="w-4 h-4" />
+                  )}
+                </Button>
+              </div>
+              <p className="text-gray-500 text-xs mt-1">
+                Select your city or use GPS to detect it automatically
+              </p>
+            </div>
+
             <div>
               <Label htmlFor="preferredClub" className="text-gray-300">
                 Preferred Club (Optional)
@@ -268,7 +406,7 @@ export function StagRequestForm({ onRequestCreated, setActiveTab }: StagRequestF
 
           <Button
             type="submit"
-            disabled={loading || hasActiveRequest}
+            disabled={loading || hasActiveRequest || !selectedLocation}
             className="w-full bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-700 hover:to-purple-700 text-white py-3 rounded-xl font-medium transition-all duration-300 hover:scale-105"
           >
             {loading ? (
@@ -280,6 +418,11 @@ export function StagRequestForm({ onRequestCreated, setActiveTab }: StagRequestF
               <>
                 <Clock className="w-4 h-4 mr-2" />
                 Active Request Exists
+              </>
+            ) : !selectedLocation ? (
+              <>
+                <MapPin className="w-4 h-4 mr-2" />
+                Select Location First
               </>
             ) : (
               <>

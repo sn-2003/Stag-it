@@ -135,12 +135,20 @@ export async function PATCH(
         return NextResponse.json({ success: true, match: true, confirmedMatch });
       } else {
         // No mutual like, so just create a new pending match (a "like")
+        // Check for existing match to prevent unique constraint violation
         const existingLike = await prisma.stagMatch.findFirst({
           where: {
-            requestId: params.requestId,
             OR: [
-              { girlUserId: session.user.id },
-              { boyUserId: session.user.id }
+              // Check if user already liked this request as girl
+              {
+                requestId: params.requestId,
+                girlUserId: session.user.id
+              },
+              // Check if user already liked this request as boy
+              {
+                requestId: params.requestId,
+                boyUserId: session.user.id
+              }
             ]
           }
         });
@@ -165,6 +173,15 @@ export async function PATCH(
     return NextResponse.json({ error: "Invalid action" }, { status: 400 })
   } catch (error) {
     console.error("Error processing stag request action:", error)
+    
+    // Handle specific Prisma unique constraint violation
+    if (error && typeof error === 'object' && 'code' in error && error.code === 'P2002') {
+      console.warn("Unique constraint violation - duplicate match attempt")
+      return NextResponse.json({ 
+        error: "You have already liked this request" 
+      }, { status: 400 })
+    }
+    
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 }

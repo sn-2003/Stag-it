@@ -374,6 +374,7 @@ model StagRequest {
   preferredClubId   String?
   preferredEventId  String?
   note              String?           @db.Text
+  location          String?
   latitude          Float?
   longitude         Float?
   isActive          Boolean           @default(true)

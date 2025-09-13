@@ -30,6 +30,10 @@ interface Like {
     bio?: string;
     characteristics?: Record<string, any> | null;
     prompts?: Record<string, any> | null;
+    preferences?: {
+      preferredMusicGenres?: string[];
+      preferredEventTypes?: string[];
+    } | null;
     photos?: Array<{
       id: string;
       url: string;
@@ -44,6 +48,10 @@ interface Like {
     bio?: string;
     characteristics?: Record<string, any> | null;
     prompts?: Record<string, any> | null;
+    preferences?: {
+      preferredMusicGenres?: string[];
+      preferredEventTypes?: string[];
+    } | null;
     photos?: Array<{
       id: string;
       url: string;
@@ -94,6 +102,11 @@ const swipePower = (offset: number, velocity: number) => {
   return Math.abs(offset) * velocity;
 };
 
+// Helper function to get first letter of name
+const getInitial = (name: string) => {
+  return name.charAt(0).toUpperCase()
+}
+
 function ProfileModal({ like, onClose, onConfirm }: { 
   like: Like, 
   onClose: () => void,
@@ -128,7 +141,7 @@ function ProfileModal({ like, onClose, onConfirm }: {
       <div className="bg-black/90 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto mobile-scroll">
         <div className="p-6">
           <div className="flex justify-between items-start mb-4">
-            <h2 className="text-2xl font-bold text-white">{liker.name}'s Profile</h2>
+            <h2 className="text-2xl font-bold text-white">{getInitial(liker.name)}'s Profile</h2>
             <Button 
               variant="ghost" 
               size="icon" 
@@ -211,8 +224,8 @@ function ProfileModal({ like, onClose, onConfirm }: {
               )}
               
               {/* Basic Info Overlay */}
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent" />
-              <div className="absolute bottom-0 left-0 right-0 p-6">
+              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent z-20" />
+              <div className="absolute bottom-0 left-0 right-0 p-6 z-30">
                 <h3 className="text-3xl font-bold text-white mb-2">
                   {liker.name.split(' ')[0].charAt(0)}, {userAge}
                 </h3>
@@ -260,13 +273,36 @@ function ProfileModal({ like, onClose, onConfirm }: {
                   </div>
                 )}
                 
-                {liker.characteristics && Object.keys(liker.characteristics).length > 0 && (
+                {liker.characteristics && (liker.characteristics.height || (liker.characteristics.lookingFor && Array.isArray(liker.characteristics.lookingFor) && liker.characteristics.lookingFor.length > 0)) && (
                   <div>
                     <h4 className="text-white font-semibold mb-2">Characteristics</h4>
                     <div className="flex flex-wrap gap-2">
-                      {Object.entries(liker.characteristics).map(([key, value]) => (
-                        <Badge key={key} variant="secondary" className="bg-pink-500/20 text-pink-300 border-pink-500/30">
-                          {String(value)}
+                      {liker.characteristics.height && (
+                        <Badge variant="secondary" className="bg-pink-500/20 text-pink-300 border-pink-500/30 px-2 py-0.5">
+                          {liker.characteristics.height}
+                        </Badge>
+                      )}
+                      {liker.characteristics.lookingFor && Array.isArray(liker.characteristics.lookingFor) && liker.characteristics.lookingFor.map((characteristic, index) => (
+                        <Badge key={index} variant="secondary" className="bg-pink-500/20 text-pink-300 border-pink-500/30 px-2 py-0.5">
+                          {characteristic}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                
+                {liker.preferences && (liker.preferences.preferredMusicGenres?.length || liker.preferences.preferredEventTypes?.length) && (
+                  <div>
+                    <h4 className="text-white font-semibold mb-2">Vibe</h4>
+                    <div className="flex flex-wrap gap-2">
+                      {liker.preferences.preferredMusicGenres?.map((genre, index) => (
+                        <Badge key={`music-${index}`} variant="secondary" className="bg-purple-500/20 text-purple-300 border-purple-500/30 px-2 py-0.5">
+                          {genre}
+                        </Badge>
+                      ))}
+                      {liker.preferences.preferredEventTypes?.map((eventType, index) => (
+                        <Badge key={`event-${index}`} variant="secondary" className="bg-blue-500/20 text-blue-300 border-blue-500/30 px-2 py-0.5">
+                          {eventType}
                         </Badge>
                       ))}
                     </div>
@@ -277,22 +313,36 @@ function ProfileModal({ like, onClose, onConfirm }: {
                   <div>
                     <h4 className="text-white font-semibold mb-2">Prompts</h4>
                     <div className="space-y-3">
-                      {Object.entries(liker.prompts).map(([key, value]) => (
-                        <div key={key} className="bg-white/5 rounded-lg p-3">
-                          <p className="text-gray-400 text-xs mb-1">{String(key)}</p>
-                          <p className="text-white text-sm">{String(value)}</p>
-                        </div>
-                      ))}
+                      {Object.entries(liker.prompts).map(([key, value]) => {
+                        // Map prompt keys to actual question text
+                        const getPromptQuestion = (promptKey: string) => {
+                          switch (promptKey) {
+                            case 'prompt1':
+                              return "I'm looking for someone who...";
+                            case 'prompt2':
+                              return "My ideal event partner would...";
+                            case 'prompt3':
+                              return "When it comes to events, I'm all about...";
+                            case 'prompt4':
+                              return "My perfect weekend plan involves...";
+                            case 'prompt5':
+                              return "Dealbreaker for me is someone who...";
+                            default:
+                              return promptKey;
+                          }
+                        };
+                        
+                        return (
+                          <div key={key} className="bg-white/5 rounded-lg p-3">
+                            <p className="text-gray-400 text-xs mb-1">{getPromptQuestion(key)}</p>
+                            <p className="text-white text-sm">{String(value)}</p>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
                 
-                {like.request?.note && (
-                  <div>
-                    <h4 className="text-white font-semibold mb-2">Looking for</h4>
-                    <p className="text-gray-300 text-sm italic">"{like.request.note}"</p>
-                  </div>
-                )}
               </div>
             </div>
           </div>
@@ -397,7 +447,7 @@ export function StagLikesYou() {
                       className="rounded-full"
                     />
                     <div>
-                      <p className="font-semibold">{liker.name}</p>
+                      <p className="font-semibold">{getInitial(liker.name)}</p>
                       <p className="text-sm text-gray-500">{liker.bio}</p>
                     </div>
                   </div>

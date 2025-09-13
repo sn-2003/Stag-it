@@ -190,7 +190,7 @@ export function StagChat({ match, onClose, onEndMatch, onBlockUser }: StagChatPr
                 </span>
               </div>
               <div>
-                <h3 className="text-white font-medium">{otherUser.name}</h3>
+                <h3 className="text-white font-medium">{otherUser.name.charAt(0).toUpperCase()}</h3>
                 {match.request.preferredClub && (
                   <div className="flex items-center gap-1 text-yellow-300 text-xs">
                     <Star className="w-3 h-3" />
@@ -252,7 +252,7 @@ export function StagChat({ match, onClose, onEndMatch, onBlockUser }: StagChatPr
                   {match.request.note && (
                     <div className="mt-4 p-3 bg-white/5 rounded-lg">
                       <p className="text-gray-300 text-sm">
-                        <span className="font-medium">{otherUser.name}'s note:</span>
+                        <span className="font-medium">{otherUser.name.charAt(0).toUpperCase()}'s note:</span>
                         <br />
                         "{match.request.note}"
                       </p>

@@ -472,7 +472,7 @@ export default function ProfileForm({ user, profile, preferences }: ProfileFormP
               <Camera className="w-5 h-5 text-pink-400" />
               Profile Photos (up to 3)
             </CardTitle>
-            <p className="text-gray-400 text-sm">Add photos to showcase yourself</p>
+            <p className="text-gray-400 text-sm">Add photos to showcase in stag request. (Drag to reorder)</p>
           </CardHeader>
           <CardContent>
             <div className={isMobile ? "flex flex-col gap-4" : "grid grid-cols-2 md:grid-cols-3 gap-4"}>

@@ -7,26 +7,25 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Slider } from "@/components/ui/slider"
-import { Filter, MapPin, Users, Building2, X } from "lucide-react"
+import { Filter, MapPin, Users, Building2, X, Calendar } from "lucide-react"
 
 interface StagFiltersProps {
   onApplyFilters: (filters: any) => void
   onClose: () => void
   settings: any
+  location?: string | null
+  filters: any
+  onFiltersChange: (filters: any) => void
 }
 
-export function StagFilters({ onApplyFilters, onClose, settings }: StagFiltersProps) {
+export function StagFilters({ onApplyFilters, onClose, settings, location, filters, onFiltersChange }: StagFiltersProps) {
   const [clubs, setClubs] = useState<any[]>([])
-  const [filters, setFilters] = useState({
-    maxDistance: settings?.maxDistance || 10,
-    minAge: settings?.minAge || 18,
-    maxAge: settings?.maxAge || 35,
-    clubId: "any"
-  })
+  const [events, setEvents] = useState<any[]>([])
 
   const fetchClubs = useCallback(async () => {
     try {
-      const response = await fetch('/api/clubs')
+      const url = location ? `/api/clubs?location=${encodeURIComponent(location)}` : '/api/clubs'
+      const response = await fetch(url)
       const data = await response.json()
       if (Array.isArray(data)) {
         setClubs(data)
@@ -34,11 +33,25 @@ export function StagFilters({ onApplyFilters, onClose, settings }: StagFiltersPr
     } catch (error) {
       console.error("Error fetching clubs:", error)
     }
-  }, [])
+  }, [location])
+
+  const fetchEvents = useCallback(async () => {
+    try {
+      const url = location ? `/api/events?location=${encodeURIComponent(location)}` : '/api/events'
+      const response = await fetch(url)
+      const data = await response.json()
+      if (Array.isArray(data)) {
+        setEvents(data)
+      }
+    } catch (error) {
+      console.error("Error fetching events:", error)
+    }
+  }, [location])
 
   useEffect(() => {
     fetchClubs()
-  }, [fetchClubs])
+    fetchEvents()
+  }, [fetchClubs, fetchEvents])
 
   const handleApply = () => {
     onApplyFilters(filters)
@@ -47,12 +60,12 @@ export function StagFilters({ onApplyFilters, onClose, settings }: StagFiltersPr
 
   const handleReset = () => {
     const resetFilters = {
-      maxDistance: settings?.maxDistance || 10,
       minAge: settings?.minAge || 18,
       maxAge: settings?.maxAge || 35,
-      clubId: "any"
+      clubId: "any",
+      eventId: "any"
     }
-    setFilters(resetFilters)
+    onFiltersChange(resetFilters)
     onApplyFilters(resetFilters)
     onClose()
   }
@@ -78,27 +91,6 @@ export function StagFilters({ onApplyFilters, onClose, settings }: StagFiltersPr
       
       <CardContent className="space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {/* Distance Filter */}
-          <div className="space-y-3">
-            <Label className="text-gray-300 flex items-center gap-2">
-              <MapPin className="w-4 h-4" />
-              Max Distance: {filters.maxDistance} km
-            </Label>
-            <Slider
-              value={[filters.maxDistance]}
-              onValueChange={([value]) => 
-                setFilters(prev => ({ ...prev, maxDistance: value }))
-              }
-              max={50}
-              min={1}
-              step={1}
-              className="w-full"
-            />
-            <div className="flex justify-between text-xs text-gray-400">
-              <span>1 km</span>
-              <span>50 km</span>
-            </div>
-          </div>
 
           {/* Age Range Filter */}
           <div className="space-y-3">
@@ -113,7 +105,7 @@ export function StagFilters({ onApplyFilters, onClose, settings }: StagFiltersPr
                 max="100"
                 value={filters.minAge}
                 onChange={(e) => 
-                  setFilters(prev => ({ ...prev, minAge: parseInt(e.target.value) || 18 }))
+                  onFiltersChange({ ...filters, minAge: parseInt(e.target.value) || 18 })
                 }
                 className="bg-white/10 border-purple-500/50 text-white text-sm"
                 placeholder="Min"
@@ -124,7 +116,7 @@ export function StagFilters({ onApplyFilters, onClose, settings }: StagFiltersPr
                 max="100"
                 value={filters.maxAge}
                 onChange={(e) => 
-                  setFilters(prev => ({ ...prev, maxAge: parseInt(e.target.value) || 35 }))
+                  onFiltersChange({ ...filters, maxAge: parseInt(e.target.value) || 35 })
                 }
                 className="bg-white/10 border-purple-500/50 text-white text-sm"
                 placeholder="Max"
@@ -140,7 +132,7 @@ export function StagFilters({ onApplyFilters, onClose, settings }: StagFiltersPr
             </Label>
             <Select
               value={filters.clubId}
-              onValueChange={(value) => setFilters(prev => ({ ...prev, clubId: value }))}
+              onValueChange={(value) => onFiltersChange({ ...filters, clubId: value })}
             >
               <SelectTrigger className="bg-white/10 border-purple-500/50 text-white">
                 <SelectValue placeholder="Any club" />
@@ -150,6 +142,30 @@ export function StagFilters({ onApplyFilters, onClose, settings }: StagFiltersPr
                 {clubs.map((club) => (
                   <SelectItem key={club.id} value={club.id}>
                     {club.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Event Filter */}
+          <div className="space-y-3">
+            <Label className="text-gray-300 flex items-center gap-2">
+              <Calendar className="w-4 h-4" />
+              Preferred Event
+            </Label>
+            <Select
+              value={filters.eventId || "any"}
+              onValueChange={(value) => onFiltersChange({ ...filters, eventId: value })}
+            >
+              <SelectTrigger className="bg-white/10 border-purple-500/50 text-white">
+                <SelectValue placeholder="Any event" />
+              </SelectTrigger>
+              <SelectContent className="bg-gray-900 border-gray-700">
+                <SelectItem value="any">Any event</SelectItem>
+                {events.map((event) => (
+                  <SelectItem key={event.id} value={event.id}>
+                    {event.title} ({event.club?.name || 'Unknown Club'})
                   </SelectItem>
                 ))}
               </SelectContent>

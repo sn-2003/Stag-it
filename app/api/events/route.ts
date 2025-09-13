@@ -1,17 +1,30 @@
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    const { searchParams } = new URL(request.url)
+    const location = searchParams.get('location')
+
     // Fetch all active events that are published and upcoming
-    const events = await prisma.event.findMany({
-      where: {
-        isActive: true,
-        status: 'PUBLISHED',
-        eventDate: {
-          gte: new Date() // Only upcoming events
-        }
+    const whereClause = {
+      isActive: true,
+      status: 'PUBLISHED' as const,
+      eventDate: {
+        gte: new Date() // Only upcoming events
       },
+      ...(location && {
+        club: {
+          location: {
+            contains: location,
+            mode: 'insensitive' as const
+          }
+        }
+      })
+    }
+
+    const events = await prisma.event.findMany({
+      where: whereClause,
       include: {
         club: {
           select: {

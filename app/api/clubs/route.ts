@@ -3,7 +3,18 @@ import { prisma } from "@/lib/prisma"
 
 export async function GET(request: NextRequest) {
   try {
+    const { searchParams } = new URL(request.url)
+    const location = searchParams.get('location')
+
+    const whereClause = location ? {
+      location: {
+        contains: location,
+        mode: 'insensitive' as const
+      }
+    } : {}
+
     const clubs = await prisma.club.findMany({
+      where: whereClause,
       select: {
         id: true,
         name: true,

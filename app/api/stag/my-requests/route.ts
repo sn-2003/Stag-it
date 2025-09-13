@@ -32,6 +32,13 @@ export async function GET(request: NextRequest) {
               }
             }
           }
+        },
+        _count: {
+          select: {
+            matches: {
+              where: { status: 'PENDING' }
+            }
+          }
         }
       },
       orderBy: { createdAt: 'desc' }
