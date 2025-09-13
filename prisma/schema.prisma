@@ -310,6 +310,20 @@ model PaymentItem {
   @@map("payment_items")
 }
 
+model PendingSignup {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  fullName      String
+  phone         String
+  password      String    // Hashed password stored temporarily
+  emailOtp      String
+  emailOtpExpires DateTime
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@map("pending_signups")
+}
+
 model UserPreference {
   id                      String   @id @default(cuid())
   userId                  String   @unique

@@ -234,6 +234,90 @@ export async function POST(request: NextRequest) {
       console.warn('No ticket types specified, using provided/default amount with platform fee:', { subtotal, platformFeeAmount, calculatedAmount });
     }
 
+    // Handle free ticket purchases - bypass payment gateway if total is 0
+    const isFreePurchase = calculatedAmount === 0;
+    
+    if (isFreePurchase) {
+      console.log('Free ticket purchase detected - bypassing payment gateway');
+      
+      // Create payment record with COMPLETED status for free purchases
+      const freePayment = await prisma.payment.create({
+        data: {
+          userId: effectiveUserId,
+          eventId,
+          amount: 0,
+          currency: 'INR',
+          paymentMethod: 'FREE',
+          paymentStatus: 'COMPLETED',
+          phonepeMerchantOrderId: merchantOrderId as any,
+          transactionFee: 0,
+          netAmount: 0,
+          retryAttempts: 0,
+        },
+        select: { id: true },
+      });
+
+      // Create payment items for free tickets
+      const paymentItemsData = validatedTickets.map(ticket => ({
+        paymentId: freePayment.id,
+        ticketTypeId: ticket.ticketTypeId,
+        quantity: ticket.quantity,
+        unitPrice: 0,
+        totalPrice: 0,
+      }));
+
+      await prisma.paymentItem.createMany({
+        data: paymentItemsData,
+      });
+
+      // Create tickets directly for free purchase (one per ticket type with quantity)
+      const ticketsData = [];
+      for (const ticket of validatedTickets) {
+        const timestamp = Date.now();
+        const randomSuffix = crypto.randomBytes(4).toString('hex').toUpperCase();
+        
+        ticketsData.push({
+          userId: effectiveUserId,
+          eventId,
+          ticketTypeId: ticket.ticketTypeId,
+          paymentId: freePayment.id,
+          ticketNumber: `FREE-${timestamp}-${randomSuffix}`,
+          qrCodeData: `FREE-TICKET-${eventId}-${timestamp}-${randomSuffix}`,
+          purchaseDate: new Date(),
+          amountPaid: 0,
+          paymentMethod: 'FREE',
+          ticketStatus: 'ACTIVE' as const,
+          quantity: ticket.quantity
+        } as any);
+      }
+
+      await prisma.ticket.createMany({
+        data: ticketsData,
+      });
+
+      // Update ticket type sold counts
+      for (const ticket of validatedTickets) {
+        await prisma.ticketType.update({
+          where: { id: ticket.ticketTypeId },
+          data: { soldCount: { increment: ticket.quantity } },
+        });
+      }
+
+      // Update event registration count
+      await prisma.event.update({
+        where: { id: eventId },
+        data: { currentRegistrations: { increment: validatedTickets.reduce((sum, t) => sum + t.quantity, 0) } },
+      });
+
+      return NextResponse.json({
+        success: true,
+        isFree: true,
+        paymentId: freePayment.id,
+        message: 'Free tickets confirmed successfully',
+        redirectUrl: `${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/payment/success?paymentId=${freePayment.id}`
+      });
+    }
+
     // Ensure amount is a positive integer (PhonePe expects amount in paisa)
     const amountInPaisa = Math.max(100, Math.round(calculatedAmount * 100)); // Minimum 1 INR
     

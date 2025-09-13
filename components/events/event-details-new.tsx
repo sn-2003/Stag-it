@@ -361,6 +361,15 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
         throw new Error(responseData.error || responseData.message || 'Failed to process payment');
       }
 
+      // Handle free ticket purchases
+      if (responseData.isFree) {
+        toast.success('Free tickets confirmed successfully!');
+        setShowPaymentModal(false);
+        setIsProcessingPayment(false);
+        router.push(responseData.redirectUrl);
+        return;
+      }
+
       // Handle WhatsApp payment flow
       if (event.paymentMethod === 'WHATSAPP') {
         

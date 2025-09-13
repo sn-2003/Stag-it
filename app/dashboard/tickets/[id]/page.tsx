@@ -3,43 +3,92 @@ import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { redirect } from "next/navigation"
 import { notFound } from "next/navigation"
+import { unstable_cache } from 'next/cache'
 import TicketDetailClient from "./client-page"
 
-export default async function TicketDetailPage({ params }: { params: { id: string } }) {
+// Cached ticket query function with 5-minute revalidation
+const getCachedTicket = unstable_cache(
+  async (ticketId: string, userId: string) => {
+    return await prisma.ticket.findFirst({
+      where: {
+        id: ticketId,
+        userId: userId // Ensure user can only view their own tickets
+      },
+      select: {
+        id: true,
+        eventId: true,
+        userId: true,
+        ticketStatus: true,
+        ticketNumber: true,
+        qrCodeData: true,
+        purchaseDate: true,
+        amountPaid: true,
+        paymentMethod: true,
+        quantity: true,
+        usedAt: true,
+        attendeeName: true,
+        attendeeEmail: true,
+        createdAt: true,
+        updatedAt: true,
+        event: {
+          select: {
+            id: true,
+            title: true,
+            eventDate: true,
+            startTime: true,
+            imageUrl: true,
+            club: {
+              select: {
+                id: true,
+                name: true,
+                address: true,
+                location: true,
+                logoUrl: true
+              }
+            }
+          }
+        },
+        ticketType: {
+          select: {
+            id: true,
+            name: true,
+            description: true,
+            price: true
+          }
+        },
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true
+          }
+        }
+      }
+    })
+  },
+  ['ticket-detail'], // Cache key prefix
+  {
+    revalidate: 300, // 5 minutes
+    tags: ['ticket-detail'] // Cache tags for invalidation
+  }
+)
+
+export default async function TicketDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
   const session = await getServerSession(authOptions)
 
   if (!session?.user) {
     redirect("/auth/login")
   }
 
-  // Get the specific ticket with all related details
-  const ticket = await prisma.ticket.findFirst({
-    where: {
-      id: params.id,
-      userId: session.user.id // Ensure user can only view their own tickets
-    },
-    include: {
-      event: {
-        include: {
-          club: true
-        }
-      },
-      ticketType: true,
-      user: {
-        select: {
-          id: true,
-          name: true,
-          email: true
-        }
-      }
-    }
-  })
+  // Get the specific ticket using cached query for better performance
+  const ticket = await getCachedTicket(id, session.user.id)
 
   if (!ticket) {
     notFound()
   }
 
-  // Convert Decimal to number for client-side compatibility
+  // Convert Decimal to number and dates to ISO strings for client-side compatibility
   const serializedTicket = {
     id: ticket.id,
     eventId: ticket.eventId,

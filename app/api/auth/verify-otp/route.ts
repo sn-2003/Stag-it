@@ -5,64 +5,59 @@ import bcrypt from "bcryptjs"
 
 export async function POST(request: NextRequest) {
   try {
-    const { email, otp, password } = await request.json()
+    const { email, otp } = await request.json()
 
-    if (!email || !otp || !password) {
-      return NextResponse.json({ error: "Email, OTP, and password are required" }, { status: 400 })
+    if (!email || !otp) {
+      return NextResponse.json({ error: "Email and OTP are required" }, { status: 400 })
     }
 
-    // Find user with the provided email
-    const user = await prisma.user.findUnique({
+    // Find pending signup with the provided email
+    const pendingSignup = await prisma.pendingSignup.findUnique({
       where: { email }
     })
 
-    if (!user) {
-      return NextResponse.json({ error: "User not found" }, { status: 404 })
-    }
-
-    // Check if user is already verified
-    if (user.emailVerified) {
-      return NextResponse.json({ error: "Email already verified" }, { status: 400 })
+    if (!pendingSignup) {
+      return NextResponse.json({ error: "No pending signup found for this email" }, { status: 404 })
     }
 
     // Verify OTP
-    if (!user.emailOtp || !user.emailOtpExpires) {
-      return NextResponse.json({ error: "No OTP found for this user" }, { status: 400 })
+    if (!pendingSignup.emailOtp || !pendingSignup.emailOtpExpires) {
+      return NextResponse.json({ error: "No OTP found for this email" }, { status: 400 })
     }
 
-    const isOtpValid = verifyOTP(otp, user.emailOtp, user.emailOtpExpires)
+    const isOtpValid = verifyOTP(otp, pendingSignup.emailOtp, pendingSignup.emailOtpExpires)
     
     if (!isOtpValid) {
       return NextResponse.json({ error: "Invalid or expired OTP" }, { status: 400 })
     }
 
-    // Validate password strength
-    if (password.length < 8) {
-      return NextResponse.json({ error: "Password must be at least 8 characters long" }, { status: 400 })
-    }
+    // Password validation is already done in send-otp endpoint
 
-    // Hash password
-    const hashedPassword = await bcrypt.hash(password, 12)
-
-    // Update user with password and mark as verified
-    const updatedUser = await prisma.user.update({
-      where: { id: user.id },
+    // Create the actual user account after successful OTP verification
+    const newUser = await prisma.user.create({
       data: {
-        password: hashedPassword,
-        emailVerified: true,
-        emailOtp: null, // Clear OTP after successful verification
-        emailOtpExpires: null // Clear OTP expiry
+        email: pendingSignup.email,
+        fullName: pendingSignup.fullName,
+        name: pendingSignup.fullName,
+        phone: pendingSignup.phone,
+        password: pendingSignup.password, // Already hashed
+        emailVerified: true
       }
+    })
+
+    // Delete the pending signup record after successful verification
+    await prisma.pendingSignup.delete({
+      where: { email }
     })
 
     return NextResponse.json({
       success: true,
       message: "Email verified successfully. Account created!",
       user: {
-        id: updatedUser.id,
-        email: updatedUser.email,
-        fullName: updatedUser.fullName,
-        emailVerified: updatedUser.emailVerified
+        id: newUser.id,
+        email: newUser.email,
+        fullName: newUser.fullName,
+        emailVerified: newUser.emailVerified
       }
     })
   } catch (error) {

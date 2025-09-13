@@ -60,7 +60,8 @@ export default function SignUpForm() {
         body: JSON.stringify({
           fullName: formData.fullName,
           email: formData.email,
-          phone: formData.phone
+          phone: formData.phone,
+          password: formData.password
         }),
       })
 
@@ -96,8 +97,7 @@ export default function SignUpForm() {
         },
         body: JSON.stringify({
           email: userEmail,
-          otp,
-          password: formData.password
+          otp
         }),
       })
 
@@ -132,7 +132,8 @@ export default function SignUpForm() {
         body: JSON.stringify({
           fullName: formData.fullName,
           email: formData.email,
-          phone: formData.phone
+          phone: formData.phone,
+          password: formData.password
         }),
       })
 

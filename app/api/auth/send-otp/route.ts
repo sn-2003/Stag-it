@@ -2,13 +2,19 @@ import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { generateOTP, generateOTPExpiry } from "@/lib/otp"
 import { sendOtpEmail } from "@/lib/resend"
+import bcrypt from "bcryptjs"
 
 export async function POST(request: NextRequest) {
   try {
-    const { fullName, email, phone } = await request.json()
+    const { fullName, email, phone, password } = await request.json()
 
-    if (!fullName || !email || !phone) {
+    if (!fullName || !email || !phone || !password) {
       return NextResponse.json({ error: "All fields are required" }, { status: 400 })
+    }
+
+    // Validate password strength
+    if (password.length < 8) {
+      return NextResponse.json({ error: "Password must be at least 8 characters long" }, { status: 400 })
     }
 
     // Basic email validation
@@ -32,6 +38,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "User with this email already exists" }, { status: 400 })
     }
 
+    // Check if there's already a pending signup for this email
+    const existingPendingSignup = await prisma.pendingSignup.findUnique({
+      where: { email }
+    })
+
     // Check if phone number already exists
     const existingPhone = await prisma.user.findFirst({
       where: { phone }
@@ -45,22 +56,10 @@ export async function POST(request: NextRequest) {
     const otp = generateOTP()
     const otpExpiry = generateOTPExpiry()
 
-    // Check if there's already a pending OTP for this email
-    const existingOtpUser = await prisma.user.findFirst({
-      where: { 
-        AND: [
-          { email },
-          { emailVerified: false },
-          { emailOtp: { not: null } },
-          { emailOtpExpires: { gt: new Date() } }
-        ]
-      }
-    })
-
-    if (existingOtpUser) {
-      // Update existing OTP
-      await prisma.user.update({
-        where: { id: existingOtpUser.id },
+    if (existingPendingSignup) {
+      // Update existing pending signup with new OTP and details
+      await prisma.pendingSignup.update({
+        where: { email },
         data: {
           emailOtp: otp,
           emailOtpExpires: otpExpiry,
@@ -69,14 +68,16 @@ export async function POST(request: NextRequest) {
         }
       })
     } else {
-      // Create new user with OTP
-      await prisma.user.create({
+      // Hash the password for temporary storage
+      const hashedPassword = await bcrypt.hash(password, 12)
+      
+      // Create new pending signup record
+      await prisma.pendingSignup.create({
         data: {
           email,
           fullName,
-          name: fullName,
           phone,
-          emailVerified: false,
+          password: hashedPassword,
           emailOtp: otp,
           emailOtpExpires: otpExpiry
         }
