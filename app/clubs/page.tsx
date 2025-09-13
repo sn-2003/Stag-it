@@ -12,10 +12,7 @@ const getCachedClubs = unstable_cache(
     
     const [clubs, totalCount] = await Promise.all([
       prisma.club.findMany({
-        where: {
-          verificationStatus: 'APPROVED',
-          isVerified: true
-        },
+        where: {}, 
         select: {
           id: true,
           name: true,
@@ -53,10 +50,7 @@ const getCachedClubs = unstable_cache(
         skip: skip
       }),
       prisma.club.count({
-        where: {
-          verificationStatus: 'APPROVED',
-          isVerified: true
-        }
+        where: {} // Remove verification filters to show all clubs
       })
     ])
     

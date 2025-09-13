@@ -178,6 +178,7 @@ model Event {
   tickets              Ticket[]
   payments             Payment[]
   categories           EventCategory[]
+  stagRequests         StagRequest[]
 
   // Performance indexes
   @@index([clubId, status, eventDate])
@@ -357,10 +358,10 @@ model StagRequest {
   id                String            @id @default(cuid())
   userId            String
   preferredClubId   String?
+  preferredEventId  String?
   note              String?           @db.Text
   latitude          Float?
   longitude         Float?
-  location          String?
   isActive          Boolean           @default(true)
   expiresAt         DateTime
   createdAt         DateTime          @default(now())
@@ -368,6 +369,7 @@ model StagRequest {
 
   user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   preferredClub     Club?             @relation(fields: [preferredClubId], references: [id], onDelete: SetNull)
+  preferredEvent    Event?            @relation(fields: [preferredEventId], references: [id], onDelete: SetNull)
   matches           StagMatch[]       @relation("StagRequestMatches")
 
   @@map("stag_requests")

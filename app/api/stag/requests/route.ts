@@ -6,10 +6,10 @@ import { z } from "zod"
 
 const createRequestSchema = z.object({
   preferredClubId: z.string().optional(),
+  preferredEventId: z.string().optional(),
   note: z.string().max(200).optional(),
   latitude: z.number().min(-90).max(90).optional(),
   longitude: z.number().min(-180).max(180).optional(),
-  location: z.string().max(100).optional(),
 })
 
 const getRequestsSchema = z.object({
@@ -58,7 +58,33 @@ export async function POST(request: NextRequest) {
       }, { status: 400 })
     }
 
-    const { preferredClubId, note, latitude, longitude, location } = validation.data
+    const { preferredClubId, preferredEventId, note, latitude, longitude } = validation.data
+
+    // Validate preferredClubId if provided
+    let validPreferredClubId = null
+    if (preferredClubId && preferredClubId !== "none" && preferredClubId !== "") {
+      const club = await prisma.club.findUnique({
+        where: { id: preferredClubId }
+      })
+      if (club) {
+        validPreferredClubId = preferredClubId
+      } else {
+        return NextResponse.json({ error: "Invalid preferred club ID" }, { status: 400 })
+      }
+    }
+
+    // Validate preferredEventId if provided
+    let validPreferredEventId = null
+    if (preferredEventId && preferredEventId !== "none" && preferredEventId !== "") {
+      const event = await prisma.event.findUnique({
+        where: { id: preferredEventId }
+      })
+      if (event) {
+        validPreferredEventId = preferredEventId
+      } else {
+        return NextResponse.json({ error: "Invalid preferred event ID" }, { status: 400 })
+      }
+    }
 
     // Check daily request limit
     const today = new Date()
@@ -90,8 +116,9 @@ export async function POST(request: NextRequest) {
     })
 
     if (existingRequest) {
+      const timeRemaining = Math.ceil((new Date(existingRequest.expiresAt).getTime() - new Date().getTime()) / (1000 * 60 * 60))
       return NextResponse.json({ 
-        error: "You already have an active request. Wait for it to expire or be matched." 
+        error: `You already have an active request. It expires in ${timeRemaining} hours. You can delete it in "My Requests" to create a new one.` 
       }, { status: 400 })
     }
 
@@ -102,11 +129,11 @@ export async function POST(request: NextRequest) {
     const stagRequest = await prisma.stagRequest.create({
       data: {
         userId: session.user.id,
-        preferredClubId,
+        preferredClubId: validPreferredClubId,
+        preferredEventId: validPreferredEventId,
         note,
         latitude,
         longitude,
-        location,
         expiresAt,
       },
       include: {

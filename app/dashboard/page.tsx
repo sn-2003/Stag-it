@@ -86,6 +86,14 @@ async function DashboardContent({ searchParams }: PageProps) {
             isVerified: true
           }
         },
+        ticketTypes: {
+          where: {
+            isActive: true
+          },
+          orderBy: {
+            price: 'asc'
+          }
+        },
         _count: {
           select: {
             tickets: true
@@ -100,12 +108,18 @@ async function DashboardContent({ searchParams }: PageProps) {
     })
   ])
 
-  // Transform events to match expected format
+  // Transform events to match expected format and convert Decimal objects to plain numbers
   const transformedEvents = eventsData.map(event => ({
     ...event,
     currentRegistrations: event._count.tickets,
     createdAt: event.createdAt,
     updatedAt: event.updatedAt,
+    ticketTypes: event.ticketTypes.map(ticketType => ({
+      ...ticketType,
+      price: typeof ticketType.price === 'object' && ticketType.price !== null 
+        ? ticketType.price.toNumber() 
+        : ticketType.price
+    })),
     club: {
       ...event.club,
       createdAt: new Date(),
@@ -120,52 +134,29 @@ async function DashboardContent({ searchParams }: PageProps) {
     location: string
     logoUrl: string | null
   }> = []
-  if (locationFilter && typeof locationFilter === 'string') {
-    clubs = await prisma.club.findMany({
-      where: {
-        verificationStatus: 'APPROVED',
-        isVerified: true
-      },
-      select: {
-        id: true,
-        name: true,
-        location: true,
-        logoUrl: true
-      },
-      orderBy: {
-        createdAt: 'desc'
-      },
-      take: 10 // Reduced limit for better performance
-    })
-  }
-
-  // Apply location filter to clubs query
-  if (locationFilter) {
-    if (typeof locationFilter === 'string' && locationFilter.includes('&')) {
-      // Handle combined locations like 'Raipur & Bhilai'
-      const locations = locationFilter.split('&').map(loc => loc.trim())
-      const filteredClubs = clubs.filter(club => locations.some(loc => club.location.includes(loc)))
-      return (
-        <DashboardHomeClient 
-          user={session?.user}
-          profile={profile}
-          events={transformedEvents}
-          clubs={filteredClubs}
-        />
-      )
-    } else {
-      // Single location
-      const filteredClubs = clubs.filter(club => club.location.includes(locationFilter as string))
-      return (
-        <DashboardHomeClient 
-          user={session?.user}
-          profile={profile}
-          events={transformedEvents}
-          clubs={filteredClubs}
-        />
-      )
-    }
-  }
+  
+  // Fetch clubs regardless of location filter
+  clubs = await prisma.club.findMany({
+    where: locationFilter && typeof locationFilter === 'string' ? {
+      location: {
+        contains: locationFilter.includes('&') 
+          ? locationFilter.split('&')[0].trim() 
+          : locationFilter,
+        mode: 'insensitive'
+      }
+    } : {}, // Apply location filter if present, otherwise show all clubs
+    select: {
+      id: true,
+      name: true,
+      location: true,
+      logoUrl: true,
+      coverImageUrl: true
+    },
+    orderBy: {
+      createdAt: 'desc'
+    },
+    take: 10 // Reduced limit for better performance
+  })
 
   return (
     <Suspense fallback={<DashboardSkeleton />}>

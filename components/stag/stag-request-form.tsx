@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { MapPin, Building2, MessageSquare, Loader2, Plus } from "lucide-react"
+import { MapPin, Building2, MessageSquare, Loader2, Plus, Clock, Calendar } from "lucide-react"
 import { toast } from "sonner"
 
 interface Club {
@@ -16,18 +16,35 @@ interface Club {
   location: string
 }
 
-interface StagRequestFormProps {
-  onRequestCreated: () => void
+interface Event {
+  id: string
+  title: string
+  description?: string
+  eventDate: string
+  startTime: string
+  club: {
+    id: string
+    name: string
+    location: string
+  }
 }
 
-export function StagRequestForm({ onRequestCreated }: StagRequestFormProps) {
+interface StagRequestFormProps {
+  onRequestCreated: () => void
+  setActiveTab: (value: string) => void
+}
+
+export function StagRequestForm({ onRequestCreated, setActiveTab }: StagRequestFormProps) {
   const [loading, setLoading] = useState(false)
   const [clubs, setClubs] = useState<Club[]>([])
+  const [events, setEvents] = useState<Event[]>([])
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null)
+  const [hasActiveRequest, setHasActiveRequest] = useState(false)
+  const [activeRequestMessage, setActiveRequestMessage] = useState("")
   const [formData, setFormData] = useState({
     preferredClubId: "none",
-    note: "",
-    location: ""
+    preferredEventId: "none",
+    note: ""
   })
 
   const fetchClubs = useCallback(async () => {
@@ -38,14 +55,27 @@ export function StagRequestForm({ onRequestCreated }: StagRequestFormProps) {
         setClubs(data)
       }
     } catch (error) {
-      console.error("Error fetching clubs:", error)
+      console.error('Error fetching clubs:', error)
+    }
+  }, [])
+
+  const fetchEvents = useCallback(async () => {
+    try {
+      const response = await fetch('/api/events')
+      const data = await response.json()
+      if (Array.isArray(data)) {
+        setEvents(data)
+      }
+    } catch (error) {
+      console.error('Error fetching events:', error)
     }
   }, [])
 
   useEffect(() => {
     fetchClubs()
+    fetchEvents()
     getUserLocation()
-  }, [fetchClubs])
+  }, [fetchClubs, fetchEvents])
 
   const getUserLocation = () => {
     if (navigator.geolocation) {
@@ -69,8 +99,9 @@ export function StagRequestForm({ onRequestCreated }: StagRequestFormProps) {
 
     try {
       const requestData = {
-        ...formData,
-        preferredClubId: formData.preferredClubId || undefined,
+        note: formData.note,
+        preferredEventId: formData.preferredEventId && formData.preferredEventId !== "none" ? formData.preferredEventId : undefined,
+        preferredClubId: formData.preferredClubId && formData.preferredClubId !== "none" ? formData.preferredClubId : undefined,
         latitude: userLocation?.lat,
         longitude: userLocation?.lng
       }
@@ -85,10 +116,17 @@ export function StagRequestForm({ onRequestCreated }: StagRequestFormProps) {
 
       if (data.success) {
         toast.success("Request created! Girls in your area can now see it.")
-        setFormData({ preferredClubId: "none", note: "", location: "" })
+        setFormData({ preferredClubId: "none", preferredEventId: "none", note: "" })
         onRequestCreated()
       } else {
-        toast.error(data.error || "Failed to create request")
+        // Check if the error is about having an active request
+        if (data.error && data.error.includes("already have an active request")) {
+          setHasActiveRequest(true)
+          setActiveRequestMessage(data.error)
+          toast.error(data.error)
+        } else {
+          toast.error(data.error || "Failed to create request")
+        }
       }
     } catch (error) {
       console.error("Error creating request:", error)
@@ -111,6 +149,37 @@ export function StagRequestForm({ onRequestCreated }: StagRequestFormProps) {
       </CardHeader>
       
       <CardContent>
+        {/* Show active request message if user has one */}
+        {hasActiveRequest && (
+          <div className="bg-blue-500/10 border border-blue-500/20 rounded-lg p-4 mb-6">
+            <div className="flex items-start gap-3">
+              <Clock className="w-5 h-5 text-blue-400 mt-0.5" />
+              <div className="flex-1">
+                <h4 className="text-blue-300 font-medium mb-2">Active Request Found</h4>
+                <p className="text-blue-200 text-sm mb-3">{activeRequestMessage}</p>
+                <div className="flex gap-2">
+                  <Button 
+                    onClick={() => {
+                      // Navigate to My Requests tab
+                      setActiveTab("my-requests")
+                    }}
+                    className="bg-blue-600 hover:bg-blue-700 text-white text-sm px-4 py-2 rounded-lg"
+                  >
+                    View My Requests
+                  </Button>
+                  <Button 
+                    onClick={() => setHasActiveRequest(false)}
+                    variant="outline"
+                    className="border-blue-500/50 text-blue-300 hover:bg-blue-500/10 text-sm px-4 py-2 rounded-lg"
+                  >
+                    Dismiss
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+        
         <form onSubmit={handleSubmit} className="space-y-6">
           <div className="space-y-4">
             <div>
@@ -158,16 +227,33 @@ export function StagRequestForm({ onRequestCreated }: StagRequestFormProps) {
             </div>
 
             <div>
-              <Label htmlFor="location" className="text-gray-300">
-                Location Description (Optional)
+              <Label htmlFor="preferredEvent" className="text-gray-300">
+                Preferred Event (Optional)
               </Label>
-              <Input
-                id="location"
-                value={formData.location}
-                onChange={(e) => setFormData(prev => ({ ...prev, location: e.target.value }))}
-                placeholder="e.g., Near Connaught Place, Downtown area"
-                className="bg-white/10 border-purple-500/50 text-white placeholder:text-gray-400"
-              />
+              <Select
+                value={formData.preferredEventId}
+                onValueChange={(value) => setFormData(prev => ({ ...prev, preferredEventId: value }))}
+              >
+                <SelectTrigger className="bg-white/10 border-purple-500/50 text-white">
+                  <SelectValue placeholder="Select an event you're interested in" />
+                </SelectTrigger>
+                <SelectContent className="bg-gray-900 border-gray-700">
+                  <SelectItem value="none">No preference</SelectItem>
+                  {events.map((event) => (
+                    <SelectItem key={event.id} value={event.id}>
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center gap-2">
+                          <Calendar className="w-4 h-4" />
+                          <span className="font-medium">{event.title}</span>
+                        </div>
+                        <div className="text-gray-400 text-xs ml-6">
+                          {event.club.name} - {new Date(event.eventDate).toLocaleDateString()} at {event.startTime}
+                        </div>
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
 
@@ -182,13 +268,18 @@ export function StagRequestForm({ onRequestCreated }: StagRequestFormProps) {
 
           <Button
             type="submit"
-            disabled={loading}
+            disabled={loading || hasActiveRequest}
             className="w-full bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-700 hover:to-purple-700 text-white py-3 rounded-xl font-medium transition-all duration-300 hover:scale-105"
           >
             {loading ? (
               <>
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                 Creating Request...
+              </>
+            ) : hasActiveRequest ? (
+              <>
+                <Clock className="w-4 h-4 mr-2" />
+                Active Request Exists
               </>
             ) : (
               <>

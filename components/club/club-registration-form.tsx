@@ -127,7 +127,10 @@ export function ClubRegistrationForm() {
       if (response.ok) {
         router.push("/club/dashboard")
       } else {
-        setError(data.error || "Registration failed")
+        const errorMessage = data.error || "Registration failed"
+        const errorDetails = data.details ? `\nDetails: ${data.details}` : ""
+        setError(errorMessage + errorDetails)
+        console.error("Registration error:", data)
       }
     } catch (error) {
       setError("An unexpected error occurred")

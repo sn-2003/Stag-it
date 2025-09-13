@@ -8,6 +8,19 @@ export async function POST(request: NextRequest) {
     const body = await request.json()
     const { email, password, clubData } = body
 
+    // Validate required fields
+    if (!email || !password || !clubData) {
+      return NextResponse.json({ error: "Missing required fields" }, { status: 400 })
+    }
+
+    if (!clubData.name || !clubData.location || !clubData.address || !clubData.phone) {
+      return NextResponse.json({ error: "Missing required club fields: name, location, address, phone" }, { status: 400 })
+    }
+
+    if (password.length < 6) {
+      return NextResponse.json({ error: "Password must be at least 6 characters" }, { status: 400 })
+    }
+
     // Validate phone number format (E.164 format)
     const phoneRegex = /^\+?[1-9]\d{1,14}$/
     if (!phoneRegex.test(clubData.phone)) {
@@ -58,6 +71,13 @@ export async function POST(request: NextRequest) {
     })
   } catch (error) {
     console.error("Registration error:", error)
-    return NextResponse.json({ error: "Registration failed" }, { status: 500 })
+    if (error instanceof Error) {
+      console.error("Error details:", error.message)
+      console.error("Error stack:", error.stack)
+    }
+    return NextResponse.json({ 
+      error: "Registration failed",
+      details: error instanceof Error ? error.message : "Unknown error"
+    }, { status: 500 })
   }
 }

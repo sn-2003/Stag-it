@@ -673,14 +673,17 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
                       <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
                       <div className="absolute top-4 right-4">
                         <Badge className="bg-gradient-to-r from-purple-600 to-pink-600 text-white border-none px-3 py-1 rounded-full font-medium">
-                          {event.ticketTypes && event.ticketTypes.length > 0
-                            ? `From ₹${Math.min(
+                          {(() => {
+                            if (event.ticketTypes && event.ticketTypes.length > 0) {
+                              const minPrice = Math.min(
                                 ...event.ticketTypes
                                   .filter(tt => tt.price !== undefined)
                                   .map(tt => typeof tt.price === 'number' ? tt.price : tt.price.toNumber())
-                              )}`
-                            : 'Free'
-                          }
+                              );
+                              return minPrice === 0 ? 'Free' : `From ₹${minPrice}`;
+                            }
+                            return 'Free';
+                          })()}
                         </Badge>
                       </div>
                       <div className="absolute bottom-4 left-4 flex items-center gap-2">

@@ -774,7 +774,10 @@ export function StagMatchmaking({ session }: StagMatchmakingProps) {
 
         {/* Create Request */}
         <TabsContent value="create">
-          <StagRequestForm onRequestCreated={() => setActiveTab("my-requests")} />
+          <StagRequestForm 
+            onRequestCreated={() => setActiveTab("my-requests")} 
+            setActiveTab={setActiveTab}
+          />
         </TabsContent>
 
         {/* My Requests */}

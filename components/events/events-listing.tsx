@@ -574,7 +574,7 @@ export default function EventsListing({
                   
                   <div className="absolute top-4 right-4 bg-black/50 backdrop-blur-sm rounded-full px-3 py-1">
                     <span className="text-pink-400 font-semibold text-sm">
-                      From ₹{getMinPrice(event)}
+                      {getMinPrice(event) === 0 ? 'Free' : `From ₹${getMinPrice(event)}`}
                     </span>
                   </div>
 
