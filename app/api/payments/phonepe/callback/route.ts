@@ -245,9 +245,9 @@ export async function GET(request: NextRequest) {
           const totalAmount = payment.paymentItems.reduce((sum, item) => sum + Number(item.unitPrice) * item.quantity, 0)
           await createPaymentSuccessNotification(
             payment.userId,
-            payment.user.name || 'User',
             payment.event.title,
-            totalAmount
+            totalAmount,
+            payment.id
           )
         } catch (notificationError) {
           console.error("Failed to create payment success notification:", notificationError)
@@ -331,9 +331,9 @@ export async function GET(request: NextRequest) {
         const totalAmount = payment.paymentItems.reduce((sum, item) => sum + Number(item.unitPrice) * item.quantity, 0)
         await createPaymentFailedNotification(
           payment.userId,
-          payment.user.name || 'User',
           payment.event.title,
-          totalAmount
+          totalAmount,
+          (orderStatus as any).responseMessage || 'Payment failed or cancelled'
         )
       } catch (notificationError) {
         console.error("Failed to create payment failure notification:", notificationError)

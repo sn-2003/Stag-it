@@ -48,7 +48,7 @@ export async function POST(request: NextRequest) {
 
     // Create welcome notification
     try {
-      await createWelcomeNotification(newUser.id, newUser.fullName)
+      await createWelcomeNotification(newUser.id, newUser.fullName || 'User')
     } catch (notificationError) {
       console.error("Failed to create welcome notification:", notificationError)
       // Don't fail the signup process if notification creation fails
