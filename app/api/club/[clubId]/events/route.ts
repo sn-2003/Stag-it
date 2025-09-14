@@ -4,7 +4,7 @@ import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { Prisma, PrismaClient } from "@prisma/client"
 import { Decimal } from "@prisma/client/runtime/library"
-import { createEventCreatedNotification } from "@/lib/notifications"
+import { createEventCreatedNotification, sendEventCreationNotificationToAllUsers } from "@/lib/notifications"
 
 export async function GET(
   request: NextRequest,
@@ -247,11 +247,30 @@ export async function POST(
       timeout: 10000, // 10 seconds
     });
 
-    // Create notification for event creation
+    // Create notifications for event creation
     try {
+      // Send notification to club owner
       await createEventCreatedNotification(session.user.id, club.name, event.title, event.id)
+      
+      // Send notification to all users
+      const eventDateFormatted = event.eventDate.toLocaleDateString('en-US', { 
+        weekday: 'long', 
+        year: 'numeric', 
+        month: 'long', 
+        day: 'numeric' 
+      })
+      
+      await sendEventCreationNotificationToAllUsers(
+        event.title,
+        club.name,
+        eventDateFormatted,
+        event.id,
+        club.location || 'Online'
+      )
+      
+      console.log(`Event creation notifications sent successfully`)
     } catch (notificationError) {
-      console.error("Failed to create event creation notification:", notificationError)
+      console.error("Failed to create event creation notifications:", notificationError)
       // Don't fail the event creation if notification fails
     }
 

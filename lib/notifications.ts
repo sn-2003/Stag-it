@@ -207,3 +207,61 @@ export async function createEventReminderNotification(
     }
   })
 }
+
+/**
+ * Send event creation notification to all users
+ */
+export async function sendEventCreationNotificationToAllUsers(
+  eventName: string,
+  clubName: string,
+  eventDate: string,
+  eventId: string,
+  clubLocation: string
+) {
+  try {
+    // Get all users except the club owner (they already get a separate notification)
+    const users = await prisma.user.findMany({
+      where: {
+        // Exclude club owners from general notifications
+        isClubOwner: false
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true
+      }
+    })
+
+    if (users.length === 0) {
+      console.log("No users to notify about new event")
+      return { success: true, notifiedCount: 0 }
+    }
+
+    // Create notifications for all users in bulk
+    const notifications = users.map(user => ({
+      userId: user.id,
+      title: "New Event Alert! 🎉",
+      message: `A new event "${eventName}" is happening at ${clubName} in ${clubLocation} on ${eventDate}. Check it out and register now!`,
+      type: "INFO" as const,
+      metadata: {
+        category: "new_event",
+        action: "event_created",
+        eventId,
+        clubName,
+        eventName
+      }
+    }))
+
+    // Use createMany for better performance with bulk operations
+    const result = await prisma.notification.createMany({
+      data: notifications,
+      skipDuplicates: true
+    })
+
+    console.log(`Successfully sent event creation notifications to ${result.count} users`)
+    return { success: true, notifiedCount: result.count }
+  } catch (error) {
+    console.error("Error sending event creation notifications to all users:", error)
+    throw error
+  }
+}
