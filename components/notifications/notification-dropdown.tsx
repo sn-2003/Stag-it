@@ -288,10 +288,10 @@ export function NotificationDropdown({ onNotificationCountChange }: Notification
                         </Button>
                       </div>
                     </div>
-                    <p className="text-xs text-gray-600 mt-1 line-clamp-2">
+                    <p className="text-xs text-white mt-1 line-clamp-2">
                       {notification.message}
                     </p>
-                    <p className="text-xs text-gray-400 mt-1">
+                    <p className="text-xs text-gray-300 mt-1">
                       {formatTimeAgo(notification.createdAt)}
                     </p>
                   </div>
