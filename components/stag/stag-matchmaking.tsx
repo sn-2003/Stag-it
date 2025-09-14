@@ -34,6 +34,7 @@ import { StagFilters } from "./stag-filters"
 import { StagChat } from "./stag-chat"
 import { StagMyRequests } from "./stag-my-requests"
 import { StagStatsCard } from "./stag-stats-card"
+import { ProfileModal } from './profile-modal'
 import { toast } from "sonner"
 
 interface StagRequest {
@@ -648,6 +649,7 @@ export function StagMatchmaking({ session }: StagMatchmakingProps) {
   const [currentRequestIndex, setCurrentRequestIndex] = useState(0)
   const [showFilters, setShowFilters] = useState(false)
   const [selectedMatch, setSelectedMatch] = useState<StagMatch | null>(null)
+  const [selectedProfile, setSelectedProfile] = useState<{user: any, request?: any} | null>(null)
   const [activeFilters, setActiveFilters] = useState({
     minAge: 18,
     maxAge: 35,
@@ -1158,8 +1160,7 @@ export function StagMatchmaking({ session }: StagMatchmakingProps) {
                 return (
                   <Card
                     key={match.id}
-                    className="group bg-black/40 border-white/10 backdrop-blur-xl rounded-2xl overflow-hidden hover:bg-black/60 transition-all duration-300 cursor-pointer"
-                    onClick={() => setSelectedMatch(match)}
+                    className="group bg-black/40 border-white/10 backdrop-blur-xl rounded-2xl overflow-hidden hover:bg-black/60 transition-all duration-300"
                   >
                     <div className="flex items-center gap-3 p-4">
                       <div className="w-12 h-12 rounded-full bg-gradient-to-br from-pink-500/20 to-purple-500/20 flex items-center justify-center border-2 border-white/20">
@@ -1178,6 +1179,32 @@ export function StagMatchmaking({ session }: StagMatchmakingProps) {
                             </span>
                           </div>
                         )}
+                      </div>
+                      <div className="flex gap-2">
+                        <Button 
+                          variant="outline" 
+                          size="sm"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedProfile({
+                              user: otherUser,
+                              request: match.request
+                            });
+                          }}
+                          className="text-gray-300 border-gray-600 hover:text-white hover:border-gray-500"
+                        >
+                          View Profile
+                        </Button>
+                        <Button 
+                          size="sm"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedMatch(match);
+                          }}
+                          className="bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-700 hover:to-purple-700 text-white"
+                        >
+                          Chat
+                        </Button>
                       </div>
                     </div>
 
@@ -1223,6 +1250,15 @@ export function StagMatchmaking({ session }: StagMatchmakingProps) {
           onClose={() => setSelectedMatch(null)}
           onEndMatch={handleEndMatch}
           onBlockUser={handleBlockUser}
+        />
+      )}
+
+      {/* Profile Modal */}
+      {selectedProfile && (
+        <ProfileModal
+          user={selectedProfile.user}
+          request={selectedProfile.request}
+          onClose={() => setSelectedProfile(null)}
         />
       )}
     </div>

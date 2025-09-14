@@ -25,6 +25,19 @@ export async function GET(request: NextRequest) {
             id: true,
             name: true,
             image: true,
+            dateOfBirth: true,
+            bio: true,
+            characteristics: true,
+            prompts: true,
+            preferences: true,
+            photos: {
+              orderBy: { order: 'asc' },
+              select: {
+                id: true,
+                url: true,
+                order: true
+              }
+            },
             stagSettings: {
               select: {
                 hideFullName: true,
@@ -38,6 +51,19 @@ export async function GET(request: NextRequest) {
             id: true,
             name: true,
             image: true,
+            dateOfBirth: true,
+            bio: true,
+            characteristics: true,
+            prompts: true,
+            preferences: true,
+            photos: {
+              orderBy: { order: 'asc' },
+              select: {
+                id: true,
+                url: true,
+                order: true
+              }
+            },
             stagSettings: {
               select: {
                 hideFullName: true,
