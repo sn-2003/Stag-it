@@ -51,6 +51,10 @@ interface StagRequest {
     bio?: string
     characteristics?: Record<string, any> | null
     prompts?: Record<string, any> | null
+    preferences?: {
+      preferredMusicGenres?: string[]
+      preferredEventTypes?: string[]
+    }
     photos?: Array<{
       id: string
       url: string
@@ -329,6 +333,24 @@ function EnhancedProfileCard({ request, onSwipe }: {
               </div>
             )}
             
+            {request.user?.preferences && (request.user.preferences.preferredMusicGenres?.length || request.user.preferences.preferredEventTypes?.length) && (
+              <div>
+                <h3 className="text-white font-semibold mb-2">Vibe</h3>
+                <div className="flex flex-wrap gap-2">
+                  {request.user?.preferences?.preferredMusicGenres?.map((genre: string, index: number) => (
+                    <Badge key={`music-${index}`} variant="secondary" className="bg-purple-500/20 text-purple-300 border-purple-500/30 px-2 py-0.5">
+                      {genre}
+                    </Badge>
+                  ))}
+                  {request.user?.preferences?.preferredEventTypes?.map((eventType: string, index: number) => (
+                    <Badge key={`event-${index}`} variant="secondary" className="bg-blue-500/20 text-blue-300 border-blue-500/30 px-2 py-0.5">
+                      {eventType}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            )}
+            
             {request.user.prompts && Object.keys(request.user.prompts).length > 0 && (
               <div>
                 <h3 className="text-white font-semibold mb-2">Prompts</h3>
@@ -369,6 +391,7 @@ function EnhancedProfileCard({ request, onSwipe }: {
                 <p className="text-gray-300 text-sm italic">"{request.note}"</p>
               </div>
             )}
+            
           </div>
         </div>
       </div>
@@ -525,6 +548,24 @@ function EnhancedProfileCard({ request, onSwipe }: {
               </div>
             )}
             
+            {request.user?.preferences && (request.user.preferences.preferredMusicGenres?.length || request.user.preferences.preferredEventTypes?.length) && (
+              <div>
+                <h3 className="text-white font-semibold mb-2">Vibe</h3>
+                <div className="flex flex-wrap gap-2">
+                  {request.user?.preferences?.preferredMusicGenres?.map((genre: string, index: number) => (
+                    <Badge key={`music-${index}`} variant="secondary" className="bg-purple-500/20 text-purple-300 border-purple-500/30 px-2 py-0.5">
+                      {genre}
+                    </Badge>
+                  ))}
+                  {request.user?.preferences?.preferredEventTypes?.map((eventType: string, index: number) => (
+                    <Badge key={`event-${index}`} variant="secondary" className="bg-blue-500/20 text-blue-300 border-blue-500/30 px-2 py-0.5">
+                      {eventType}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            )}
+            
             {request.user.prompts && Object.keys(request.user.prompts).length > 0 && (
               <div>
                 <h3 className="text-white font-semibold mb-2">Prompts</h3>
@@ -565,6 +606,7 @@ function EnhancedProfileCard({ request, onSwipe }: {
                 <p className="text-gray-300 text-sm italic">"{request.note}"</p>
               </div>
             )}
+            
           </div>
         </div>
       </div>
@@ -768,6 +810,7 @@ export function StagMatchmaking({ session }: StagMatchmakingProps) {
             fetchRequests(); // Refresh the requests list to hide matched requests
           } else {
             toast.success("Like sent successfully!");
+            fetchRequests(); // Refresh the requests list to hide liked requests
           }
         } else {
           toast.error(data.error || "Failed to send like");

@@ -296,6 +296,12 @@ export async function GET(request: NextRequest) {
             bio: true,
             characteristics: true,
             prompts: true,
+            preferences: {
+              select: {
+                preferredMusicGenres: true,
+                preferredEventTypes: true
+              }
+            },
             photos: {
               select: {
                 id: true,
@@ -351,7 +357,10 @@ export async function GET(request: NextRequest) {
     // Check which requests have already been matched by this user
     const existingMatches = await prisma.stagMatch.findMany({
       where: {
-        girlUserId: session.user.id,
+        OR: [
+          { girlUserId: session.user.id },
+          { boyUserId: session.user.id }
+        ],
         requestId: { in: filteredRequests.map((r: any) => r.id) }
       },
       select: { requestId: true }

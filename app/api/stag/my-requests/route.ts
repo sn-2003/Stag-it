@@ -14,6 +14,16 @@ export async function GET(request: NextRequest) {
     const requests = await prisma.stagRequest.findMany({
       where: { userId: session.user.id },
       include: {
+        user: {
+          select: {
+            preferences: {
+              select: {
+                preferredMusicGenres: true,
+                preferredEventTypes: true
+              }
+            }
+          }
+        },
         preferredClub: {
           select: {
             id: true,
@@ -57,9 +67,15 @@ export async function GET(request: NextRequest) {
       }
     })
 
+    // Transform requests to include preferences data
+    const transformedRequests = requests.map(request => ({
+      ...request,
+      preferences: request.user?.preferences || null
+    }))
+
     return NextResponse.json({ 
       success: true, 
-      requests,
+      requests: transformedRequests,
       todayRequestCount: todayLimit?.requestCount || 0,
       maxDailyRequests: 5
     })

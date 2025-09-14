@@ -399,7 +399,7 @@ export function StagRequestForm({ onRequestCreated, setActiveTab }: StagRequestF
             <h4 className="text-yellow-300 font-medium mb-2">Important Notes:</h4>
             <ul className="text-yellow-200 text-sm space-y-1">
               <li>• Your request will expire in 24 hours</li>
-              <li>• You can create up to 5 requests per day</li>
+              <li>• You can create up to 10 requests per month</li>
               <li>• Be respectful and genuine in your interactions</li>
             </ul>
           </div>
