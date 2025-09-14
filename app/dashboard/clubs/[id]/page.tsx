@@ -18,7 +18,7 @@ interface Event {
   id: string;
   eventDate: Date;
   title: string;
-  description?: string;
+  description: string | null;
   status: string;
   imageUrl?: string | null;
   startTime?: string;

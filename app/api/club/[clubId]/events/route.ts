@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { Prisma, PrismaClient } from "@prisma/client"
 import { Decimal } from "@prisma/client/runtime/library"
+import { createEventCreatedNotification } from "@/lib/notifications"
 
 export async function GET(
   request: NextRequest,
@@ -245,6 +246,14 @@ export async function POST(
     }, {
       timeout: 10000, // 10 seconds
     });
+
+    // Create notification for event creation
+    try {
+      await createEventCreatedNotification(session.user.id, club.name, event.title, event.id)
+    } catch (notificationError) {
+      console.error("Failed to create event creation notification:", notificationError)
+      // Don't fail the event creation if notification fails
+    }
 
     return NextResponse.json(event);
   } catch (error: any) {

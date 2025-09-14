@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { createMatchConfirmedNotification } from "@/lib/notifications";
 
 export async function POST(request: NextRequest) {
   try {
@@ -16,14 +17,21 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Match ID is required" }, { status: 400 });
     }
 
-    // Find the pending match
+    // Find the pending match with user details
     const pendingMatch = await prisma.stagMatch.findFirst({
       where: {
         id: matchId,
         status: 'PENDING',
       },
       include: {
-        request: true,
+        request: {
+          include: {
+            user: true,
+            preferredClub: true
+          }
+        },
+        girl: true,
+        boy: true
       },
     });
 
@@ -47,6 +55,35 @@ export async function POST(request: NextRequest) {
       where: { id: pendingMatch.requestId },
       data: { isActive: false },
     });
+
+    // Create match confirmation notifications for both users
+    try {
+      // Notification for the requester (original user)
+      const matchedUserName = pendingMatch.request.userId === pendingMatch.girlUserId 
+        ? pendingMatch.boy.name 
+        : pendingMatch.girl.name
+      
+      await createMatchConfirmedNotification(
+        pendingMatch.request.userId,
+        matchedUserName || 'Match',
+        'Stag Matching'
+      )
+      
+      // Notification for the matched user
+      const matchedUserId = pendingMatch.request.userId === pendingMatch.girlUserId 
+        ? pendingMatch.boyUserId 
+        : pendingMatch.girlUserId
+      const requesterName = pendingMatch.request.user.name || 'User'
+      
+      await createMatchConfirmedNotification(
+        matchedUserId,
+        requesterName,
+        'Stag Matching'
+      )
+    } catch (notificationError) {
+      console.error("Failed to create match confirmation notifications:", notificationError)
+      // Don't fail the match confirmation if notifications fail
+    }
 
     return NextResponse.json({ success: true, match: confirmedMatch });
   } catch (error) {

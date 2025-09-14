@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { verifyOTP } from "@/lib/otp"
+import { createWelcomeNotification } from "@/lib/notifications"
 import bcrypt from "bcryptjs"
 
 export async function POST(request: NextRequest) {
@@ -44,6 +45,14 @@ export async function POST(request: NextRequest) {
         emailVerified: true
       }
     })
+
+    // Create welcome notification
+    try {
+      await createWelcomeNotification(newUser.id, newUser.fullName)
+    } catch (notificationError) {
+      console.error("Failed to create welcome notification:", notificationError)
+      // Don't fail the signup process if notification creation fails
+    }
 
     // Delete the pending signup record after successful verification
     await prisma.pendingSignup.delete({

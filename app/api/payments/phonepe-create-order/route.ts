@@ -6,6 +6,7 @@ import crypto from "crypto"
 import { getPhonePeClient, getPhonePeConfig, validatePhonePeConfig } from "@/lib/phonepe-config"
 import { StandardCheckoutPayRequest, CreateSdkOrderRequest } from 'pg-sdk-node';
 import { Prisma } from "@prisma/client"
+import { createEventRegistrationNotification } from "@/lib/notifications"
 
 const eventWithClubAndTicketsQuery = Prisma.validator<Prisma.EventDefaultArgs>()({
   include: {
@@ -308,6 +309,25 @@ export async function POST(request: NextRequest) {
         where: { id: eventId },
         data: { currentRegistrations: { increment: validatedTickets.reduce((sum, t) => sum + t.quantity, 0) } },
       });
+
+      // Create notification for free event registration
+      try {
+        const eventDate = new Date(event.eventDate).toLocaleDateString('en-US', {
+          weekday: 'long',
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric'
+        })
+        await createEventRegistrationNotification(
+          effectiveUserId, 
+          event.title, 
+          event.club?.name || 'Club', 
+          eventDate
+        )
+      } catch (notificationError) {
+        console.error("Failed to create event registration notification for free tickets:", notificationError)
+        // Don't fail the ticket creation if notification fails
+      }
 
       return NextResponse.json({
         success: true,

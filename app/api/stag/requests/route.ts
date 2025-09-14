@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth/next"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { z } from "zod"
+import { createMatchRequestNotification } from "@/lib/notifications"
 
 const createRequestSchema = z.object({
   preferredClubId: z.string().optional(),
@@ -176,6 +177,19 @@ export async function POST(request: NextRequest) {
         requestCount: 1
       }
     })
+
+    // Create notification for match request
+    try {
+      await createMatchRequestNotification(
+        session.user.id, 
+        stagRequest.user.name || 'User', 
+        'Stag Matching', 
+        stagRequest.id
+      )
+    } catch (notificationError) {
+      console.error("Failed to create match request notification:", notificationError)
+      // Don't fail the request creation if notification fails
+    }
 
     return NextResponse.json({ success: true, request: stagRequest })
   } catch (error) {

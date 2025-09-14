@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { getPhonePeClient, validatePhonePeConfig } from "@/lib/phonepe-config"
 import { sendTicketConfirmationEmail } from "@/lib/resend"
+import { createEventRegistrationNotification, createPaymentSuccessNotification, createPaymentFailedNotification } from "@/lib/notifications"
 import crypto from "crypto"
 import type { Prisma } from "@prisma/client"
 
@@ -219,6 +220,39 @@ export async function GET(request: NextRequest) {
         })
 
         console.log(`Successfully processed PhonePe payment and created tickets for Order ID: ${merchantOrderId}`)
+        
+        // Create notification for event registration
+        try {
+          const eventDate = new Date(payment.event.eventDate).toLocaleDateString('en-US', {
+            weekday: 'long',
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric'
+          })
+          await createEventRegistrationNotification(
+            payment.userId, 
+            payment.event.title, 
+            payment.event.club?.name || 'Club', 
+            eventDate
+          )
+        } catch (notificationError) {
+          console.error("Failed to create event registration notification:", notificationError)
+          // Don't fail the payment process if notification fails
+        }
+        
+        // Create payment success notification
+        try {
+          const totalAmount = payment.paymentItems.reduce((sum, item) => sum + Number(item.unitPrice) * item.quantity, 0)
+          await createPaymentSuccessNotification(
+            payment.userId,
+            payment.user.name || 'User',
+            payment.event.title,
+            totalAmount
+          )
+        } catch (notificationError) {
+          console.error("Failed to create payment success notification:", notificationError)
+          // Don't fail the payment process if notification fails
+        }
       } catch (transactionError) {
         console.error('Prisma transaction error:', transactionError)
         
@@ -291,6 +325,20 @@ export async function GET(request: NextRequest) {
       })
 
       console.log(`PhonePe payment failed for Order ID: ${merchantOrderId}`)
+      
+      // Create payment failure notification
+      try {
+        const totalAmount = payment.paymentItems.reduce((sum, item) => sum + Number(item.unitPrice) * item.quantity, 0)
+        await createPaymentFailedNotification(
+          payment.userId,
+          payment.user.name || 'User',
+          payment.event.title,
+          totalAmount
+        )
+      } catch (notificationError) {
+        console.error("Failed to create payment failure notification:", notificationError)
+        // Don't fail the payment process if notification fails
+      }
       
       // Redirect to failure page
       return NextResponse.redirect(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/payment/failure?orderId=${merchantOrderId}&code=${code || 'PAYMENT_FAILED'}`)

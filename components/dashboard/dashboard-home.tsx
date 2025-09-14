@@ -31,6 +31,7 @@ import {
 import Image from "next/image"
 import Link from "next/link"
 import { signOut } from "next-auth/react"
+import { NotificationDropdown } from "@/components/notifications/notification-dropdown"
 
 export interface Club {
   id: string
@@ -316,9 +317,7 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
             <div className="flex items-center gap-3">
               {user ? (
                 <>
-                  <Button variant="ghost" size="sm" className="text-gray-300 hover:text-white hover:bg-white/10 backdrop-blur-sm p-2 rounded-xl transition-all duration-300 hover:scale-105">
-                    <Bell className="w-4 h-4" />
-                  </Button>
+                  <NotificationDropdown />
                   <Link href="/dashboard/profile">
                     <Button variant="ghost" size="sm" className="text-gray-300 hover:text-white hover:bg-white/10 backdrop-blur-sm p-2 rounded-xl transition-all duration-300 hover:scale-105">
                       <User className="w-4 h-4" />
