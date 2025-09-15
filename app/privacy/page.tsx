@@ -64,10 +64,30 @@ export default function PrivacyPolicy() {
               <li>Email address</li>
               <li>First name and last name</li>
               <li>Phone number</li>
+              <li>Profile photos and images</li>
+              <li>Date of birth and age</li>
+              <li>Gender</li>
+              <li>Location information</li>
+              <li>Bio and personal interests</li>
               <li>Usage Data</li>
             </ul>
 
-            <h4 className="text-lg font-medium mt-4 mb-2">Usage Data</h4>
+            <h4 className="text-lg font-medium mt-6 mb-2">StagMatching Service Data</h4>
+            <p className="mb-4">
+              When using our StagMatching service, we collect additional information to facilitate companion matching and ensure user safety:
+            </p>
+            <ul className="list-disc pl-6 space-y-2 mb-4">
+              <li><strong>Profile Information:</strong> Your profile details, photos, and preferences used for matching</li>
+              <li><strong>Location Data:</strong> Optional location information for geographical matching (with your consent)</li>
+              <li><strong>Matching Preferences:</strong> Your preferences for age range, location, and other matching criteria</li>
+              <li><strong>Companion Requests:</strong> Details of requests you create for finding event companions</li>
+              <li><strong>Match Data:</strong> Information about your matches and interactions with other users</li>
+              <li><strong>Chat Messages:</strong> Content of messages exchanged with your matches through our platform</li>
+              <li><strong>User Settings:</strong> Privacy preferences, blocked users, and other account settings</li>
+              <li><strong>Report Data:</strong> Information about reports you make or receive regarding user behavior</li>
+            </ul>
+
+            <h4 className="text-lg font-medium mt-6 mb-2">Usage Data</h4>
             <p className="mb-4">
               Usage Data is collected automatically when using the Service. This may include information such as Your Device's Internet Protocol address (e.g., IP address), browser type, browser version, the pages of our Service that You visit, the time and date of Your visit, the time spent on those pages, unique device identifiers and other diagnostic data.
             </p>
@@ -97,6 +117,64 @@ export default function PrivacyPolicy() {
               <li>For business transfers</li>
               <li>For other purposes</li>
             </ul>
+          </section>
+
+          <section>
+            <h2 className="text-2xl font-semibold mb-4">StagMatching Privacy Practices</h2>
+            <p className="mb-4">
+              Our StagMatching service involves additional privacy considerations due to its social nature. We are committed to protecting your privacy while providing a safe and effective matching service.
+            </p>
+            
+            <h3 className="text-xl font-medium mt-6 mb-3">Profile Visibility and Matching</h3>
+            <ul className="list-disc pl-6 space-y-2 mb-4">
+              <li>Your profile is only visible to other users who are actively using the StagMatching service</li>
+              <li>You can control who sees your profile through privacy settings</li>
+              <li>Matching is based on preferences you set, including age range, location, and other criteria</li>
+              <li>You can block or report users at any time</li>
+              <li>Your activity and interactions are monitored to ensure compliance with our terms</li>
+            </ul>
+            
+            <h3 className="text-xl font-medium mt-6 mb-3">Location Information</h3>
+            <p className="mb-4">
+              We may collect and use location information to improve matching accuracy:
+            </p>
+            <ul className="list-disc pl-6 space-y-2 mb-4">
+              <li>Location data is collected only with your explicit consent</li>
+              <li>You can disable location services at any time in your settings</li>
+              <li>Location information is used solely for matching purposes</li>
+              <li>We do not share your precise location with other users; only general proximity information is shown</li>
+              <li>Location data is stored securely and automatically expires after a set period</li>
+            </ul>
+            
+            <h3 className="text-xl font-medium mt-6 mb-3">Messaging and Communication</h3>
+            <ul className="list-disc pl-6 space-y-2 mb-4">
+              <li>Messages are only visible to you and your matched connections</li>
+              <li>All messages are encrypted in transit and at rest</li>
+              <li>We do not monitor the content of private messages unless required for safety or legal reasons</li>
+              <li>You can delete message history, but this may affect the quality of your matches</li>
+              <li>Message metadata (timestamps, read status) is used to improve the service</li>
+            </ul>
+            
+            <h3 className="text-xl font-medium mt-6 mb-3">Data Retention and Deletion</h3>
+            <ul className="list-disc pl-6 space-y-2 mb-4">
+              <li>StagMatching requests automatically expire after 24 hours</li>
+              <li>Inactive matches are archived after 30 days of no activity</li>
+              <li>You can request deletion of your StagMatching data at any time</li>
+              <li>When you delete your account, all StagMatching data is permanently removed</li>
+              <li>Some data may be retained for legal and safety purposes as required by law</li>
+            </ul>
+            
+            <h3 className="text-xl font-medium mt-6 mb-3">Safety and Moderation</h3>
+            <div className="bg-muted/30 p-4 rounded-lg">
+              <p className="mb-3">To maintain a safe environment, we may:</p>
+              <ul className="list-disc pl-6 space-y-1">
+                <li>Review profiles and photos for compliance with our guidelines</li>
+                <li>Monitor for suspicious activity or behavior patterns</li>
+                <li>Investigate reports of inappropriate conduct</li>
+                <li>Share necessary information with law enforcement when required</li>
+                <li>Suspend accounts that violate our terms and policies</li>
+              </ul>
+            </div>
           </section>
 
           <section>

@@ -44,6 +44,7 @@ export default function TermsAndConditions() {
               <h2 className="text-2xl font-semibold mb-4">Table of Contents</h2>
               <ol className="list-decimal pl-6 space-y-2">
                 <li><a href="#services" className="text-primary hover:underline">Our Services</a></li>
+                <li><a href="#stagmatching-service" className="text-primary hover:underline">StagMatching Service</a></li>
                 <li><a href="#ip" className="text-primary hover:underline">Intellectual Property Rights</a></li>
                 <li><a href="#userreps" className="text-primary hover:underline">User Representations</a></li>
                 <li><a href="#userreg" className="text-primary hover:underline">User Registration</a></li>
@@ -70,6 +71,70 @@ export default function TermsAndConditions() {
               <p className="text-foreground/90 mt-4">
                 Accordingly, those persons who choose to access the Services from other locations do so on their own initiative and are solely responsible for compliance with local laws, if and to the extent local laws are applicable.
               </p>
+              
+              <div className="mt-6 p-4 bg-muted/30 rounded-lg">
+                <h3 className="text-lg font-medium mb-2">Our Services Include:</h3>
+                <ul className="list-disc pl-6 space-y-1">
+                  <li>Event management and ticketing platform for clubs</li>
+                  <li>Club discovery and event browsing</li>
+                  <li>Payment processing for event tickets</li>
+                  <li>StagMatching - Companion matching service for events</li>
+                  <li>User profiles and authentication</li>
+                  <li>Notification and messaging services</li>
+                </ul>
+              </div>
+            </div>
+
+            {/* Section 1.1: StagMatching Service */}
+            <div id="stagmatching-service" className="mt-12">
+              <h2 className="text-2xl font-semibold mb-4">1.1 StagMatching Service</h2>
+              <p className="text-foreground/90">
+                StagMatching is a companion matching service that allows users to find and connect with other individuals for attending events together. This service is designed to enhance social experiences and help users find compatible companions for club events and other activities.
+              </p>
+              
+              <h3 className="text-xl font-medium mt-6 mb-3">StagMatching Features</h3>
+              <ul className="list-disc pl-6 space-y-2 mb-4">
+                <li><strong>Companion Requests:</strong> Users can create requests to find companions for specific events or general social activities</li>
+                <li><strong>Smart Matching:</strong> Our system suggests potential matches based on location preferences, event choices, and user settings</li>
+                <li><strong>Messaging:</strong> Matched users can communicate through our secure in-app messaging system</li>
+                <li><strong>Privacy Controls:</strong> Users can control who can see their profile and manage their matching preferences</li>
+                <li><strong>Location Services:</strong> Optional location sharing for better matching based on geographical preferences</li>
+              </ul>
+              
+              <h3 className="text-xl font-medium mt-6 mb-3">StagMatching Terms</h3>
+              <ul className="list-disc pl-6 space-y-2 mb-4">
+                <li>Users must be at least 18 years old to use the StagMatching service</li>
+                <li>Users are responsible for verifying the identity and intentions of their matches</li>
+                <li>All interactions through StagMatching must be respectful and appropriate</li>
+                <li>Users must not share personal contact information outside of the platform until they feel comfortable doing so</li>
+                <li>Stag It is not responsible for the quality of matches or interactions between users</li>
+                <li>Users must report any inappropriate behavior or safety concerns immediately</li>
+                <li>Stag It reserves the right to suspend or terminate user accounts for violating these terms</li>
+              </ul>
+              
+              <h3 className="text-xl font-medium mt-6 mb-3">Safety Guidelines</h3>
+              <div className="bg-muted/30 p-4 rounded-lg">
+                <p className="text-foreground/90 mb-3">For your safety when using StagMatching:</p>
+                <ul className="list-disc pl-6 space-y-1">
+                  <li>Meet in public places for the first time</li>
+                  <li>Inform friends or family about your plans</li>
+                  <li>Trust your instincts and report suspicious behavior</li>
+                  <li>Never share financial information with other users</li>
+                  <li>Use the blocking feature if you feel uncomfortable</li>
+                </ul>
+              </div>
+              
+              <h3 className="text-xl font-medium mt-6 mb-3">Prohibited Activities</h3>
+              <p className="text-foreground/90 mb-3">The following activities are strictly prohibited in the StagMatching service:</p>
+              <ul className="list-disc pl-6 space-y-2">
+                <li>Creating fake profiles or misrepresenting your identity</li>
+                <li>Harassment, bullying, or threatening behavior</li>
+                <li>Solicitation of money or financial information</li>
+                <li>Sharing explicit or inappropriate content</li>
+                <li>Using the service for commercial purposes</li>
+                <li>Discrimination based on race, religion, gender, or other protected characteristics</li>
+                <li>Stalking or obsessive behavior towards other users</li>
+              </ul>
             </div>
 
             {/* Section 2: Intellectual Property Rights */}

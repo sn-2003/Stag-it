@@ -171,6 +171,98 @@ export default function AboutUs() {
           </div>
         </div>
 
+        {/* StagMatching Feature */}
+        <div className="mb-20">
+          <div className="text-center mb-12">
+            <div className="inline-flex items-center gap-2 mb-6 px-4 py-2 bg-gradient-to-r from-purple-600/20 to-pink-600/20 border border-purple-500/30 rounded-full">
+              <Heart className="w-4 h-4 text-purple-400" />
+              <span className="text-sm text-purple-300 font-medium">New Feature</span>
+            </div>
+            <h2 className="text-3xl md:text-4xl font-bold mb-4 bg-gradient-to-r from-purple-200 to-pink-200 bg-clip-text text-transparent">
+              Introducing StagMatching
+            </h2>
+            <p className="text-lg text-gray-400 max-w-3xl mx-auto">
+              Connect with like-minded individuals and find the perfect companion for your events
+            </p>
+          </div>
+          
+          <div className="grid lg:grid-cols-2 gap-8">
+            <div className="bg-black/40 border border-white/10 backdrop-blur-xl rounded-3xl p-8 relative overflow-hidden group hover:border-purple-500/30 transition-all duration-500">
+              <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-purple-600/20 to-pink-600/20 rounded-full filter blur-3xl group-hover:scale-110 transition-transform duration-500" />
+              
+              <div className="relative z-10">
+                <div className="flex items-center gap-3 mb-6">
+                  <div className="w-12 h-12 bg-gradient-to-r from-purple-600 to-pink-600 rounded-xl flex items-center justify-center">
+                    <Users className="w-6 h-6 text-white" />
+                  </div>
+                  <h3 className="text-2xl font-bold text-white">Smart Matching</h3>
+                </div>
+                
+                <div className="space-y-4 text-gray-300">
+                  <p className="leading-relaxed">
+                    Our innovative StagMatching feature helps you find the perfect event companion based on shared interests, location preferences, and event choices. Whether you're looking for someone to attend a club event with or want to expand your social circle, our intelligent matching system connects you with compatible individuals.
+                  </p>
+                  <ul className="space-y-2">
+                    <li className="flex items-center gap-2">
+                      <div className="w-2 h-2 bg-purple-400 rounded-full" />
+                      <span>Location-based matching with preferred clubs and venues</span>
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <div className="w-2 h-2 bg-purple-400 rounded-full" />
+                      <span>Event-specific companion requests</span>
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <div className="w-2 h-2 bg-purple-400 rounded-full" />
+                      <span>Secure in-app messaging and chat</span>
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <div className="w-2 h-2 bg-purple-400 rounded-full" />
+                      <span>Privacy controls and user preferences</span>
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+            
+            <div className="bg-black/40 border border-white/10 backdrop-blur-xl rounded-3xl p-8 relative overflow-hidden group hover:border-pink-500/30 transition-all duration-500">
+              <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-pink-600/20 to-purple-600/20 rounded-full filter blur-3xl group-hover:scale-110 transition-transform duration-500" />
+              
+              <div className="relative z-10">
+                <div className="flex items-center gap-3 mb-6">
+                  <div className="w-12 h-12 bg-gradient-to-r from-pink-600 to-purple-600 rounded-xl flex items-center justify-center">
+                    <Shield className="w-6 h-6 text-white" />
+                  </div>
+                  <h3 className="text-2xl font-bold text-white">Safe & Secure</h3>
+                </div>
+                
+                <div className="space-y-4 text-gray-300">
+                  <p className="leading-relaxed">
+                    Your safety and privacy are our top priorities. StagMatching includes comprehensive privacy settings, user verification, and moderation features to ensure a positive experience for everyone. Control who can see your profile, manage your preferences, and communicate securely within the platform.
+                  </p>
+                  <ul className="space-y-2">
+                    <li className="flex items-center gap-2">
+                      <div className="w-2 h-2 bg-pink-400 rounded-full" />
+                      <span>Advanced privacy controls and profile settings</span>
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <div className="w-2 h-2 bg-pink-400 rounded-full" />
+                      <span>User blocking and reporting features</span>
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <div className="w-2 h-2 bg-pink-400 rounded-full" />
+                      <span>Secure messaging with read receipts</span>
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <div className="w-2 h-2 bg-pink-400 rounded-full" />
+                      <span>Request expiration and automatic cleanup</span>
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
         {/* CTA Section */}
         <div className="text-center relative">
           <div className="absolute inset-0 bg-gradient-to-r from-purple-600/20 to-pink-600/20 rounded-3xl filter blur-3xl" />
