@@ -621,7 +621,7 @@ Booking from Stag-It`;
       <Card className="bg-black/40 border-white/10 backdrop-blur-xl rounded-3xl overflow-hidden mb-8">
         {/* Mobile Layout - Single Column */}
         <div className="md:hidden">
-          <div className="relative aspect-w-2 aspect-h-4 min-h-[28rem]">
+          <div className="relative aspect-w-2 aspect-h-4 min-h-[40rem]">
             {event.imageUrl && (
               <Image
                 src={event.imageUrl}
