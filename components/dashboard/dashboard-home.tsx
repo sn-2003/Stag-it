@@ -656,7 +656,7 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
                     key={event.id}
                     className="group bg-black/40 border-white/10 backdrop-blur-xl rounded-3xl overflow-hidden hover:bg-black/60 transition-all duration-500 hover:scale-105 hover:shadow-2xl hover:shadow-purple-500/25"
                   >
-                    <div className="relative aspect-[2/3] overflow-hidden">
+                    <div className="relative aspect-[3/4] overflow-hidden">
                       {event.imageUrl ? (
                         <Image
                           src={event.imageUrl || "/placeholder.svg"}
