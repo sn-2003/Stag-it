@@ -110,7 +110,7 @@ export default async function ClubDetailsPage({ params }: { params: { id: string
         {/* Hero */}
         <Card className="bg-black/40 border-white/10 backdrop-blur-xl rounded-3xl overflow-hidden">
           <div className="relative h-64 md:h-80">
-            <div className="absolute inset-0 bg-gradient-to-br from-purple-500/20 to-pink-500/20" />
+            <div className="absolute inset-0 bg-gradient-to-br from-purple-300/20 to-pink-300/20" />
             {club.coverImageUrl ? (
               <Image src={club.coverImageUrl} alt={club.name} fill className="object-cover" />
             ) : null}
