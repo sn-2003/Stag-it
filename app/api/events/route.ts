@@ -1,11 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { unstable_cache } from 'next/cache'
 
-export async function GET(request: NextRequest) {
-  try {
-    const { searchParams } = new URL(request.url)
-    const location = searchParams.get('location')
-
+const getCachedEvents = unstable_cache(
+  async (location?: string) => {
     // Fetch all active events that are published and upcoming
     const whereClause = {
       isActive: true,
@@ -46,6 +44,22 @@ export async function GET(request: NextRequest) {
         eventDate: 'asc'
       }
     })
+
+    return events
+  },
+  ['events'],
+  {
+    revalidate: 300, // 5 minutes
+    tags: ['events']
+  }
+)
+
+export async function GET(request: NextRequest) {
+  try {
+    const { searchParams } = new URL(request.url)
+    const location = searchParams.get('location')
+
+    const events = await getCachedEvents(location || undefined)
 
     return NextResponse.json(events)
   } catch (error) {

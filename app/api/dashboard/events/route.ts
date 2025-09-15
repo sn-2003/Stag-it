@@ -2,20 +2,11 @@ import { NextRequest, NextResponse } from "next/server"
 import { getServerSession } from "next-auth/next"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
+import { unstable_cache } from 'next/cache'
 
-export async function GET(request: NextRequest) {
-  try {
-    const session = await getServerSession(authOptions)
-
-    if (!session?.user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
-
-    const { searchParams } = new URL(request.url)
-    const location = searchParams.get('location')
-    const category = searchParams.get('category')
-    const search = searchParams.get('search')
-
+// Cached function to fetch dashboard events with optimized performance
+const getCachedDashboardEvents = unstable_cache(
+  async (location: string | null, category: string | null, search: string | null) => {
     // Build where clause
     const whereClause: any = {
       isActive: true,
@@ -105,15 +96,41 @@ export async function GET(request: NextRequest) {
           }
         }
       },
-      orderBy: {
-        eventDate: 'asc'
-      },
-      take: 50
+      orderBy: [
+        { eventDate: 'asc' },
+        { createdAt: 'desc' }
+      ],
+      take: 50 // Limit results for better performance
     })
+
+    return events
+  },
+  ['dashboard-events'],
+  {
+    revalidate: 300, // Cache for 5 minutes
+    tags: ['events', 'dashboard']
+  }
+)
+
+export async function GET(request: NextRequest) {
+  try {
+    const session = await getServerSession(authOptions)
+
+    if (!session?.user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+
+    const { searchParams } = new URL(request.url)
+    const location = searchParams.get('location')
+    const category = searchParams.get('category')
+    const search = searchParams.get('search')
+
+    // Get cached events data
+    const events = await getCachedDashboardEvents(location, category, search)
 
     return NextResponse.json(events)
   } catch (error) {
-    console.error("Error fetching events:", error)
+    console.error("Error fetching dashboard events:", error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 }

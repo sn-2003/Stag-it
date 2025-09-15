@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useMemo, useCallback } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -30,6 +30,7 @@ import {
 import Image from "next/image"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import ClubCard from "./club-card"
 
 interface Club {
   id: string
@@ -87,8 +88,9 @@ export default function ClubsListing({ clubs, user, searchParams = {}, paginatio
   const [sortBy, setSortBy] = useState<string>("name")
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid")
 
-  const applyFilters = () => {
-    return clubs.filter(club => {
+  // Memoize filtered and sorted clubs to prevent unnecessary recalculations
+  const filteredAndSortedClubs = useMemo(() => {
+    const filtered = clubs.filter(club => {
       // Search filter
       const matchesSearch = !searchQuery || 
         club.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -113,10 +115,9 @@ export default function ClubsListing({ clubs, user, searchParams = {}, paginatio
 
       return matchesSearch && matchesLocation && matchesGenre
     })
-  }
 
-  const sortClubs = (filteredClubs: Club[]) => {
-    return [...filteredClubs].sort((a, b) => {
+    // Sort filtered clubs
+    return [...filtered].sort((a, b) => {
       switch (sortBy) {
         case "events":
           return b._count.events - a._count.events
@@ -129,19 +130,18 @@ export default function ClubsListing({ clubs, user, searchParams = {}, paginatio
           return a.name.localeCompare(b.name)
       }
     })
-  }
+  }, [clubs, searchQuery, selectedLocation, selectedGenres, sortBy])
 
-  const filteredAndSortedClubs = sortClubs(applyFilters())
-
-  const handleSearch = () => {
+  // Memoize handler functions to prevent unnecessary re-renders
+  const handleSearch = useCallback(() => {
     const params = new URLSearchParams()
     if (searchQuery) params.set("search", searchQuery)
     if (selectedLocation) params.set("location", selectedLocation)
     if (selectedGenres.length > 0) params.set("genre", selectedGenres[0])
     router.push(`/clubs?${params.toString()}`)
-  }
+  }, [searchQuery, selectedLocation, selectedGenres, router])
 
-  const handleLocationChange = (location: string) => {
+  const handleLocationChange = useCallback((location: string) => {
     updateLocation(location)
     const params = new URLSearchParams()
     if (searchQuery) params.set("search", searchQuery)
@@ -149,7 +149,30 @@ export default function ClubsListing({ clubs, user, searchParams = {}, paginatio
     params.set("location", location || '')
     if (selectedGenres.length > 0) params.set("genre", selectedGenres[0])
     router.push(`/clubs?${params.toString()}`)
-  }
+  }, [searchQuery, selectedGenres, router, updateLocation])
+
+  const handleGenreToggle = useCallback((genre: string) => {
+    setSelectedGenres(prev => {
+      const newGenres = prev.includes(genre) 
+        ? prev.filter(g => g !== genre)
+        : [...prev, genre]
+      
+      const params = new URLSearchParams()
+      if (searchQuery) params.set("search", searchQuery)
+      if (selectedLocation) params.set("location", selectedLocation)
+      if (newGenres.length > 0) params.set("genre", newGenres[0])
+      router.push(`/clubs?${params.toString()}`)
+      
+      return newGenres
+    })
+  }, [searchQuery, selectedLocation, router])
+
+  const clearFilters = useCallback(() => {
+    setSearchQuery("")
+    setSelectedGenres([])
+    updateLocation("")
+    router.push("/clubs")
+  }, [router, updateLocation])
 
   const clearAllFilters = () => {
     setSearchQuery("")
@@ -349,120 +372,11 @@ export default function ClubsListing({ clubs, user, searchParams = {}, paginatio
             : "space-y-4"
           }>
             {filteredAndSortedClubs.map((club) => (
-              <Card
+              <ClubCard
                 key={club.id}
-                className={`group bg-black/40 border-white/10 backdrop-blur-xl rounded-3xl overflow-hidden hover:bg-black/60 transition-all duration-500 hover:scale-105 hover:shadow-2xl hover:shadow-purple-500/25 ${
-                  viewMode === "list" ? "flex flex-row" : ""
-                }`}
-              >
-                <div className={`relative bg-gradient-to-br from-purple-500/20 to-pink-500/20 overflow-hidden ${
-                  viewMode === "list" ? "w-48 h-32" : "h-48"
-                }`}>
-                  {club.coverImageUrl ? (
-                    <Image
-                      src={club.coverImageUrl}
-                      alt={club.name}
-                      fill
-                      className="object-cover group-hover:scale-110 transition-transform duration-700"
-                    />
-                  ) : (
-                    <div className="flex items-center justify-center h-full">
-                      <Users className="w-16 h-16 text-purple-400/50" />
-                    </div>
-                  )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
-                  
-                  {club.isVerified && (
-                    <div className="absolute top-4 right-4">
-                      <div className="bg-green-500 rounded-full p-2 shadow-lg">
-                        <Star className="w-4 h-4 text-white" />
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="absolute bottom-4 left-4 flex items-center gap-2">
-                    {club.logoUrl ? (
-                      <Image
-                        src={club.logoUrl}
-                        alt={club.name}
-                        width={32}
-                        height={32}
-                        className="rounded-full border-2 border-white/20"
-                      />
-                    ) : (
-                      <div className="w-8 h-8 rounded-full bg-purple-500/20 border-2 border-white/20 flex items-center justify-center">
-                        <Star className="w-4 h-4 text-white" />
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <CardContent className="p-6 flex-1">
-                  <h3 className={`font-semibold text-white mb-2 group-hover:text-purple-300 transition-colors duration-300 line-clamp-2 ${
-                    viewMode === "list" ? "text-lg" : "text-xl"
-                  }`}>
-                    {club.name}
-                  </h3>
-
-                  <div className="flex items-center gap-2 text-gray-400 mb-3">
-                    <MapPin className="w-4 h-4 flex-shrink-0" />
-                    <span className="truncate text-sm">{club.location}</span>
-                  </div>
-
-                  {club.description && (
-                    <p className="text-gray-400 text-sm mb-3 line-clamp-2">
-                      {club.description}
-                    </p>
-                  )}
-
-                  {club.musicGenres && club.musicGenres.length > 0 && (
-                    <div className="flex flex-wrap gap-1 mb-4">
-                      {club.musicGenres.slice(0, 3).map((genre) => (
-                        <Badge
-                          key={genre}
-                          variant="secondary"
-                          className="bg-purple-600/20 text-purple-300 border-purple-500/30 rounded-full text-xs"
-                        >
-                          {genre}
-                        </Badge>
-                      ))}
-                      {club.musicGenres.length > 3 && (
-                        <Badge
-                          variant="secondary"
-                          className="bg-gray-600/20 text-gray-400 border-gray-500/30 rounded-full text-xs"
-                        >
-                          +{club.musicGenres.length - 3}
-                        </Badge>
-                      )}
-                    </div>
-                  )}
-
-                  <div className="flex items-center justify-between text-sm text-gray-400 mb-4">
-                    <div className="flex items-center gap-1">
-                      <Calendar className="w-4 h-4" />
-                      <span>{club._count.events} upcoming events</span>
-                    </div>
-                    {club.capacity && (
-                      <div className="flex items-center gap-1">
-                        <Users className="w-4 h-4" />
-                        <span>{club.capacity} capacity</span>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="flex gap-2">
-                    <Link href={`/club/${club.id}`} className="flex-1">
-                      <Button
-                        variant="outline"
-                        className="w-full border-purple-500/50 text-purple-400 hover:bg-purple-500/10 hover:border-purple-400 bg-transparent rounded-xl py-2 transition-all duration-300 hover:scale-105"
-                      >
-                        <Eye className="w-4 h-4 mr-2" />
-                        View Club
-                      </Button>
-                    </Link>
-                  </div>
-                </CardContent>
-              </Card>
+                club={club}
+                viewMode={viewMode}
+              />
             ))}
           </div>
         )}

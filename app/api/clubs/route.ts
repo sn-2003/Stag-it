@@ -1,11 +1,9 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
+import { unstable_cache } from "next/cache"
 
-export async function GET(request: NextRequest) {
-  try {
-    const { searchParams } = new URL(request.url)
-    const location = searchParams.get('location')
-
+const getCachedClubs = unstable_cache(
+  async (location?: string) => {
     const whereClause = location ? {
       location: {
         contains: location,
@@ -24,6 +22,22 @@ export async function GET(request: NextRequest) {
         name: 'asc'
       }
     })
+
+    return clubs
+  },
+  ['clubs'],
+  {
+    revalidate: 300, // 5 minutes
+    tags: ['clubs']
+  }
+)
+
+export async function GET(request: NextRequest) {
+  try {
+    const { searchParams } = new URL(request.url)
+    const location = searchParams.get('location')
+
+    const clubs = await getCachedClubs(location || undefined)
 
     return NextResponse.json(clubs)
   } catch (error) {

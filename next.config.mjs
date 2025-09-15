@@ -31,10 +31,8 @@ const nextConfig = {
   },
   // Enable compression
   compress: true,
-  // Enable SWC minification
-  swcMinify: true,
   // Skip auth check during build
-  webpack: (config, { isServer }) => {
+  webpack: (config, { isServer, dev }) => {
     if (!isServer) {
       config.resolve.fallback = {
         ...config.resolve.fallback,
@@ -45,6 +43,21 @@ const nextConfig = {
         child_process: false,
       };
     }
+    
+    // Bundle analysis - only in development or when explicitly enabled
+    if (process.env.ANALYZE === 'true' && !dev) {
+      try {
+        const { BundleAnalyzerPlugin } = require('@next/bundle-analyzer');
+        config.plugins.push(
+          new BundleAnalyzerPlugin({
+            enabled: true,
+          })
+        );
+      } catch (error) {
+        console.warn('Bundle analyzer not available:', error.message);
+      }
+    }
+    
     return config;
   },
 }
