@@ -533,7 +533,7 @@ export default function EventsListing({
           </Card>
         ) : (
           <div className={viewMode === "grid" 
-            ? "grid md:grid-cols-2 lg:grid-cols-3 gap-6" 
+            ? "grid md:grid-cols-3 lg:grid-cols-4 gap-6" 
             : "space-y-4"
           }>
             {filteredAndSortedEvents.map((event) => (
@@ -556,14 +556,14 @@ export default function EventsListing({
                   </div>
                 )}
                 <div className={`relative bg-gradient-to-br from-purple-500/20 to-pink-500/20 overflow-hidden ${
-                  viewMode === "list" ? "w-48 h-32" : "h-48"
+                  viewMode === "list" ? "w-32 aspect-[2/3]" : "aspect-[2/3]"
                 }`}>
                   {event.imageUrl ? (
                     <Image
                       src={event.imageUrl || "/placeholder.svg"}
                       alt={event.title}
                       fill
-                      className="object-cover group-hover:scale-110 transition-transform duration-700"
+                      className="object-cover group-hover:scale-105 transition-transform duration-700"
                     />
                   ) : (
                     <div className="flex items-center justify-center h-full">
@@ -688,7 +688,7 @@ export default function EventsListing({
                   </div>
                 </div>
 
-                <CardContent className="p-6 flex-1">
+                <CardContent className="p-4 flex-1">
                   <h3 className={`font-semibold text-white mb-2 group-hover:text-purple-300 transition-colors duration-300 line-clamp-2 ${
                     viewMode === "list" ? "text-lg" : "text-xl"
                   }`}>
@@ -696,30 +696,6 @@ export default function EventsListing({
                   </h3>
 
                   <p className="text-gray-400 text-sm mb-4 line-clamp-2">{event.description}</p>
-
-                  <div className={`space-y-2 mb-4 ${viewMode === "list" ? "grid grid-cols-2 gap-2" : ""}`}>
-                    <div className="flex items-center gap-2 text-sm text-gray-400">
-                      <Calendar className="w-4 h-4" />
-                      <span>{new Date(event.eventDate).toLocaleDateString()}</span>
-                    </div>
-                    <div className="flex items-center gap-2 text-sm text-gray-400">
-                      <Clock className="w-4 h-4" />
-                      <span>
-                        {typeof event.startTime === 'string' ? event.startTime : event.startTime.toLocaleTimeString()}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2 text-sm text-gray-400">
-                      <MapPin className="w-4 h-4" />
-                      <span className="truncate">{event.club.location}</span>
-                    </div>
-                    {event.musicGenre && (
-                      <div className="flex items-center gap-2 text-sm text-gray-400">
-                        <Music className="w-4 h-4" />
-                        <span>{event.musicGenre}</span>
-                      </div>
-                    )}
-                    
-                  </div>
 
                   <div className="flex gap-2">
                     <Link href={`/events/${event.id}`} className="flex-1">

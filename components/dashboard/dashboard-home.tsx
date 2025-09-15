@@ -656,13 +656,13 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
                     key={event.id}
                     className="group bg-black/40 border-white/10 backdrop-blur-xl rounded-3xl overflow-hidden hover:bg-black/60 transition-all duration-500 hover:scale-105 hover:shadow-2xl hover:shadow-purple-500/25"
                   >
-                    <div className="relative h-64 overflow-hidden">
+                    <div className="relative aspect-[2/3] overflow-hidden">
                       {event.imageUrl ? (
                         <Image
                           src={event.imageUrl || "/placeholder.svg"}
                           alt={event.title}
                           fill
-                          className="object-cover group-hover:scale-110 transition-transform duration-700"
+                          className="object-cover group-hover:scale-105 transition-transform duration-700"
                         />
                       ) : (
                         <div className="flex items-center justify-center h-full bg-gradient-to-br from-purple-600/30 to-pink-600/30">
@@ -698,58 +698,11 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
                         <span className="text-white font-medium">{event.club.name}</span>
                       </div>
                     </div>
-                    <CardContent className="p-6">
+                    <CardContent className="p-4">
                       <h3 className="text-xl font-bold text-white mb-3 group-hover:text-purple-300 transition-colors duration-300">
                         {event.title}
                       </h3>
-                      <div className="space-y-2 mb-4">
-                        <div className="flex items-center gap-2 text-gray-400">
-                          <Calendar className="w-4 h-4" />
-                          <span>{new Date(event.eventDate).toLocaleDateString()}</span>
-                        </div>
-                        <div className="flex items-center gap-2 text-gray-400">
-                          <Clock className="w-4 h-4" />
-                          <span>{event.startTime}</span>
-                        </div>
-                        <div className="flex items-center gap-2 text-gray-400">
-                          <MapPinIcon className="w-4 h-4" />
-                          <span className="truncate">{event.location || event.club.location}</span>
-                        </div>
-                        {event.categories && event.categories.length > 0 && (
-                          <div className="flex flex-wrap gap-2 pt-1">
-                            {event.categories.map((category) => (
-                              <Badge 
-                                key={category.id}
-                                variant="outline"
-                                className="text-xs bg-purple-500/10 text-purple-300 border-purple-500/30 hover:bg-purple-500/20"
-                              >
-                                {category.name}
-                              </Badge>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                      {event.club.musicGenres && event.club.musicGenres.length > 0 && (
-                        <div className="flex flex-wrap gap-2 mb-4">
-                          {event.club.musicGenres.slice(0, 2).map((genre) => (
-                            <Badge
-                              key={genre}
-                              variant="secondary"
-                              className="bg-purple-600/20 text-purple-300 border-purple-500/30 rounded-full text-xs"
-                            >
-                              {genre}
-                            </Badge>
-                          ))}
-                          {event.club.musicGenres.length > 2 && (
-                            <Badge
-                              variant="secondary"
-                              className="bg-gray-600/20 text-gray-400 border-gray-500/30 rounded-full text-xs"
-                            >
-                              +{event.club.musicGenres.length - 2}
-                            </Badge>
-                          )}
-                        </div>
-                      )}
+                      <p className="text-gray-400 text-sm mb-4 line-clamp-2">{event.description}</p>
                       <Link href={`/events/${event.id}`}>
                         <Button className="w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white rounded-xl py-3 font-medium transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-purple-500/25">
                           <Ticket className="w-4 h-4 mr-2" />

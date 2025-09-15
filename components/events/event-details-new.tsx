@@ -388,7 +388,7 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
 ${ticketDetails}
 
 *Subtotal:* ₹${registrationData.subtotalAmount}
-*Platform Fee (3%):* ₹${registrationData.platformFee}
+*Payment Charge (3%):* ₹${registrationData.platformFee}
 *Total Amount:* ₹${registrationData.totalAmount}
 
 *Attendee Information:*
@@ -619,60 +619,150 @@ Booking from Stag-It`;
 
       {/* Event Header */}
       <Card className="bg-black/40 border-white/10 backdrop-blur-xl rounded-3xl overflow-hidden mb-8">
-        <div className="relative h-64 md:h-80">
-          {event.imageUrl && (
-            <Image
-              src={event.imageUrl}
-              alt={event.title}
-              fill
-              className="object-cover"
-            />
-          )}
-          
-          {/* Event Info Overlay */}
-          <div className="absolute bottom-0 left-0 right-0 p-6 bg-gradient-to-t from-black/90 to-transparent">
-            {event.club && (
-              <div className="flex items-center gap-2 mb-2">
-                {event.club.logoUrl && (
-                  <Image
-                    src={event.club.logoUrl}
-                    alt={event.club.name}
-                    width={32}
-                    height={32}
-                    className="w-8 h-8 rounded-full object-cover"
-                  />
-                )}
-                <span className="text-white font-medium">{event.club.name}</span>
-                {event.club.isVerified && <Star className="w-4 h-4 text-yellow-400" />}
-              </div>
+        {/* Mobile Layout - Single Column */}
+        <div className="md:hidden">
+          <div className="relative aspect-w-2 aspect-h-4 min-h-[28rem]">
+            {event.imageUrl && (
+              <Image
+                src={event.imageUrl}
+                alt={event.title}
+                fill
+                className="object-cover"
+              />
             )}
-            <h1 className="text-3xl md:text-4xl font-bold text-white mb-2">{event.title}</h1>
-            <div className="flex flex-wrap items-center gap-4 text-gray-300">
-              <div className="flex items-center gap-2">
-                <Calendar className="w-4 h-4" />
-                <span>{formatDate(event.eventDate)}</span>
+            
+            {/* Event Info Overlay */}
+            <div className="absolute bottom-0 left-0 right-0 p-6 bg-gradient-to-t from-black/90 to-transparent">
+              {event.club && (
+                <div className="flex items-center gap-2 mb-2">
+                  {event.club.logoUrl && (
+                    <Image
+                      src={event.club.logoUrl}
+                      alt={event.club.name}
+                      width={32}
+                      height={32}
+                      className="w-8 h-8 rounded-full object-cover"
+                    />
+                  )}
+                  <span className="text-white font-medium">{event.club.name}</span>
+                  {event.club.isVerified && <Star className="w-4 h-4 text-yellow-400" />}
+                </div>
+              )}
+              <h1 className="text-3xl font-bold text-white mb-2">{event.title}</h1>
+              <div className="flex flex-wrap items-center gap-4 text-gray-300">
+                <div className="flex items-center gap-2">
+                  <Calendar className="w-4 h-4" />
+                  <span>{formatDate(event.eventDate)}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Clock className="w-4 h-4" />
+                  <span>{formatTime(event.startTime)}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-green-400 font-semibold">
+                    {event.ticketTypes && event.ticketTypes.length > 0 
+                      ? `From ₹${Math.min(...event.ticketTypes.map(tt => tt.price))}`
+                      : `₹${event.ticketPrice}`
+                    }
+                  </span>
+                </div>
               </div>
-              <div className="flex items-center gap-2">
-                <Clock className="w-4 h-4" />
-                <span>{formatTime(event.startTime)}</span>
-              </div>
-              <div className="flex items-center gap-2">
+            </div>
+          </div>
+        </div>
+        
+        {/* Desktop Layout - Two Columns */}
+        <div className="hidden md:block">
+          <div className="grid md:grid-cols-2 gap-8 lg:gap-12 p-8">
+            {/* Left Column - Image */}
+            <div className="relative aspect-w-2 aspect-h-3 min-h-[32rem]">
+              {event.imageUrl && (
+                <Image
+                  src={event.imageUrl}
+                  alt={event.title}
+                  fill
+                  className="object-cover rounded-2xl"
+                />
+              )}
+            </div>
+            
+            {/* Right Column - Event Info */}
+            <div className="flex flex-col justify-center space-y-6">
+              {event.club && (
+                <div className="flex items-center gap-3">
+                  {event.club.logoUrl && (
+                    <Image
+                      src={event.club.logoUrl}
+                      alt={event.club.name}
+                      width={40}
+                      height={40}
+                      className="w-10 h-10 rounded-full object-cover"
+                    />
+                  )}
+                  <div>
+                    <span className="text-white font-medium text-lg">{event.club.name}</span>
+                    {event.club.isVerified && <Star className="w-4 h-4 text-yellow-400 inline ml-2" />}
+                  </div>
+                </div>
+              )}
+              
+              <h1 className="text-3xl lg:text-4x4 font-bold text-white">{event.title}</h1>
+              
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="flex items-center gap-3">
+                  <div className="p-3 bg-purple-500/10 rounded-xl">
+                    <Calendar className="w-6 h-6 text-purple-400" />
+                  </div>
+                  <div>
+                    <p className="text-sm text-gray-400">Date</p>
+                    <p className="text-white font-medium text-lg">{formatDate(event.eventDate)}</p>
+                  </div>
+                </div>
                 
-                <span className="text-green-400 font-semibold">
-                  {event.ticketTypes && event.ticketTypes.length > 0 
-                    ? `From ₹${Math.min(...event.ticketTypes.map(tt => tt.price))}`
-                    : `₹${event.ticketPrice}`
-                  }
-                </span>
+                <div className="flex items-center gap-3">
+                  <div className="p-3 bg-purple-500/10 rounded-xl">
+                    <Clock className="w-6 h-6 text-purple-400" />
+                  </div>
+                  <div>
+                    <p className="text-sm text-gray-400">Time</p>
+                    <p className="text-white font-medium text-lg">{formatTime(event.startTime)}</p>
+                  </div>
+                </div>
+                
+                <div className="flex items-center gap-3">
+                  <div className="p-3 bg-purple-500/10 rounded-xl">
+                    <MapPin className="w-6 h-6 text-purple-400" />
+                  </div>
+                  <div>
+                    <p className="text-sm text-gray-400">Venue</p>
+                    <p className="text-white font-medium text-lg">{event.club?.name || 'Venue not specified'}</p>
+                    <p className="text-sm text-gray-400">{event.club?.location || ''}</p>
+                  </div>
+                </div>
+                
+                <div className="flex items-center gap-3">
+                  <div className="p-3 bg-purple-500/10 rounded-xl">
+                    <DollarSign className="w-6 h-6 text-purple-400" />
+                  </div>
+                  <div>
+                    <p className="text-sm text-gray-400">Price</p>
+                    <p className="text-green-400 font-bold text-xl">
+                      {event.ticketTypes && event.ticketTypes.length > 0 
+                        ? `From ₹${Math.min(...event.ticketTypes.map(tt => tt.price))}`
+                        : `₹${event.ticketPrice}`
+                      }
+                    </p>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
         </div>
 
         <CardContent className="p-6">
-          <div className="grid md:grid-cols-3 gap-8">
+          <div className="grid md:grid-cols-3 gap-8 lg:gap-12">
             {/* Main Content */}
-            <div className="md:col-span-2 space-y-8">
+            <div className="md:col-span-2 space-y-8 lg:space-y-10">
               {/* Description */}
               <div className="space-y-4">
                 <h2 className="text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-400">About This Event</h2>
@@ -766,7 +856,7 @@ Booking from Stag-It`;
             </div>
 
             {/* Sidebar - Ticket Info */}
-            <div className="space-y-6 sticky top-24">
+            <div className="space-y-6 lg:space-y-8 sticky top-24">
               <Card className="bg-black/40 border-white/10 backdrop-blur-xl rounded-2xl">
                 <CardHeader>
                   <CardTitle className="text-white flex items-center gap-2">
