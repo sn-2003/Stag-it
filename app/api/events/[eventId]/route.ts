@@ -51,10 +51,121 @@ export async function PUT(
       updateData.whatsappNumber = null;
     }
 
+    // Handle ticket types
+    if (data.ticketTypes && Array.isArray(data.ticketTypes)) {
+      console.log('DEBUG: Processing ticket types for event:', eventId);
+      console.log('DEBUG: Incoming ticket types:', JSON.stringify(data.ticketTypes, null, 2));
+      
+      // Get existing ticket types
+      const existingTicketTypes = await prisma.ticketType.findMany({
+        where: { eventId }
+      });
+      
+      console.log('DEBUG: Existing ticket types:', JSON.stringify(existingTicketTypes, null, 2));
+
+      // Process ticket types
+      const incomingTicketTypeIds = data.ticketTypes
+        .filter((tt: any) => tt.id)
+        .map((tt: any) => tt.id);
+      
+      const existingTicketTypeIds = existingTicketTypes.map((tt: any) => tt.id);
+      
+      console.log('DEBUG: Incoming ticket type IDs:', incomingTicketTypeIds);
+      console.log('DEBUG: Existing ticket type IDs:', existingTicketTypeIds);
+      
+      // Delete ticket types that are not in the incoming data
+      const ticketTypesToDelete = existingTicketTypeIds.filter(
+        id => !incomingTicketTypeIds.includes(id)
+      );
+      
+      console.log('DEBUG: Ticket types to delete:', ticketTypesToDelete);
+      
+      if (ticketTypesToDelete.length > 0) {
+        // Check which ticket types have associated payment items
+        const ticketTypesWithPayments = await prisma.paymentItem.findMany({
+          where: {
+            ticketTypeId: {
+              in: ticketTypesToDelete
+            }
+          },
+          select: {
+            ticketTypeId: true
+          }
+        });
+        
+        console.log('DEBUG: Ticket types with payments:', ticketTypesWithPayments);
+        
+        const ticketTypeIdsWithPayments = new Set(
+          ticketTypesWithPayments.map(item => item.ticketTypeId)
+        );
+        
+        // Only delete ticket types that don't have associated payments
+        const safeToDeleteIds = ticketTypesToDelete.filter(
+          id => !ticketTypeIdsWithPayments.has(id)
+        );
+        
+        console.log('DEBUG: Safe to delete IDs:', safeToDeleteIds);
+        
+        if (safeToDeleteIds.length > 0) {
+          const deleteResult = await prisma.ticketType.deleteMany({
+            where: {
+              id: {
+                in: safeToDeleteIds
+              }
+            }
+          });
+          console.log('DEBUG: Deleted ticket types count:', deleteResult.count);
+        } else {
+          console.log('DEBUG: No ticket types safe to delete');
+        }
+        
+        // Log warning for ticket types that couldn't be deleted due to payments
+        const undeletableIds = ticketTypesToDelete.filter(
+          id => ticketTypeIdsWithPayments.has(id)
+        );
+        
+        if (undeletableIds.length > 0) {
+          console.warn(`Cannot delete ticket types with associated payments: ${undeletableIds.join(', ')}`);
+        } else {
+          console.log('DEBUG: No ticket types blocked by payments');
+        }
+      }
+      
+      // Update or create ticket types
+      for (const ticketType of data.ticketTypes) {
+        if (ticketType.id) {
+          // Update existing ticket type
+          await prisma.ticketType.update({
+            where: { id: ticketType.id },
+            data: {
+              name: ticketType.name,
+              description: ticketType.description,
+              price: ticketType.price,
+              maxQuantity: ticketType.maxQuantity
+            }
+          });
+        } else {
+          // Create new ticket type
+          await prisma.ticketType.create({
+            data: {
+              eventId,
+              name: ticketType.name,
+              description: ticketType.description,
+              price: ticketType.price,
+              maxQuantity: ticketType.maxQuantity
+            }
+          });
+        }
+      }
+    }
+
     // Update the event
     const updatedEvent = await prisma.event.update({
       where: { id: eventId },
       data: updateData,
+      include: {
+        ticketTypes: true
+      }
     });
 
     return NextResponse.json(updatedEvent);

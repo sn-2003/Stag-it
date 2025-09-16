@@ -137,6 +137,7 @@ interface Event {
   ageRestriction: number;
   imageUrl?: string | null;
   status?: string;
+  isActive?: boolean;
   dressCode?: string | null;
   musicGenre?: string | null;
   paymentMethod?: 'PHONEPE' | 'WHATSAPP';
@@ -174,9 +175,14 @@ interface EventDetailsProps {
 
 export default function EventDetails({ event: initialEvent, existingTicket, userProfile: initialUserProfile }: EventDetailsProps) {
   const [event, setEvent] = useState<Event>(initialEvent as Event);
+  const [userProfile, setUserProfile] = useState(initialUserProfile);
   const [isEditing, setIsEditing] = useState(false);
   const [showRegistration, setShowRegistration] = useState(false);
-  const [selectedTicketTypeId, setSelectedTicketTypeId] = useState<string>('');
+  const [selectedTicketTypeId, setSelectedTicketTypeId] = useState<string | null>(null);
+  
+  // Filter active ticket types
+  const activeTicketTypes = event.ticketTypes?.filter(tt => tt.isActive !== false) || [];
+  const isEventActive = event.isActive !== false;
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
   const [paymentError, setPaymentError] = useState<string | null>(null);
@@ -185,12 +191,11 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
   const router = useRouter()
   
   // Format user profile to match EventRegistration component's expected shape
-  const userProfile = initialUserProfile ? {
+  const formattedUserProfile = initialUserProfile ? {
     id: initialUserProfile.id,
-    name: initialUserProfile.name || '',
     full_name: initialUserProfile.name || '',
-    email: initialUserProfile.email || '',
-    phone: initialUserProfile.phone || '',
+    email: initialUserProfile.email || null,
+    phone: initialUserProfile.phone || null,
     dateOfBirth: initialUserProfile.dateOfBirth || null
   } : null;
 
@@ -218,7 +223,7 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
 
 
   const handleBuyClick = (ticketTypeId: string) => {
-    if (!userProfile) {
+    if (!formattedUserProfile) {
       toast.error('You must be logged in to purchase a ticket.');
       router.push('/auth/login?callbackUrl=' + encodeURIComponent(window.location.href));
       return;
@@ -231,7 +236,7 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
   const handleRegistrationComplete = async (formData: any) => {
     try {
       setShowRegistration(false);
-      if (!userProfile) {
+      if (!formattedUserProfile) {
         throw new Error('User not authenticated');
       }
 
@@ -243,11 +248,12 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
       // Calculate total amount for all ticket types
       let subtotalAmount = 0;
       for (const ticket of formData.tickets) {
-        const ticketType = event.ticketTypes?.find(t => t.id === ticket.ticketTypeId);
-        if (ticketType) {
-          const price = typeof ticketType.price === 'number' ? ticketType.price : Number(ticketType.price);
-          subtotalAmount += price * ticket.quantity;
+        const ticketType = activeTicketTypes.find(t => t.id === ticket.ticketTypeId);
+        if (!ticketType) {
+          throw new Error(`Ticket type ${ticket.ticketTypeId} is not available for purchase`);
         }
+        const price = typeof ticketType.price === 'number' ? ticketType.price : Number(ticketType.price);
+        subtotalAmount += price * ticket.quantity;
       }
       
       // Calculate platform fee (3%)
@@ -288,7 +294,7 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
   };
 
   const processPayment = async (registrationData: any) => {
-    if (!userProfile) {
+    if (!formattedUserProfile) {
       throw new Error('User not authenticated');
     }
 
@@ -299,10 +305,10 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
       // Validate all ticket types
       const validatedTickets = [];
       for (const ticket of registrationData.tickets) {
-        const ticketType = event.ticketTypes?.find(t => t.id === ticket.ticketTypeId);
+        const ticketType = activeTicketTypes.find(t => t.id === ticket.ticketTypeId);
         if (!ticketType) {
-          console.error('Ticket type not found:', ticket.ticketTypeId);
-          throw new Error(`Ticket type ${ticket.ticketTypeId} not found`);
+          console.error('Ticket type not found or inactive:', ticket.ticketTypeId);
+          throw new Error(`Ticket type ${ticket.ticketTypeId} is not available for purchase`);
         }
         validatedTickets.push({ ...ticket, ticketType });
       }
@@ -378,7 +384,7 @@ export default function EventDetails({ event: initialEvent, existingTicket, user
         
         // Build detailed message with ticket and payment information
         const ticketDetails = registrationData.tickets.map((ticket: any) => {
-          const ticketType = event.ticketTypes?.find(tt => tt.id === ticket.ticketTypeId);
+          const ticketType = activeTicketTypes.find(tt => tt.id === ticket.ticketTypeId && tt.isActive);
           return `• ${ticket.quantity}x ${ticketType?.name || 'Ticket'}: ₹${ticketType?.price || 0} x ${ticket.quantity} = ₹${(ticketType?.price || 0) * ticket.quantity}`;
         }).join('\n');
         
@@ -660,8 +666,8 @@ Booking from Stag-It`;
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-green-400 font-semibold">
-                    {event.ticketTypes && event.ticketTypes.length > 0 
-                      ? `From ₹${Math.min(...event.ticketTypes.map(tt => tt.price))}`
+                    {activeTicketTypes.length > 0 
+                      ? `From ₹${Math.min(...activeTicketTypes.map(tt => tt.price))}`
                       : `₹${event.ticketPrice}`
                     }
                   </span>
@@ -747,8 +753,8 @@ Booking from Stag-It`;
                   <div>
                     <p className="text-sm text-gray-400">Price</p>
                     <p className="text-green-400 font-bold text-xl">
-                      {event.ticketTypes && event.ticketTypes.length > 0 
-                        ? `From ₹${Math.min(...event.ticketTypes.map(tt => tt.price))}`
+                      {activeTicketTypes.length > 0 
+                        ? `From ₹${Math.min(...activeTicketTypes.map(tt => tt.price))}`
                         : `₹${event.ticketPrice}`
                       }
                     </p>
@@ -865,10 +871,17 @@ Booking from Stag-It`;
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  {event.ticketTypes && event.ticketTypes.length > 0 ? (
+                  {!isEventActive ? (
+                    <div className="text-center py-4">
+                      <Badge className="w-full justify-center bg-red-500/20 text-red-400 border-red-500/30 py-2">
+                        Bookings are closed
+                      </Badge>
+                      <p className="text-gray-400 text-sm mt-2">This event is not currently accepting registrations</p>
+                    </div>
+                  ) : activeTicketTypes.length > 0 ? (
                     <div className="space-y-3">
                       <h4 className="text-white font-medium">Ticket Types</h4>
-                      {event.ticketTypes.map((ticketType) => (
+                      {activeTicketTypes.map((ticketType) => (
                         <div key={ticketType.id} className="p-3 bg-white/5 rounded-lg flex flex-col justify-between">
                           <div>
                             <div className="flex justify-between items-start">
@@ -887,15 +900,21 @@ Booking from Stag-It`;
                             )}
                           </div>
                           <div className="mt-3">
-  {ticketType.maxQuantity && ticketType.soldCount >= ticketType.maxQuantity && (
-    <Button disabled className="w-full bg-gray-600 cursor-not-allowed">
-      Sold Out
-    </Button>
-  )}
-</div>
-
+                            {ticketType.maxQuantity && ticketType.soldCount >= ticketType.maxQuantity && (
+                              <Button disabled className="w-full bg-gray-600 cursor-not-allowed">
+                                Sold Out
+                              </Button>
+                            )}
+                          </div>
                         </div>
                       ))}
+                    </div>
+                  ) : event.ticketTypes && event.ticketTypes.length > 0 ? (
+                    <div className="text-center py-4">
+                      <Badge className="w-full justify-center bg-red-500/20 text-red-400 border-red-500/30 py-2">
+                        No tickets available
+                      </Badge>
+                      <p className="text-gray-400 text-sm mt-2">All ticket types are currently paused</p>
                     </div>
                   ) : (
                     <div className="text-center py-4">
@@ -928,11 +947,12 @@ Booking from Stag-It`;
                       )}
                       {session?.user ? (
                         <Button
-                          onClick={() => handleBuyClick(event.ticketTypes?.[0]?.id as string)}
-                          className="w-full bg-gradient-to-r from-purple-500 to-pink-600 hover:from-purple-600 hover:to-pink-700 text-white transition-all duration-300 transform hover:scale-105"
+                          onClick={() => handleBuyClick(activeTicketTypes[0]?.id as string)}
+                          disabled={!isEventActive || activeTicketTypes.length === 0}
+                          className={`w-full transition-all duration-300 transform hover:scale-105 ${isEventActive && activeTicketTypes.length > 0 ? 'bg-gradient-to-r from-purple-500 to-pink-600 hover:from-purple-600 hover:to-pink-700 text-white' : 'bg-gray-600 cursor-not-allowed'}`}
                         >
                           <Ticket className="w-4 h-4 mr-2" />
-                          Buy Ticket
+                          {!isEventActive ? 'Booking Closed' : activeTicketTypes.length === 0 ? 'No Tickets Available' : 'Buy Ticket'}
                         </Button>
                       ) : (
                         <Link href="/auth/login" className="block">
@@ -1082,7 +1102,7 @@ Booking from Stag-It`;
         src="https://mercury-uat.phonepe.com/web/bundle/checkout.js"
       />
       
-{showRegistration && selectedTicketTypeId && userProfile && (
+{showRegistration && selectedTicketTypeId && formattedUserProfile && (
         <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
           <div className="bg-gray-900 rounded-2xl p-6 w-full max-w-md">
             <div className="flex justify-between items-center mb-4">
@@ -1097,7 +1117,7 @@ Booking from Stag-It`;
             
             <EventRegistration
               event={event}
-              userProfile={userProfile}
+              userProfile={formattedUserProfile}
               onClose={() => setShowRegistration(false)}
               onSubmit={handleRegistrationComplete}
             />

@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -11,13 +11,38 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { FileUpload } from "@/components/ui/file-upload"
-import { Plus, Trash2 } from "lucide-react"
+import { Plus, Trash2, Pause, Play } from "lucide-react"
 
 interface CreateEventModalProps {
   isOpen: boolean
   onClose: () => void
   clubId: string
   onEventCreated: () => void
+  event?: Event | null
+}
+
+interface Event {
+  id: string
+  title: string
+  description: string
+  eventDate: string
+  startTime: string
+  maxCapacity: number
+  categories: string[]
+  status: string
+  imageUrl?: string
+  isActive?: boolean
+  ticketTypes?: Array<{
+    id: string
+    name: string
+    description: string
+    price: number
+    maxQuantity?: number
+    soldCount: number
+    isActive?: boolean
+  }>
+  paymentMethod?: string
+  whatsappNumber?: string
 }
 
 interface TicketType {
@@ -25,6 +50,7 @@ interface TicketType {
   description: string
   price: string
   maxQuantity: string
+  isActive?: boolean
 }
 const EVENT_CATEGORIES = [
   "Party",
@@ -37,7 +63,7 @@ const EVENT_CATEGORIES = [
   "Dance Night",
 ]
 
-export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: CreateEventModalProps) {
+export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated, event }: CreateEventModalProps) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
   const [eventImageUrl, setEventImageUrl] = useState<string>("")
@@ -57,6 +83,53 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: Cr
     { name: "Stag", description: "Single entry", price: "", maxQuantity: "" },
     { name: "Couple", description: "Entry for two", price: "", maxQuantity: "" },
   ])
+  
+  const isEditing = !!event
+
+  // Populate form when editing an existing event
+  useEffect(() => {
+    if (event && isOpen) {
+      setFormData({
+        title: event.title || "",
+        description: event.description || "",
+        date: event.eventDate ? new Date(event.eventDate).toISOString().split('T')[0] : "",
+        time: event.startTime || "",
+        capacity: event.maxCapacity?.toString() || "",
+        categories: event.categories || [],
+        paymentMethod: event.paymentMethod || "PHONEPE",
+        whatsappNumber: event.whatsappNumber || "",
+      })
+      setEventImageUrl(event.imageUrl || "")
+      
+      // Populate ticket types
+      if (event.ticketTypes && event.ticketTypes.length > 0) {
+        setTicketTypes(event.ticketTypes.map(tt => ({
+          name: tt.name,
+          description: tt.description || "",
+          price: tt.price.toString(),
+          maxQuantity: tt.maxQuantity?.toString() || ""
+        })))
+      }
+    } else if (!isOpen) {
+      // Reset form when modal closes
+      setFormData({
+        title: "",
+        description: "",
+        date: "",
+        time: "",
+        capacity: "",
+        categories: [],
+        paymentMethod: "PHONEPE",
+        whatsappNumber: "",
+      })
+      setEventImageUrl("")
+      setEventImageFile(null)
+      setTicketTypes([
+        { name: "Stag", description: "Single entry", price: "", maxQuantity: "" },
+        { name: "Couple", description: "Entry for two", price: "", maxQuantity: "" },
+      ])
+    }
+  }, [event, isOpen])
 
   const handleImageUpload = async (file: File) => {
     try {
@@ -77,7 +150,37 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: Cr
 
   const removeTicketType = (index: number) => {
     if (ticketTypes.length > 1) {
-      setTicketTypes(ticketTypes.filter((_, i) => i !== index))
+      setTicketTypes(prev => prev.filter((_, i) => i !== index))
+    }
+  }
+
+  const handleToggleTicketTypeStatus = async (index: number) => {
+    if (!event?.ticketTypes?.[index]) return
+    
+    const ticketType = event.ticketTypes[index]
+    try {
+      const response = await fetch(`/api/ticket-types/${ticketType.id}/toggle-status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isActive: !ticketType.isActive }),
+        credentials: 'include',
+      })
+
+      if (response.ok) {
+        const updatedTicketType = await response.json()
+        // Update the local ticketTypes state
+        setTicketTypes(prev => prev.map((tt, i) => 
+          i === index ? { ...tt, isActive: updatedTicketType.isActive } : tt
+        ))
+      } else {
+        throw new Error('Failed to toggle ticket type status')
+      }
+    } catch (error) {
+      console.error('Error toggling ticket type status:', error)
+      // Revert the change on error
+      setTicketTypes(prev => prev.map((tt, i) => 
+        i === index ? { ...tt, isActive: ticketType.isActive } : tt
+      ))
     }
   }
 
@@ -110,6 +213,8 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: Cr
     e.preventDefault()
     setLoading(true)
     setError("")
+    
+    const isEditing = !!event
 
     if (formData.categories.length === 0) {
       setError("Please select at least one category")
@@ -132,9 +237,12 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: Cr
     }
     
     try {
-      // First create the event without the image
-      const response = await fetch(`/api/club/${clubId}/events`, {
-        method: "POST",
+      // Create or update the event
+      const url = isEditing ? `/api/events/${event.id}` : `/api/club/${clubId}/events`
+      const method = isEditing ? "PUT" : "POST"
+      
+      const response = await fetch(url, {
+        method,
         headers: {
           "Content-Type": "application/json",
         },
@@ -145,16 +253,18 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: Cr
           startTime: formData.time,
           maxCapacity: parseInt(formData.capacity),
           eventType: "REGULAR",
-          imageUrl: "", // We'll update this after uploading the image
+          imageUrl: eventImageUrl || event?.imageUrl || "", // Use existing image if no new one
           categories: formData.categories,
           ticketTypes: validTicketTypes.map(ticket => ({
+            id: isEditing && event?.ticketTypes ? event.ticketTypes.find(tt => tt.name === ticket.name)?.id : undefined,
             name: ticket.name,
             description: ticket.description,
             price: parseFloat(ticket.price),
             maxQuantity: ticket.maxQuantity ? parseInt(ticket.maxQuantity) : null
           })),
           paymentMethod: formData.paymentMethod,
-          whatsappNumber: formData.paymentMethod === "WHATSAPP" ? formData.whatsappNumber : null,
+          whatsappNumber: formData.paymentMethod === "WHATSAPP" ? formData.whatsappNumber : undefined,
+          ageRestriction: 18,
         }),
       })
 
@@ -162,11 +272,12 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: Cr
       const result = await response.json()
       
       if (!response.ok) {
-        throw new Error(result.error || "Failed to create event")
+        throw new Error(result.error || `Failed to ${isEditing ? "update" : "create"} event`)
       }
 
-      // If we get here, the event was created successfully
-      if (result.event?.id) {
+      // If we get here, the event was created/updated successfully
+      const eventId = result.event?.id || event?.id
+      if (eventId) {
         // If there's an image to upload, do it now
         if (eventImageFile) {
           try {
@@ -190,26 +301,30 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: Cr
           }
         }
         
-        // Clear form and image state
-        setFormData({
-          title: "",
-          description: "",
-          date: "",
-          time: "",
-          capacity: "",
-          categories: [],
-          paymentMethod: "PHONEPE",
-          whatsappNumber: "",
-        })
-        setEventImageUrl("")
-        setEventImageFile(null)
+        // Clear form and image state only if creating new event
+        if (!isEditing) {
+          setFormData({
+            title: "",
+            description: "",
+            date: "",
+            time: "",
+            capacity: "",
+            categories: [],
+            paymentMethod: "PHONEPE",
+            whatsappNumber: "",
+          })
+          setEventImageUrl("")
+          setEventImageFile(null)
+        }
         
         // Close the modal and reset the form
         onClose()
-        setTicketTypes([
-          { name: "Stag", description: "Single entry", price: "", maxQuantity: "" },
-          { name: "Couple", description: "Entry for two", price: "", maxQuantity: "" },
-        ])
+        if (!isEditing) {
+          setTicketTypes([
+            { name: "Stag", description: "Single entry", price: "", maxQuantity: "" },
+            { name: "Couple", description: "Entry for two", price: "", maxQuantity: "" },
+          ])
+        }
         
         // Notify parent component that event was created
         onEventCreated()
@@ -235,7 +350,7 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: Cr
       <DialogContent className="bg-gray-900 border-gray-800 text-white max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-2xl bg-gradient-to-r from-blue-400 to-cyan-400 bg-clip-text text-transparent">
-            Create New Event
+            {event ? "Edit Event" : "Create New Event"}
           </DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-6">
@@ -497,6 +612,21 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated }: Cr
                         placeholder="Optional"
                         className="bg-gray-800 border-gray-700"
                       />
+                      {isEditing && (
+                        <Button
+                          type="button"
+                          onClick={() => handleToggleTicketTypeStatus(index)}
+                          size="sm"
+                          variant="ghost"
+                          className={`p-2 h-auto ${ticketType.isActive !== false ? 'text-green-400 hover:bg-green-500/10' : 'text-red-400 hover:bg-red-500/10'}`}
+                        >
+                          {ticketType.isActive !== false ? (
+                            <Pause className="h-4 w-4" />
+                          ) : (
+                            <Play className="h-4 w-4" />
+                          )}
+                        </Button>
+                      )}
                       {ticketTypes.length > 1 && (
                         <Button
                           type="button"

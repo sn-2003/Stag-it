@@ -16,7 +16,9 @@ import {
   Clock,
   MoreVertical,
   BarChart3,
-  AlertTriangle
+  AlertTriangle,
+  Pause,
+  Play
 } from "lucide-react"
 import { CreateEventModal } from "./create-event-modal"
 import {
@@ -42,16 +44,22 @@ interface Event {
   maxCapacity: number
   category: string
   status: string
+  categories: string[]
   imageUrl?: string
   currentRegistrations: number
   revenue: number
+  isActive?: boolean
   ticketTypes?: Array<{
     id: string
     name: string
+    description: string
     price: number
     maxQuantity?: number
     soldCount: number
+    isActive?: boolean
   }>
+  paymentMethod?: string
+  whatsappNumber?: string
   _count?: {
     tickets: number
   }
@@ -65,6 +73,7 @@ export function EventManagement({ clubId }: EventManagementProps) {
   const [events, setEvents] = useState<Event[]>([])
   const [loading, setLoading] = useState(true)
   const [showCreateModal, setShowCreateModal] = useState(false)
+  const [editingEvent, setEditingEvent] = useState<Event | null>(null)
   const [searchQuery, setSearchQuery] = useState("")
   const [filterStatus, setFilterStatus] = useState<string>("all")
   const [sortBy, setSortBy] = useState<string>("date")
@@ -99,12 +108,13 @@ export function EventManagement({ clubId }: EventManagementProps) {
           maxCapacity: 500,
           category: "Music Festival",
           status: "UPCOMING",
+          categories: ["Music Festival", "Party"],
           imageUrl: "/placeholder.svg",
           currentRegistrations: 342,
           revenue: 34200,
           ticketTypes: [
-            { id: "1", name: "Early Bird", price: 1500, maxQuantity: 100, soldCount: 95 },
-            { id: "2", name: "Regular", price: 2000, maxQuantity: 300, soldCount: 247 }
+            { id: "1", name: "Early Bird", description: "Early bird discount", price: 1500, maxQuantity: 100, soldCount: 95 },
+            { id: "2", name: "Regular", description: "Regular entry", price: 2000, maxQuantity: 300, soldCount: 247 }
           ]
         }
       ])
@@ -172,7 +182,11 @@ export function EventManagement({ clubId }: EventManagementProps) {
   const stats = getEventStats()
 
   const handleEditEvent = (eventId: string) => {
-    console.log("Edit event:", eventId)
+    const event = events.find(e => e.id === eventId)
+    if (event) {
+      setEditingEvent(event)
+      setShowCreateModal(true)
+    }
   }
 
   const handleDeleteEvent = async (eventId: string) => {
@@ -213,6 +227,57 @@ export function EventManagement({ clubId }: EventManagementProps) {
       toast.error(error instanceof Error ? error.message : 'Failed to delete event')
     } finally {
       setIsDeleting(null)
+    }
+  }
+
+  const handleToggleEventStatus = async (eventId: string, currentStatus: boolean) => {
+    try {
+      const response = await fetch(`/api/events/${eventId}/toggle-status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isActive: !currentStatus }),
+        credentials: 'include',
+      })
+
+      if (response.ok) {
+        const updatedEvent = await response.json()
+        setEvents(prev => prev.map(event => 
+          event.id === eventId ? { ...event, isActive: updatedEvent.isActive } : event
+        ))
+        toast.success(`Event ${updatedEvent.isActive ? 'resumed' : 'paused'} successfully`)
+      } else {
+        throw new Error('Failed to toggle event status')
+      }
+    } catch (error) {
+      console.error('Error toggling event status:', error)
+      toast.error(error instanceof Error ? error.message : 'Failed to toggle event status')
+    }
+  }
+
+  const handleToggleTicketTypeStatus = async (ticketTypeId: string, currentStatus: boolean) => {
+    try {
+      const response = await fetch(`/api/ticket-types/${ticketTypeId}/toggle-status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isActive: !currentStatus }),
+        credentials: 'include',
+      })
+
+      if (response.ok) {
+        const updatedTicketType = await response.json()
+        setEvents(prev => prev.map(event => ({
+          ...event,
+          ticketTypes: event.ticketTypes?.map(tt => 
+            tt.id === ticketTypeId ? { ...tt, isActive: updatedTicketType.isActive } : tt
+          )
+        })))
+        toast.success(`Ticket type ${updatedTicketType.isActive ? 'resumed' : 'paused'} successfully`)
+      } else {
+        throw new Error('Failed to toggle ticket type status')
+      }
+    } catch (error) {
+      console.error('Error toggling ticket type status:', error)
+      toast.error(error instanceof Error ? error.message : 'Failed to toggle ticket type status')
     }
   }
 
@@ -355,11 +420,25 @@ export function EventManagement({ clubId }: EventManagementProps) {
                     <Image src={event.imageUrl} alt={event.title} fill className="object-cover" />
                   ) : null}
                   <div className="absolute top-3 left-3">
-                    <Badge className={`${status.color} px-2.5 py-0.5 rounded-full`}>{status.label}</Badge>
+                    <div className="flex items-center gap-2">
+                      <Badge className={`${status.color} px-2.5 py-0.5 rounded-full`}>{status.label}</Badge>
+                      <Badge className={`${event.isActive ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'} px-2.5 py-0.5 rounded-full`}>
+                        {event.isActive ? 'Active' : 'Paused'}
+                      </Badge>
+                    </div>
                   </div>
                   <div className="absolute top-3 right-3">
-                    <Button size="sm" variant="ghost" className="p-2 h-auto rounded-md">
-                      <MoreVertical className="w-4 h-4" />
+                    <Button 
+                      size="sm" 
+                      variant="ghost" 
+                      className="p-2 h-auto rounded-md"
+                      onClick={() => handleToggleEventStatus(event.id, event.isActive || true)}
+                    >
+                      {event.isActive !== false ? (
+                        <Pause className="w-4 h-4" />
+                      ) : (
+                        <Play className="w-4 h-4" />
+                      )}
                     </Button>
                   </div>
                 </div>
@@ -377,10 +456,27 @@ export function EventManagement({ clubId }: EventManagementProps) {
                       <div className="space-y-1 text-sm">
                         {event.ticketTypes.slice(0, 2).map((tt) => (
                           <div key={tt.id} className="flex items-center justify-between">
-                            <span>{tt.name}</span>
+                            <div className="flex items-center gap-2">
+                              <span>{tt.name}</span>
+                              <Badge className={`${tt.isActive !== false ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'} px-1.5 py-0.5 rounded-full text-xs`}>
+                                {tt.isActive !== false ? 'Active' : 'Paused'}
+                              </Badge>
+                            </div>
                             <div className="flex items-center gap-2">
                               <span className="text-green-600 dark:text-green-400 font-medium">₹{tt.price}</span>
                               <span className="text-muted-foreground">({tt.soldCount}/{tt.maxQuantity || 'unlimited'})</span>
+                              <Button 
+                                size="sm" 
+                                variant="ghost" 
+                                className="p-1 h-auto w-6 h-6"
+                                onClick={() => handleToggleTicketTypeStatus(tt.id, tt.isActive !== false)}
+                              >
+                                {tt.isActive !== false ? (
+                                  <Pause className="w-3 h-3" />
+                                ) : (
+                                  <Play className="w-3 h-3" />
+                                )}
+                              </Button>
                             </div>
                           </div>
                         ))}
@@ -442,7 +538,16 @@ export function EventManagement({ clubId }: EventManagementProps) {
         </div>
       )}
 
-      <CreateEventModal isOpen={showCreateModal} onClose={() => setShowCreateModal(false)} clubId={clubId} onEventCreated={fetchEvents} />
+      <CreateEventModal 
+        isOpen={showCreateModal} 
+        onClose={() => {
+          setShowCreateModal(false)
+          setEditingEvent(null)
+        }} 
+        clubId={clubId} 
+        onEventCreated={fetchEvents} 
+        event={editingEvent}
+      />
     </div>
   )
 }
