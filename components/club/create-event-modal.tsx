@@ -68,6 +68,7 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated, even
   const [error, setError] = useState("")
   const [eventImageUrl, setEventImageUrl] = useState<string>("")
   const [eventImageFile, setEventImageFile] = useState<File | null>(null)
+  const [latestEvent, setLatestEvent] = useState<Event | null>(null)
   const [formData, setFormData] = useState({
     title: "",
     description: "",
@@ -86,32 +87,102 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated, even
   
   const isEditing = !!event
 
-  // Populate form when editing an existing event
+  // Fetch latest event data when editing
   useEffect(() => {
-    if (event && isOpen) {
-      setFormData({
-        title: event.title || "",
-        description: event.description || "",
-        date: event.eventDate ? new Date(event.eventDate).toISOString().split('T')[0] : "",
-        time: event.startTime || "",
-        capacity: event.maxCapacity?.toString() || "",
-        categories: event.categories || [],
-        paymentMethod: event.paymentMethod || "PHONEPE",
-        whatsappNumber: event.whatsappNumber || "",
-      })
-      setEventImageUrl(event.imageUrl || "")
-      
-      // Populate ticket types
-      if (event.ticketTypes && event.ticketTypes.length > 0) {
-        setTicketTypes(event.ticketTypes.map(tt => ({
-          name: tt.name,
-          description: tt.description || "",
-          price: tt.price.toString(),
-          maxQuantity: tt.maxQuantity?.toString() || ""
-        })))
+    const fetchLatestEventData = async () => {
+      if (event && isOpen) {
+        try {
+          const response = await fetch(`/api/events/${event.id}`, {
+            credentials: 'include',
+          })
+          if (response.ok) {
+            const latestData = await response.json()
+            setLatestEvent(latestData)
+            
+            setFormData({
+              title: latestData.title || "",
+              description: latestData.description || "",
+              date: latestData.eventDate ? new Date(latestData.eventDate).toISOString().split('T')[0] : "",
+              time: latestData.startTime || "",
+              capacity: latestData.maxCapacity?.toString() || "",
+              categories: latestData.categories || [],
+              paymentMethod: latestData.paymentMethod || "PHONEPE",
+              whatsappNumber: latestData.whatsappNumber || "",
+            })
+            setEventImageUrl(latestData.imageUrl || "")
+            
+            // Populate ticket types with latest data
+            if (latestData.ticketTypes && latestData.ticketTypes.length > 0) {
+              setTicketTypes(latestData.ticketTypes.map((tt: any) => ({
+                name: tt.name,
+                description: tt.description || "",
+                price: tt.price.toString(),
+                maxQuantity: tt.maxQuantity?.toString() || "",
+                isActive: tt.isActive
+              })))
+            }
+          } else {
+            // Fallback to original event data if fetch fails
+            setLatestEvent(event)
+            setFormData({
+              title: event.title || "",
+              description: event.description || "",
+              date: event.eventDate ? new Date(event.eventDate).toISOString().split('T')[0] : "",
+              time: event.startTime || "",
+              capacity: event.maxCapacity?.toString() || "",
+              categories: event.categories || [],
+              paymentMethod: event.paymentMethod || "PHONEPE",
+              whatsappNumber: event.whatsappNumber || "",
+            })
+            setEventImageUrl(event.imageUrl || "")
+            
+            // Populate ticket types
+            if (event.ticketTypes && event.ticketTypes.length > 0) {
+              setTicketTypes(event.ticketTypes.map(tt => ({
+                name: tt.name,
+                description: tt.description || "",
+                price: tt.price.toString(),
+                maxQuantity: tt.maxQuantity?.toString() || "",
+                isActive: tt.isActive
+              })))
+            }
+          }
+        } catch (error) {
+          console.error('Error fetching latest event data:', error)
+          // Fallback to original event data
+          setLatestEvent(event)
+          setFormData({
+            title: event.title || "",
+            description: event.description || "",
+            date: event.eventDate ? new Date(event.eventDate).toISOString().split('T')[0] : "",
+            time: event.startTime || "",
+            capacity: event.maxCapacity?.toString() || "",
+            categories: event.categories || [],
+            paymentMethod: event.paymentMethod || "PHONEPE",
+            whatsappNumber: event.whatsappNumber || "",
+          })
+          setEventImageUrl(event.imageUrl || "")
+          
+          // Populate ticket types
+          if (event.ticketTypes && event.ticketTypes.length > 0) {
+            setTicketTypes(event.ticketTypes.map(tt => ({
+              name: tt.name,
+              description: tt.description || "",
+              price: tt.price.toString(),
+              maxQuantity: tt.maxQuantity?.toString() || "",
+              isActive: tt.isActive
+            })))
+          }
+        }
       }
-    } else if (!isOpen) {
-      // Reset form when modal closes
+    }
+    
+    fetchLatestEventData()
+  }, [event, isOpen])
+  
+  // Reset form when modal closes
+  useEffect(() => {
+    if (!isOpen) {
       setFormData({
         title: "",
         description: "",
@@ -124,12 +195,13 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated, even
       })
       setEventImageUrl("")
       setEventImageFile(null)
+      setLatestEvent(null)
       setTicketTypes([
         { name: "Stag", description: "Single entry", price: "", maxQuantity: "" },
         { name: "Couple", description: "Entry for two", price: "", maxQuantity: "" },
       ])
     }
-  }, [event, isOpen])
+  }, [isOpen])
 
   const handleImageUpload = async (file: File) => {
     try {
@@ -155,20 +227,28 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated, even
   }
 
   const handleToggleTicketTypeStatus = async (index: number) => {
-    if (!event?.ticketTypes?.[index]) return
+    const currentEvent = latestEvent || event
+    if (!currentEvent?.ticketTypes?.[index]) return
     
-    const ticketType = event.ticketTypes[index]
+    const ticketType = currentEvent.ticketTypes[index]
+    const currentIsActive = ticketTypes[index]?.isActive !== false
+    
     try {
+      // Optimistically update the UI first
+      setTicketTypes(prev => prev.map((tt, i) => 
+        i === index ? { ...tt, isActive: !currentIsActive } : tt
+      ))
+      
       const response = await fetch(`/api/ticket-types/${ticketType.id}/toggle-status`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ isActive: !ticketType.isActive }),
+        body: JSON.stringify({ isActive: !currentIsActive }),
         credentials: 'include',
       })
 
       if (response.ok) {
         const updatedTicketType = await response.json()
-        // Update the local ticketTypes state
+        // Update with the server response to ensure sync
         setTicketTypes(prev => prev.map((tt, i) => 
           i === index ? { ...tt, isActive: updatedTicketType.isActive } : tt
         ))
@@ -179,7 +259,7 @@ export function CreateEventModal({ isOpen, onClose, clubId, onEventCreated, even
       console.error('Error toggling ticket type status:', error)
       // Revert the change on error
       setTicketTypes(prev => prev.map((tt, i) => 
-        i === index ? { ...tt, isActive: ticketType.isActive } : tt
+        i === index ? { ...tt, isActive: currentIsActive } : tt
       ))
     }
   }
