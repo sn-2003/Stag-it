@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { useLocation } from "@/hooks/use-location"
 import { LocationSelector } from "@/components/ui/location-selector"
 import { Card, CardContent } from "@/components/ui/card"
@@ -32,6 +32,7 @@ import Image from "next/image"
 import Link from "next/link"
 import { signOut } from "next-auth/react"
 import { NotificationDropdown } from "@/components/notifications/notification-dropdown"
+import NewUserPromptGuide from "./new-user-prompt-guide"
 
 export interface Club {
   id: string
@@ -129,7 +130,33 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
   const [selectedMusicGenres, setSelectedMusicGenres] = useState<string[]>([])
   const [selectedEventTypes, setSelectedEventTypes] = useState<string[]>([])
   const [priceRange, setPriceRange] = useState<[number, number]>([0, 5000])
+  const [showNewUserGuide, setShowNewUserGuide] = useState(false)
   const { selectedLocation, updateLocation, isLoading: locationLoading } = useLocation()
+
+  // Check if user is new and should see the prompt guide
+  useEffect(() => {
+    if (user && profile) {
+      // Check if user has seen the guide before
+      const hasSeenGuide = localStorage.getItem('stagit_new_user_guide_seen')
+      
+      if (!hasSeenGuide) {
+        // Check if user is new (created within the last 7 days)
+        const userCreatedAt = new Date(profile.createdAt)
+        const now = new Date()
+        const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
+        
+        if (userCreatedAt > sevenDaysAgo) {
+          setShowNewUserGuide(true)
+        }
+      }
+    }
+  }, [user, profile])
+
+  const handleDismissGuide = () => {
+    setShowNewUserGuide(false)
+    // Mark that user has seen the guide
+    localStorage.setItem('stagit_new_user_guide_seen', 'true')
+  }
   
   const filteredEvents = events.filter((event) => {
     const matchesSearch = event.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -212,6 +239,14 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-950 via-black to-slate-900 text-white overflow-hidden">
+      {/* New User Prompt Guide */}
+      {showNewUserGuide && (
+        <NewUserPromptGuide 
+          userName={profile?.name} 
+          onDismiss={handleDismissGuide} 
+        />
+      )}
+
       {/* Advanced Background Effects */}
       <div className="fixed inset-0 z-0">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-violet-900/20 via-black to-black" />
