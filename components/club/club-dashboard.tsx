@@ -251,6 +251,12 @@ export function ClubDashboard({ club }: ClubDashboardProps) {
             <TabsTrigger value="scanner" className="flex items-center gap-2">
               <QrCode className="h-4 w-4" /> Scanner
             </TabsTrigger>
+            <TabsTrigger value="registrations" className="flex items-center gap-2">
+              <Users className="h-4 w-4" /> Guests
+            </TabsTrigger>
+            <TabsTrigger value="menu" className="flex items-center gap-2">
+              <Upload className="h-4 w-4" /> Menu
+            </TabsTrigger>
             <TabsTrigger value="payments" className="flex items-center gap-2">
               <CreditCard className="h-4 w-4" /> Payments
             </TabsTrigger>
@@ -310,11 +316,15 @@ export function ClubDashboard({ club }: ClubDashboardProps) {
             <QRScanner clubId={club.id} />
           </TabsContent>
 
-          <TabsContent value="payments" className="space-y-4">
+          <TabsContent value="registrations" className="space-y-4">
+            <RegistrationTracker clubId={club.id} />
           </TabsContent>
 
           <TabsContent value="menu" className="space-y-4">
             <MenuUpload clubId={club.id} />
+          </TabsContent>
+
+          <TabsContent value="payments" className="space-y-4">
           </TabsContent>
 
           <TabsContent value="profile" className="space-y-4">
