@@ -227,7 +227,7 @@ function ProfileModal({ like, onClose, onConfirm }: {
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent z-20" />
               <div className="absolute bottom-0 left-0 right-0 p-6 z-30">
                 <h3 className="text-3xl font-bold text-white mb-2">
-                  {liker.name.split(' ')[0].charAt(0)}, {userAge}
+                  {getInitial(liker.name.split(' ')[0])}, {userAge}
                 </h3>
                 {like.request?.distance !== undefined && (
                   <div className="flex items-center gap-3 text-white/90 mb-2">
