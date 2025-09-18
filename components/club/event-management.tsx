@@ -422,8 +422,8 @@ export function EventManagement({ clubId }: EventManagementProps) {
                   <div className="absolute top-3 left-3">
                     <div className="flex items-center gap-2">
                       <Badge className={`${status.color} px-2.5 py-0.5 rounded-full`}>{status.label}</Badge>
-                      <Badge className={`${event.isActive ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'} px-2.5 py-0.5 rounded-full`}>
-                        {event.isActive ? 'Active' : 'Paused'}
+                      <Badge className={`${event.isActive !== false ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'} px-2.5 py-0.5 rounded-full`}>
+                        {event.isActive !== false ? 'Active' : 'Paused'}
                       </Badge>
                     </div>
                   </div>
@@ -432,7 +432,7 @@ export function EventManagement({ clubId }: EventManagementProps) {
                       size="sm" 
                       variant="ghost" 
                       className="p-2 h-auto rounded-md"
-                      onClick={() => handleToggleEventStatus(event.id, event.isActive || true)}
+                      onClick={() => handleToggleEventStatus(event.id, event.isActive !== false)}
                     >
                       {event.isActive !== false ? (
                         <Pause className="w-4 h-4" />
