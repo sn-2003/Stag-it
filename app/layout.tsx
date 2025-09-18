@@ -62,8 +62,9 @@ export default function RootLayout({
       <body className={`${GeistSans.variable} ${GeistMono.variable} min-h-screen`}>
         <SessionProvider
           basePath="/api/auth"
-          refetchInterval={5 * 60} // Refetch session every 5 minutes
+          refetchInterval={0} // Disable automatic refetching to avoid conflicts
           refetchOnWindowFocus={true}
+          refetchWhenOffline={false}
         >
           <ThemeProvider
             attribute="class"

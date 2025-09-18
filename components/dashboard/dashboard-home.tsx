@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { useLocation } from "@/hooks/use-location"
+import { useAuthState } from "@/hooks/use-auth-state"
 import { LocationSelector } from "@/components/ui/location-selector"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -30,7 +31,7 @@ import {
 } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
-import { signOut } from "next-auth/react"
+import { signOut, useSession } from "next-auth/react"
 import { NotificationDropdown } from "@/components/notifications/notification-dropdown"
 import NewUserPromptGuide from "./new-user-prompt-guide"
 
@@ -122,7 +123,8 @@ export interface DashboardHomeProps {
   clubs: Club[]
 }
 
-export default function DashboardHome({ user, profile, events, clubs }: DashboardHomeProps) {
+export default function DashboardHome({ user: serverUser, profile: serverProfile, events, clubs }: DashboardHomeProps) {
+  const { session, status, isAuthenticated, forceUpdate } = useAuthState()
   const [activeTab, setActiveTab] = useState<"events" | "clubs">("events")
   const [searchQuery, setSearchQuery] = useState("")
   const [isMenuOpen, setIsMenuOpen] = useState(false)
@@ -132,6 +134,11 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
   const [priceRange, setPriceRange] = useState<[number, number]>([0, 5000])
   const [showNewUserGuide, setShowNewUserGuide] = useState(false)
   const { selectedLocation, updateLocation, isLoading: locationLoading } = useLocation()
+
+  // Use client-side session state for real-time updates
+  const user = session?.user || serverUser
+  const profile = session?.user ? serverProfile : null
+  const [isSigningOut, setIsSigningOut] = useState(false)
 
   // Check if user is new and should see the prompt guide
   useEffect(() => {
@@ -275,7 +282,7 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
             </Link>
 
             {/* Mobile Menu Toggle - Only for authenticated users */}
-            {user && (
+            {isAuthenticated && (
               <div className="lg:hidden">
                 <Button
                   variant="ghost"
@@ -304,7 +311,7 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
                 About Us
                 <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gradient-to-r from-purple-600 to-pink-600 group-hover:w-full transition-all duration-300" />
               </Link>
-              {user ? (
+              {isAuthenticated ? (
                 <>
                   <Link
                     href="/dashboard/tickets"
@@ -350,7 +357,7 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
 
             {/* Enhanced User Menu */}
             <div className="flex items-center gap-3">
-              {user ? (
+              {isAuthenticated ? (
                 <>
                   <NotificationDropdown />
                   <Link href="/dashboard/profile">
@@ -361,16 +368,34 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
                   <form
                     onSubmit={async (e) => {
                       e.preventDefault();
-                      await signOut({ callbackUrl: '/' });
+                      setIsSigningOut(true);
+                      try {
+                        await signOut({ 
+                          callbackUrl: '/',
+                          redirect: true
+                        });
+                        // Force update the auth state immediately
+                        setTimeout(() => {
+                          forceUpdate();
+                        }, 100);
+                      } catch (error) {
+                        console.error('Sign out error:', error);
+                        setIsSigningOut(false);
+                      }
                     }}
                   >
                     <Button
                       type="submit"
                       variant="ghost"
                       size="sm"
+                      disabled={isSigningOut}
                       className="text-gray-300 hover:text-red-400 hover:bg-red-500/10 backdrop-blur-sm p-2 rounded-xl transition-all duration-300 hover:scale-105"
                     >
-                      <LogOut className="w-4 h-4" />
+                      {isSigningOut ? (
+                        <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-red-400"></div>
+                      ) : (
+                        <LogOut className="w-4 h-4" />
+                      )}
                     </Button>
                   </form>
                 </>
@@ -386,7 +411,7 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
         </div>
 
         {/* Enhanced Mobile Menu - Only for authenticated users */}
-        {user && isMenuOpen && (
+        {isAuthenticated && isMenuOpen && (
           <div className="lg:hidden absolute top-16 left-0 w-full bg-black/95 backdrop-blur-xl border-b border-white/10 shadow-2xl">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
               <div className="flex flex-col gap-4 py-6">
@@ -404,7 +429,7 @@ export default function DashboardHome({ user, profile, events, clubs }: Dashboar
                 >
                   About Us
                 </Link>
-                {user ? (
+                {isAuthenticated ? (
                   <>
                     <Link
                       href="/dashboard/tickets"
