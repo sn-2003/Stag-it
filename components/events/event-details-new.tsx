@@ -588,14 +588,14 @@ Booking from Stag-It`;
       <BackgroundEffects />
       <div className={contentWrapperClasses}>
       <div className="flex justify-between items-center mb-6">
-        <Link href="/dashboard/events">
+        <Link href={session?.user ? "/dashboard/events" : "/"}>
           <Button
             variant="ghost"
             size="sm"
             className="text-gray-300 hover:text-white hover:bg-white/10 backdrop-blur-sm rounded-xl px-4 py-2 transition-all duration-300 hover:scale-105"
           >
             <ArrowLeft className="w-4 h-4 mr-2" />
-            Back to Events
+            {session?.user ? "Back to Events" : "Back to Home"}
           </Button>
         </Link>
         
