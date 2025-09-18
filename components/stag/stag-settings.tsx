@@ -11,6 +11,7 @@ import { Slider } from "@/components/ui/slider"
 import { useSession } from "next-auth/react"
 import { Settings, Shield, Eye, EyeOff, Users, MapPin, Loader2 } from "lucide-react"
 import { toast } from "sonner"
+import StagmatchingPromptGuide from "./stagmatching-prompt-guide"
 
 interface UserSettings {
   isMatchmakingEnabled: boolean
@@ -32,6 +33,8 @@ export function StagSettings({ settings, onSettingsUpdate }: StagSettingsProps) 
   const { data: session } = useSession()
   const [loading, setLoading] = useState(false)
   const [clubs, setClubs] = useState<any[]>([])
+  const [showPromptGuide, setShowPromptGuide] = useState(false)
+  const [previousMatchmakingState, setPreviousMatchmakingState] = useState(false)
   const [formData, setFormData] = useState<UserSettings>(
     settings || {
       isMatchmakingEnabled: false,
@@ -65,6 +68,13 @@ export function StagSettings({ settings, onSettingsUpdate }: StagSettingsProps) 
   useEffect(() => {
     fetchClubs()
   }, [fetchClubs])
+
+  // Track previous matchmaking state to detect when it's enabled for the first time
+  useEffect(() => {
+    if (settings) {
+      setPreviousMatchmakingState(settings.isMatchmakingEnabled)
+    }
+  }, [settings])
 
   const handleSave = async () => {
     setLoading(true)
@@ -124,6 +134,7 @@ export function StagSettings({ settings, onSettingsUpdate }: StagSettingsProps) 
             <Switch
               checked={formData.isMatchmakingEnabled}
               onCheckedChange={async (checked) => {
+                const wasPreviouslyDisabled = !previousMatchmakingState
                 const newSettings = { ...formData, isMatchmakingEnabled: checked };
                 setFormData(newSettings);
                 try {
@@ -136,6 +147,15 @@ export function StagSettings({ settings, onSettingsUpdate }: StagSettingsProps) 
                   if (data.success) {
                     onSettingsUpdate(data.settings);
                     toast.success("Matchmaking " + (checked ? "enabled" : "disabled"));
+                    
+                    // Show prompt guide if enabling for the first time and user hasn't seen it before
+                    if (checked && wasPreviouslyDisabled) {
+                      const hasSeenStagmatchingGuide = localStorage.getItem('hasSeenStagmatchingGuide')
+                      if (!hasSeenStagmatchingGuide) {
+                        setShowPromptGuide(true)
+                        localStorage.setItem('hasSeenStagmatchingGuide', 'true')
+                      }
+                    }
                   }
                 } catch (error) {
                   console.error("Error updating settings:", error);
@@ -283,6 +303,15 @@ export function StagSettings({ settings, onSettingsUpdate }: StagSettingsProps) 
           </div>
         </CardContent>
       </Card>
+      
+      {/* Stagmatching Prompt Guide */}
+      {showPromptGuide && (
+        <StagmatchingPromptGuide
+          userName={session?.user?.name || undefined}
+          isGirl={isGirl}
+          onDismiss={() => setShowPromptGuide(false)}
+        />
+      )}
     </div>
   )
 }

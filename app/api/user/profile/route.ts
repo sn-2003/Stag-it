@@ -11,7 +11,7 @@ const profileSchema = z.object({
   dateOfBirth: z.string().optional(),
   gender: z.enum(['MALE', 'FEMALE', 'OTHER']).optional(),
   location: z.string().optional(),
-  bio: z.string().max(500).optional(),
+  bio: z.preprocess((val) => val === "" ? undefined : val, z.string().max(500).optional()),
   interests: z.array(z.string()).optional(),
   characteristics: z.record(z.any()).optional(),
   prompts: z.record(z.any()).optional(),
