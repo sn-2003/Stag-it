@@ -10,7 +10,7 @@ import {
   Clock, 
   MapPin, 
   Users, 
-  DollarSign, 
+  IndianRupee, 
   Music, 
   Star,
   Share2,
@@ -748,7 +748,7 @@ Booking from Stag-It`;
                 
                 <div className="flex items-center gap-3">
                   <div className="p-3 bg-purple-500/10 rounded-xl">
-                    <DollarSign className="w-6 h-6 text-purple-400" />
+                    <IndianRupee className="w-6 h-6 text-purple-400" />
                   </div>
                   <div>
                     <p className="text-sm text-gray-400">Price</p>
