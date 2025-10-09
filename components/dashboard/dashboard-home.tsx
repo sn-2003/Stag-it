@@ -270,10 +270,10 @@ export default function DashboardHome({ user: serverUser, profile: serverProfile
             {/* Logo with Glow Effect */}
             <Link href="/" className="flex items-center group">
               <div className="relative">
-                <div className="absolute -inset-1 bg-gradient-to-r from-purple-600 to-pink-600 rounded-full blur opacity-75 group-hover:opacity-100 transition-all duration-300 group-hover:animate-pulse-glow" />
+                <div className="absolute -inset-1 bg-gradient-to-r from-purple-600 to-pink-600 rounded-full blur opacity-35 sm:opacity-50 group-hover:opacity-100 transition-all duration-300 group-hover:animate-pulse-glow" />
                 <div className="relative">
                   <img
-                    className="h-20 w-auto transform transition-all duration-300 group-hover:scale-105"
+                    className="h-16 sm:h-20 w-auto transform transition-all duration-300 group-hover:scale-105"
                     src="/stag-it-logo-transparent.png"
                     alt="Stag It Logo"
                   />
@@ -283,7 +283,7 @@ export default function DashboardHome({ user: serverUser, profile: serverProfile
 
             {/* Mobile Menu Toggle - Only for authenticated users */}
             {isAuthenticated && (
-              <div className="lg:hidden">
+<div className="lg:hidden">
                 <Button
                   variant="ghost"
                   size="sm"
@@ -479,11 +479,11 @@ export default function DashboardHome({ user: serverUser, profile: serverProfile
       </header>
 
       {/* Enhanced Main Content */}
-      <main className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <main className="relative z-10 max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8">
         
         {/* Hero Section */}
         <div className="mb-12 text-center">
-          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold mb-4">
+          <h1 className="text-2xl sm:text-4xl lg:text-5xl font-bold mb-2 sm:mb-4">
             <span className="bg-gradient-to-r from-white via-purple-200 to-pink-200 bg-clip-text text-transparent">
               Discover Amazing
             </span>
@@ -495,7 +495,7 @@ export default function DashboardHome({ user: serverUser, profile: serverProfile
           
           
           {/* Enhanced Search */}
-          <div className="max-w-2xl mx-auto mb-8">
+          <div className="max-w-2xl mx-auto mb-3 sm:mb-8">
             {/* Location Selector */}
             <div className="mb-4">
               <LocationSelector
@@ -514,7 +514,7 @@ export default function DashboardHome({ user: serverUser, profile: serverProfile
                   placeholder="Search events, clubs, or music genres..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-14 pr-4 py-4 bg-transparent border-none text-white placeholder:text-gray-400 text-lg focus:ring-0 focus:outline-none"
+                  className="pl-12 pr-4 py-3 sm:py-4 bg-transparent border-none text-white placeholder:text-gray-400 text-base sm:text-lg focus:ring-0 focus:outline-none"
                 />
                 <Button 
                   onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
@@ -530,7 +530,7 @@ export default function DashboardHome({ user: serverUser, profile: serverProfile
 
         {/* Advanced Filters Section */}
         {showAdvancedFilters && (
-          <div className="mb-8">
+          <div className="mb-6 sm:mb-8">
             <Card className="bg-black/40 backdrop-blur-xl border-white/20 rounded-2xl p-6">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 {/* Music Genres Filter */}
@@ -642,7 +642,7 @@ export default function DashboardHome({ user: serverUser, profile: serverProfile
               <div className="flex gap-2">
                 <button
                   onClick={() => setActiveTab("events")}
-                  className={`relative px-8 py-4 rounded-xl font-medium transition-all duration-300 ${
+                  className={`relative px-4 sm:px-8 py-3 sm:py-4 rounded-xl font-medium transition-all duration-300 text-sm sm:text-base ${
                     activeTab === "events"
                       ? "text-white"
                       : "text-gray-400 hover:text-white"
@@ -658,7 +658,7 @@ export default function DashboardHome({ user: serverUser, profile: serverProfile
                 </button>
                 <button
                   onClick={() => setActiveTab("clubs")}
-                  className={`relative px-8 py-4 rounded-xl font-medium transition-all duration-300 ${
+                  className={`relative px-4 sm:px-8 py-3 sm:py-4 rounded-xl font-medium transition-all duration-300 text-sm sm:text-base ${
                     activeTab === "clubs"
                       ? "text-white"
                       : "text-gray-400 hover:text-white"
@@ -681,7 +681,7 @@ export default function DashboardHome({ user: serverUser, profile: serverProfile
         {activeTab === "events" ? (
           <div className="space-y-8">
             <div className="flex items-center justify-between">
-              <h2 className="text-3xl font-bold bg-gradient-to-r from-white to-gray-300 bg-clip-text text-transparent">
+              <h2 className="text-2xl sm:text-3xl font-bold bg-gradient-to-r from-white to-gray-300 bg-clip-text text-transparent">
                 Trending Events
               </h2>
               <Link href="/events">
@@ -710,13 +710,13 @@ export default function DashboardHome({ user: serverUser, profile: serverProfile
                 </CardContent>
               </Card>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 md:gap-8">
                 {filteredEvents.map((event) => (
                   <Card
                     key={event.id}
-                    className="group bg-black/40 border-white/10 backdrop-blur-xl rounded-3xl overflow-hidden hover:bg-black/60 transition-all duration-500 hover:scale-105 hover:shadow-2xl hover:shadow-purple-500/25"
+                    className="group bg-black/40 border-white/10 backdrop-blur-xl rounded-2xl sm:rounded-3xl overflow-hidden hover:bg-black/60 transition-all duration-500 hover:scale-105 hover:shadow-2xl hover:shadow-purple-500/25"
                   >
-                    <div className="relative aspect-[3/4] overflow-hidden">
+                    <div className="relative aspect-[3/4] sm:aspect-[3/4] overflow-hidden">
                       {event.imageUrl ? (
                         <Image
                           src={event.imageUrl || "/placeholder.svg"}
@@ -731,7 +731,7 @@ export default function DashboardHome({ user: serverUser, profile: serverProfile
                       )}
                       <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
                       <div className="absolute top-4 right-4">
-                        <Badge className="bg-gradient-to-r from-purple-600 to-pink-600 text-white border-none px-3 py-1 rounded-full font-medium">
+                        <Badge className="bg-gradient-to-r from-purple-600 to-pink-600 text-white border-none px-2 sm:px-3 py-0.5 sm:py-1 rounded-full font-medium text-xs sm:text-sm">
                           {(() => {
                             if (event.ticketTypes && event.ticketTypes.length > 0) {
                               const minPrice = Math.min(
@@ -759,12 +759,12 @@ export default function DashboardHome({ user: serverUser, profile: serverProfile
                       </div>
                     </div>
                     <CardContent className="p-4">
-                      <h3 className="text-xl font-bold text-white mb-3 group-hover:text-purple-300 transition-colors duration-300">
+                      <h3 className="text-base sm:text-lg md:text-xl font-bold text-white mb-2 sm:mb-3 group-hover:text-purple-300 transition-colors duration-300">
                         {event.title}
                       </h3>
-                      <p className="text-gray-400 text-sm mb-4 line-clamp-2">{event.description}</p>
+                      <p className="text-gray-400 text-xs sm:text-sm mb-3 sm:mb-4 line-clamp-2">{event.description}</p>
                       <Link href={`/events/${event.id}`}>
-                        <Button className="w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white rounded-xl py-3 font-medium transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-purple-500/25">
+                        <Button className="w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white rounded-xl py-2 sm:py-3 text-sm sm:text-base font-medium transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-purple-500/25">
                           <Ticket className="w-4 h-4 mr-2" />
                           View Details
                         </Button>
@@ -778,7 +778,7 @@ export default function DashboardHome({ user: serverUser, profile: serverProfile
         ) : (
           <div className="space-y-8">
             <div className="flex items-center justify-between">
-              <h2 className="text-3xl font-bold bg-gradient-to-r from-white to-gray-300 bg-clip-text text-transparent">
+              <h2 className="text-2xl sm:text-3xl font-bold bg-gradient-to-r from-white to-gray-300 bg-clip-text text-transparent">
                 Featured Clubs
               </h2>
               <Link href="/clubs">
@@ -811,7 +811,7 @@ export default function DashboardHome({ user: serverUser, profile: serverProfile
                 {filteredClubs.map((club) => (
                   <Card
                     key={club.id}
-                    className="group bg-black/40 border-white/10 backdrop-blur-xl rounded-3xl overflow-hidden hover:bg-black/60 transition-all duration-500 hover:scale-105 hover:shadow-2xl hover:shadow-purple-500/25"
+                    className="group bg-black/40 border-white/10 backdrop-blur-xl rounded-2xl sm:rounded-3xl overflow-hidden hover:bg-black/60 transition-all duration-500 hover:scale-105 hover:shadow-2xl hover:shadow-purple-500/25"
                   >
                     <div className="relative h-48 overflow-hidden">
                       {club.coverImageUrl ? (
