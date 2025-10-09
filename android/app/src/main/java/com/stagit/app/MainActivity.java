@@ -5,83 +5,55 @@ import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.view.Window;
-import android.view.WindowInsets;
-import android.view.WindowInsetsController;
 import android.view.WindowManager;
-import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
 import androidx.core.view.WindowCompat;
-import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        // Set the theme before calling super.onCreate() to avoid flash of wrong theme
+        setTheme(R.style.AppTheme_NoActionBar);
+        
         super.onCreate(savedInstanceState);
         
-        // Make the status bar transparent and handle insets properly
+        // Set the status bar color and text color
         Window window = getWindow();
+        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+        window.setStatusBarColor(Color.TRANSPARENT);
         
-        // For Android 5.0+ (API 21+)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
-            window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-            window.setStatusBarColor(Color.TRANSPARENT);
-            
-            // For Android 11+ (API 30+)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                window.setDecorFitsSystemWindows(false);
-                WindowInsetsController insetsController = window.getInsetsController();
-                if (insetsController != null) {
-                    insetsController.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
-                    insetsController.setSystemBarsBehavior(
-                        WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                    );
+        // Set status bar text and icons to white
+        WindowInsetsControllerCompat insetsController = WindowCompat.getInsetsController(window, window.getDecorView());
+        // Set light status bar content (dark text) for better visibility
+        insetsController.setAppearanceLightStatusBars(false); // Changed to false for light content
+        // Set status bar text and icons to white
+        window.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        window.setStatusBarColor(Color.TRANSPARENT);
+        
+        // Disable edge-to-edge for this approach
+        WindowCompat.setDecorFitsSystemWindows(window, true);
+        
+        // Get the WebView and adjust its layout
+        WebView webView = getBridge().getWebView();
+        if (webView != null) {
+            webView.post(() -> {
+                // Reset any existing padding first
+                View rootView = webView.getRootView();
+                if (rootView instanceof FrameLayout) {
+                    FrameLayout rootLayout = (FrameLayout) rootView;
+                    // Remove any existing padding
+                    rootLayout.setPadding(0, 0, 0, 0);
+                    
+                    // The WebView will handle the safe area insets via CSS
+                    // No need for additional padding here as it's already handled by the WebView
                 }
-            } else {
-                // For older versions
-                window.getDecorView().setSystemUiVisibility(
-                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE |
-                    View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN |
-                    View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                );
-            }
+                
+                // Ensure the WebView itself has no padding
+                webView.setPadding(0, 0, 0, 0);
+            });
         }
-        
-        // Set up WebView
-        WebView webView = this.bridge.getWebView();
-        WebSettings webSettings = webView.getSettings();
-        
-        // Enable JavaScript and DOM storage
-        webSettings.setJavaScriptEnabled(true);
-        webSettings.setDomStorageEnabled(true);
-        
-        // Configure viewport settings
-        webSettings.setUseWideViewPort(true);
-        webSettings.setLoadWithOverviewMode(true);
-        webSettings.setSupportZoom(false);
-        webSettings.setBuiltInZoomControls(false);
-        webSettings.setDisplayZoomControls(false);
-        
-        // Set text zoom to 100% to prevent auto-zoom
-        webSettings.setTextZoom(100);
-        
-        // Apply our custom WebView client
-        webView.setWebViewClient(new CustomWebViewClient());
-        
-        // Add padding to the WebView to account for status bar
-        int statusBarHeight = getStatusBarHeight();
-        webView.setPadding(0, statusBarHeight, 0, 0);
-    }
-    
-    private int getStatusBarHeight() {
-        int result = 0;
-        int resourceId = getResources().getIdentifier("status_bar_height", "dimen", "android");
-        if (resourceId > 0) {
-            result = getResources().getDimensionPixelSize(resourceId);
-        }
-        return result;
     }
 }

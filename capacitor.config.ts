@@ -1,4 +1,6 @@
 import { CapacitorConfig } from '@capacitor/cli';
+import { KeyboardResize, KeyboardStyle } from '@capacitor/keyboard';
+import { StatusBarStyle } from '@capacitor/status-bar';
 
 const config: CapacitorConfig = {
   appId: 'com.stagit.app',
@@ -30,13 +32,14 @@ const config: CapacitorConfig = {
       presentationStyle: 'fullscreen'
     },
     Keyboard: {
-      resize: 'body',
-      style: 'dark',
+      resize: KeyboardResize.Body,
+      style: KeyboardStyle.Dark,
       resizeOnFullScreen: true,
     },
     StatusBar: {
-      style: 'dark',
-      backgroundColor: '#ffffff'
+      style: StatusBarStyle.Light,
+      backgroundColor: 'transparent',
+      overlaysWebView: false
     },
     PushNotifications: {
       presentationOptions: ["badge", "sound", "alert"]

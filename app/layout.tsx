@@ -52,6 +52,10 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        <meta
+          name="viewport"
+          content="width=device-width, initial-scale=1, viewport-fit=cover"
+        />
         <style>{`
           html {
             font-family: ${GeistSans.style.fontFamily};
@@ -61,6 +65,27 @@ export default function RootLayout({
         `}</style>
       </head>
       <body className={`${GeistSans.variable} ${GeistMono.variable} min-h-screen`}>
+        <style jsx global>{`
+          /* Hide content until the app is fully ready */
+          html, body, #__next {
+            opacity: 0;
+            transition: opacity 0.3s ease-in-out;
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            min-height: 100%;
+          }
+          html.ready, html.ready body, html.ready #__next {
+            opacity: 1;
+          }
+          /* Ensure root layout takes full height and handles safe areas */
+          .root-layout {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+          }
+        `}</style>
         <SessionProvider
           basePath="/api/auth"
           refetchInterval={0} // Disable automatic refetching to avoid conflicts

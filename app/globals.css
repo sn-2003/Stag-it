@@ -73,20 +73,40 @@
     --sidebar-border: 240 3.7% 15.9%;
     --sidebar-ring: 217.2 10.6% 64.9%;
   }
-}
 
 @layer base {
   * {
     @apply border-border;
   }
+  /* Base body styles */
   body {
     @apply bg-background text-foreground;
+    /* Let the safe area be handled by the root layout */
+    padding: 0;
+    margin: 0;
+  }
+
+  /* Ensure the root element takes full height */
+  html, body, #__next {
+    min-height: 100%;
+    width: 100%;
+  }
+
+  /* Apply safe area insets to the root layout instead */
+  .root-layout {
+    padding-top: env(safe-area-inset-top);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+    padding-bottom: env(safe-area-inset-bottom);
+    min-height: 100vh;
+    box-sizing: border-box;
   }
 }
 
 @layer utilities {
   .text-balance {
     text-wrap: balance;
+{{ ... }}
   }
   
   /* Modern animations */
@@ -337,6 +357,7 @@
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 1;
+    line-clamp: 1;
   }
   
   .line-clamp-2 {
@@ -344,6 +365,7 @@
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
+    line-clamp: 2;
   }
   
   .line-clamp-3 {
@@ -351,5 +373,6 @@
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
+    line-clamp: 3;
   }
 }

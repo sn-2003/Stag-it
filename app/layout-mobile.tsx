@@ -11,6 +11,8 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
     if (isNative && isReady) {
       CapacitorStatusBar.setStyle('light');
       CapacitorSplashScreen.hide();
+      // Add 'ready' class to html element when app is ready
+      document.documentElement.classList.add('ready');
     }
   }, [isNative, isReady]);
 
@@ -22,5 +24,9 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
     );
   }
 
-  return <>{children}</>;
+  return (
+    <div className="root-layout">
+      {children}
+    </div>
+  );
 }
