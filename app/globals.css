@@ -80,25 +80,22 @@
   }
   /* Base body styles */
   body {
-    @apply bg-background text-foreground;
     /* Let the safe area be handled by the root layout */
     padding: 0;
     margin: 0;
   }
 
-  /* Ensure the root element takes full height */
-  html, body, #__next {
-    min-height: 100%;
-    width: 100%;
-  }
-
-  /* Apply safe area insets to the root layout instead */
+  /* Ensure root layout takes full height and handles safe areas */
   .root-layout {
-    padding-top: env(safe-area-inset-top);
-    padding-left: env(safe-area-inset-left);
-    padding-right: env(safe-area-inset-right);
-    padding-bottom: env(safe-area-inset-bottom);
     min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    /* Add safe area insets */
+    padding-top: env(safe-area-inset-top, 0);
+    padding-left: env(safe-area-inset-left, 0);
+    padding-right: env(safe-area-inset-right, 0);
+    padding-bottom: env(safe-area-inset-bottom, 0);
     box-sizing: border-box;
   }
 }

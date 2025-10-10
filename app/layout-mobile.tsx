@@ -9,7 +9,11 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (isNative && isReady) {
+      // Set status bar style to light (white text)
       CapacitorStatusBar.setStyle('light');
+      // Make sure the status bar is visible
+      CapacitorStatusBar.show();
+      // Hide splash screen
       CapacitorSplashScreen.hide();
       // Add 'ready' class to html element when app is ready
       document.documentElement.classList.add('ready');
