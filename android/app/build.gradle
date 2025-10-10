@@ -3,6 +3,7 @@ apply plugin: 'com.android.application'
 android {
     namespace "com.stagit.app"
     compileSdk rootProject.ext.compileSdkVersion
+    
     defaultConfig {
         applicationId "com.stagit.app"
         minSdkVersion rootProject.ext.minSdkVersion
@@ -10,16 +11,66 @@ android {
         versionCode 1
         versionName "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        
+        // Only package the following ABIs to reduce APK size
+        ndk {
+            abiFilters 'armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'
+        }
+        
         aaptOptions {
-             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
-             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+            // Enable PNG crunching
+            cruncherEnabled true
         }
     }
+    
     buildTypes {
+        debug {
+            // Enable code shrinking, obfuscation, and optimization for debug builds
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+        
         release {
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            // Enable code shrinking, obfuscation, and optimization for release builds
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            
+            // Enable resource shrinking
+            shrinkResources true
+            
+            // Enable ZIP compression for web assets
+            aaptOptions {
+                cruncherEnabled = true
+            }
+        }
+    }
+    
+    // Disable test builds for release
+    testBuildType 'debug'
+    
+    // Enable dex optimizations
+    dexOptions {
+        preDexLibraries true
+        javaMaxHeapSize "4g"
+    }
+    
+    // Enable resource shrinking
+    bundle {
+        language {
+            // Disable language split to reduce APK size
+            enableSplit = false
+        }
+        density {
+            // Enable density split to reduce APK size
+            enableSplit = true
+        }
+        abi {
+            // Enable ABI split to reduce APK size
+            enableSplit = true
         }
     }
 }
