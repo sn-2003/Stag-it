@@ -68,30 +68,21 @@
     --sidebar-foreground: 240 4.8% 95.9%;
     --sidebar-primary: 224.3 76.3% 94.1%;
     --sidebar-primary-foreground: 240 5.9% 10%;
-    --sidebar-accent: 240 3.7% 15.9%;
-    --sidebar-accent-foreground: 240 4.8% 95.9%;
-    --sidebar-border: 240 3.7% 15.9%;
-    --sidebar-ring: 217.2 10.6% 64.9%;
-  }
-
 @layer base {
   * {
     @apply border-border;
   }
-  /* Base body styles */
+  
   body {
-    /* Let the safe area be handled by the root layout */
     padding: 0;
     margin: 0;
   }
 
-  /* Ensure root layout takes full height and handles safe areas */
   .root-layout {
     min-height: 100vh;
     display: flex;
     flex-direction: column;
     width: 100%;
-    /* Add safe area insets */
     padding-top: env(safe-area-inset-top, 0);
     padding-left: env(safe-area-inset-left, 0);
     padding-right: env(safe-area-inset-right, 0);
@@ -103,7 +94,6 @@
 @layer utilities {
   .text-balance {
     text-wrap: balance;
-{{ ... }}
   }
   
   /* Modern animations */
