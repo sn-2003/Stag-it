@@ -14,6 +14,8 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    private UpdateManager updateManager;
+
     private void setupStatusBar() {
         if (getWindow() == null) return;
         
@@ -54,7 +56,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onResume() {
         super.onResume();
-        setupStatusBar();
+        updateManager.checkForUpdates();
     }
     
     @Override
@@ -69,6 +71,8 @@ public class MainActivity extends BridgeActivity {
         setTheme(R.style.AppTheme_NoActionBar);
         
         super.onCreate(savedInstanceState);
+        
+        updateManager = new UpdateManager(this);
         
         // Get the window
         Window window = getWindow();
