@@ -3,7 +3,7 @@ import type { NextRequest } from 'next/server';
 
 // Update these constants when releasing new versions
 const CURRENT_VERSION = '1.2.0';  // Current version in Play Store
-const MINIMUM_VERSION = '1.2.0';  // Minimum required version
+const MINIMUM_VERSION = '1.0.0';  // Minimum required version
 const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.stagit.app';
 
 function compareVersions(v1: string, v2: string): number {
@@ -20,7 +20,7 @@ function compareVersions(v1: string, v2: string): number {
 }
 
 export async function GET(request: NextRequest) {
-  const appVersion = request.headers.get('x-app-version') || '1.0.0';
+  const appVersion = request.headers.get('x-app-version');
   
   // Strict version comparison
   const requiresUpdate = compareVersions(appVersion, MINIMUM_VERSION) < 0;
