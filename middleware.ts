@@ -2,9 +2,54 @@ import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { getToken } from 'next-auth/jwt'
 
+// List of allowed origins (add your mobile app's URL here)
+const allowedOrigins = [
+  'http://localhost:19006', // Expo web
+  'http://localhost:19000', // Expo web alternative
+  'exp://', // Expo development clients
+  'https://your-app-domain.com', // Your production domain
+];
+
+// List of public API routes that don't require authentication
+const publicApiRoutes = [
+  '/api/auth',
+  '/api/health',
+  '/api/payments/phonepe/callback',
+  '/api/webhooks/phonepe',
+];
+
+// Helper to check if a path starts with any of the public API routes
+const isPublicApiRoute = (pathname: string) => {
+  return publicApiRoutes.some(route => pathname.startsWith(route));
+};
+
 export async function middleware(request: NextRequest) {
-  const { pathname } = request.nextUrl
-  const response = NextResponse.next()
+  const { pathname } = request.nextUrl;
+  const requestHeaders = new Headers(request.headers);
+  const response = NextResponse.next();
+  
+  // Handle CORS preflight requests
+  if (request.method === 'OPTIONS') {
+    const origin = request.headers.get('origin');
+    
+    if (origin && (allowedOrigins.some(o => origin.startsWith(o)) || process.env.NODE_ENV === 'development')) {
+      response.headers.set('Access-Control-Allow-Origin', origin);
+      response.headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+      response.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+      response.headers.set('Access-Control-Allow-Credentials', 'true');
+      response.headers.set('Access-Control-Expose-Headers', 'Content-Length, X-JWT');
+    }
+    
+    return response;
+  }
+  
+  // Handle CORS for actual requests
+  const origin = request.headers.get('origin');
+  if (origin && (allowedOrigins.some(o => origin.startsWith(o)) || process.env.NODE_ENV === 'development')) {
+    response.headers.set('Access-Control-Allow-Origin', origin);
+    response.headers.set('Access-Control-Allow-Credentials', 'true');
+    response.headers.set('Access-Control-Expose-Headers', 'Content-Length, X-JWT');
+  }
 
   // Apply caching strategies based on file type and path
   
@@ -45,17 +90,12 @@ export async function middleware(request: NextRequest) {
     response.headers.set('CDN-Cache-Control', 'public, max-age=120, stale-while-revalidate=30')
   }
 
-  // Skip middleware for auth, public paths, and API routes
-  // Public paths that don't require authentication
+  // Skip authentication for public paths and static files
   const publicPaths = [
     '/terms',
     '/privacy',
     '/about',
     '/_next',
-    '/api/auth',
-    '/api/club/register',
-    '/api/payments/phonepe/callback',
-    '/api/webhooks/phonepe',
     '/auth',
     '.ico',
     '.png',
@@ -64,23 +104,80 @@ export async function middleware(request: NextRequest) {
     '.gif',
     '.webp',
     '.svg'
-  ]
+  ];
 
   // Check if the current path is public
   const isPublicPath = publicPaths.some(publicPath => 
     pathname === publicPath || 
     pathname.startsWith(publicPath) || 
     pathname.endsWith(publicPath)
-  )
+  );
 
-  if (isPublicPath) {
-    return response
+  // Skip authentication for public paths and API routes that don't require auth
+  if (isPublicPath || isPublicApiRoute(pathname)) {
+    return response;
   }
 
-  // Get the session token
-  const session = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET })
+  // For API routes, handle JWT token authentication
+  if (pathname.startsWith('/api/')) {
+    // Get the authorization header
+    const authHeader = request.headers.get('authorization');
+    
+    // If no authorization header and it's an API route, return 401
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return new NextResponse(
+        JSON.stringify({ error: 'Authentication required' }), 
+        { status: 401, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // Verify the JWT token
+    try {
+      const token = authHeader.split(' ')[1];
+      
+      // Create a new request object with the token for getToken
+      const tokenRequest = new Request(request, {
+        headers: new Headers({
+          ...Object.fromEntries(request.headers.entries()),
+          authorization: `Bearer ${token}`
+        })
+      });
+      
+      const decoded = await getToken({ 
+        req: tokenRequest as any, // Type assertion needed due to Next.js types
+        secret: process.env.NEXTAUTH_SECRET 
+      });
+
+      if (!decoded) {
+        return new NextResponse(
+          JSON.stringify({ error: 'Invalid or expired token' }), 
+          { status: 401, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
+      // Add user info to request headers for API routes to use
+      requestHeaders.set('x-user-id', decoded.sub || '');
+      requestHeaders.set('x-user-email', decoded.email || '');
+      requestHeaders.set('x-user-name', decoded.name || '');
+
+      return NextResponse.next({
+        request: {
+          headers: requestHeaders,
+        },
+      });
+    } catch (error) {
+      console.error('JWT verification error:', error);
+      return new NextResponse(
+        JSON.stringify({ error: 'Invalid token' }), 
+        { status: 401, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+  }
+
+  // For non-API routes, use the existing session-based auth
+  const session = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
   
-  // If there's no session and the user is trying to access a protected route (except auth, club auth, dashboard, and root)
+  // Redirect to login if no session and trying to access a protected route
   if (
     !session &&
     !pathname.startsWith('/auth') &&
@@ -92,9 +189,9 @@ export async function middleware(request: NextRequest) {
     !pathname.startsWith('/events') &&
     pathname !== '/'
   ) {
-    const url = new URL('/auth/login', request.url)
-    url.searchParams.set('callbackUrl', pathname)
-    return NextResponse.redirect(url)
+    const url = new URL('/auth/login', request.url);
+    url.searchParams.set('callbackUrl', pathname);
+    return NextResponse.redirect(url);
   }
 
   return response

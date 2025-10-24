@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth/next"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { z } from "zod"
+import { getCurrentUser } from "@/lib/auth-helper"
 
 // Define validation schemas
 const profileSchema = z.object({
@@ -24,11 +25,81 @@ const preferencesSchema = z.object({
   preferredLocations: z.array(z.string()).optional(),
 })
 
+// GET /api/user/profile - Get current user's profile
+export async function GET(request: NextRequest) {
+  try {
+    const user = await getCurrentUser(request);
+    
+    if (!user) {
+      return NextResponse.json(
+        { error: "You must be logged in to view your profile" },
+        { status: 401 }
+      );
+    }
+
+    const profile = await prisma.user.findUnique({
+      where: { id: user.id },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        image: true,
+        fullName: true,
+        phone: true,
+        dateOfBirth: true,
+        gender: true,
+        location: true,
+        bio: true,
+        interests: true,
+        characteristics: true,
+        prompts: true,
+        preferences: {
+          select: {
+            preferredMusicGenres: true,
+            preferredEventTypes: true,
+            maxTicketPrice: true,
+            preferredLocations: true,
+          },
+        },
+      },
+    });
+
+    if (!profile) {
+      return NextResponse.json(
+        { error: "User not found" },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json({
+      profile: {
+        fullName: profile.fullName,
+        phone: profile.phone,
+        dateOfBirth: profile.dateOfBirth?.toISOString().split('T')[0],
+        gender: profile.gender,
+        location: profile.location,
+        bio: profile.bio,
+        interests: profile.interests,
+        characteristics: profile.characteristics,
+        prompts: profile.prompts,
+      },
+      preferences: profile.preferences || {}
+    });
+  } catch (error) {
+    console.error("Error fetching profile:", error);
+    return NextResponse.json(
+      { error: "An error occurred while fetching your profile. Please try again." },
+      { status: 500 }
+    );
+  }
+}
+
+// PUT /api/user/profile - Update current user's profile
 export async function PUT(request: NextRequest) {
   try {
-    const session = await getServerSession(authOptions)
+    const user = await getCurrentUser(request);
 
-    if (!session?.user?.id) {
+    if (!user) {
       return NextResponse.json(
         { error: "You must be logged in to update your profile" },
         { status: 401 }
@@ -65,7 +136,7 @@ export async function PUT(request: NextRequest) {
     // Update user profile in a transaction
     const [updatedUser] = await prisma.$transaction([
       prisma.user.update({
-        where: { id: session.user.id },
+        where: { id: user.id },
         data: {
           name: profileData.data.fullName,
           fullName: profileData.data.fullName,
@@ -95,10 +166,10 @@ export async function PUT(request: NextRequest) {
         },
       }),
       prisma.userPreference.upsert({
-        where: { userId: session.user.id },
+        where: { userId: user.id },
         update: preferencesData.data,
         create: {
-          userId: session.user.id,
+          userId: user.id,
           ...preferencesData.data,
         },
       }),

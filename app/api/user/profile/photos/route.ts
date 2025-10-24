@@ -1,14 +1,13 @@
 import { NextRequest, NextResponse } from "next/server"
-import { getServerSession } from "next-auth/next"
-import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { createClient } from "@supabase/supabase-js"
+import { getCurrentUser } from "@/lib/auth-helper"
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await getServerSession(authOptions)
+    const user = await getCurrentUser(request);
 
-    if (!session?.user?.id) {
+    if (!user?.id) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
@@ -25,7 +24,7 @@ export async function POST(request: NextRequest) {
     }
 
     const fileExt = file.name.split('.').pop()
-    const fileName = `${session.user.id}-${Date.now()}.${fileExt}`
+    const fileName = `${user.id}-${Date.now()}.${fileExt}`
     const filePath = `profile-photos/${fileName}`
 
     const { error: uploadError } = await supabase.storage
@@ -44,11 +43,11 @@ export async function POST(request: NextRequest) {
       .from('user-avatars')
       .getPublicUrl(filePath)
 
-    const userPhotosCount = await prisma.userPhoto.count({ where: { userId: session.user.id } })
+    const userPhotosCount = await prisma.userPhoto.count({ where: { userId: user.id } })
 
     const newPhoto = await prisma.userPhoto.create({
       data: {
-        userId: session.user.id,
+        userId: user.id,
         url: publicUrl,
         order: userPhotosCount + 1,
       },
@@ -64,9 +63,9 @@ export async function POST(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
-    const session = await getServerSession(authOptions)
+    const user = await getCurrentUser(request);
 
-    if (!session?.user?.id) {
+    if (!user?.id) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
@@ -80,7 +79,7 @@ export async function DELETE(request: NextRequest) {
       where: { id: photoId },
     })
 
-    if (!photo || photo.userId !== session.user.id) {
+    if (!photo || photo.userId !== user.id) {
       return NextResponse.json({ error: "Photo not found or you do not have permission to delete it" }, { status: 404 })
     }
 
@@ -107,7 +106,7 @@ export async function DELETE(request: NextRequest) {
 
     // Reorder remaining photos
     const remainingPhotos = await prisma.userPhoto.findMany({
-      where: { userId: session.user.id },
+      where: { userId: user.id },
       orderBy: { order: 'asc' }
     })
 
