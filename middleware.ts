@@ -5,7 +5,7 @@ import { getToken } from 'next-auth/jwt'
 // List of allowed origins (add your mobile app's URL here)
 const allowedOrigins = [
   'http://localhost:19006', // Expo web
-  'http://localhost:8081/',
+  'http://localhost:8081',
   'http://localhost:19000', // Expo web alternative
   'exp://192.168.10.210:8081/', // Expo development clients
   'https://your-app-domain.com', // Your production domain
@@ -215,13 +215,8 @@ export async function middleware(request: NextRequest) {
 export const config = {
   matcher: [
     /*
-     * Match all request paths except for the ones starting with:
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
-     * - static files (png, jpg, etc.)
+     * Match all request paths including API routes
      */
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
-    '/api/:path*',
+    '/((?!_next/static|_next/image|favicon.ico).*)',
   ],
 }
