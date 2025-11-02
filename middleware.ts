@@ -17,6 +17,16 @@ const publicApiRoutes = [
   '/api/health',
   '/api/payments/phonepe/callback',
   '/api/webhooks/phonepe',
+  '/api/events',
+  '/api/clubs',
+];
+
+// List of API routes that use JWT Bearer token authentication (mobile)
+const jwtAuthRoutes = [
+  '/api/user',
+  '/api/stag',
+  '/api/bookings',
+  '/api/notifications',
 ];
 
 // Helper to check if a path starts with any of the public API routes
@@ -24,10 +34,22 @@ const isPublicApiRoute = (pathname: string) => {
   return publicApiRoutes.some(route => pathname.startsWith(route));
 };
 
+// Helper to check if a path uses JWT auth
+const isJwtAuthRoute = (pathname: string) => {
+  return jwtAuthRoutes.some(route => pathname.startsWith(route));
+};
+
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const requestHeaders = new Headers(request.headers);
   const response = NextResponse.next();
+  
+  // Log ALL requests for debugging
+  console.log('[Middleware] Request:', request.method, pathname);
+  const authHeader = request.headers.get('authorization');
+  if (authHeader) {
+    console.log('[Middleware] Authorization header present:', authHeader.substring(0, 30) + '...');
+  }
   
   // Handle CORS preflight requests
   if (request.method === 'OPTIONS') {
@@ -125,9 +147,26 @@ export async function middleware(request: NextRequest) {
     const authHeader = request.headers.get('authorization');
     
     console.log('[Middleware] API route:', pathname);
-    console.log('[Middleware] Auth header:', authHeader ? 'Present' : 'Missing');
+    console.log('[Middleware] Auth header:', authHeader ? `Present (${authHeader.substring(0, 20)}...)` : 'Missing');
     
-    // If no authorization header and it's an API route that requires auth, check for session
+    // Check if this is a JWT auth route
+    if (isJwtAuthRoute(pathname)) {
+      console.log('[Middleware] JWT auth route detected');
+      
+      if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        console.log('[Middleware] No Bearer token for JWT route - returning 401');
+        return new NextResponse(
+          JSON.stringify({ error: 'Authentication required - Bearer token missing' }), 
+          { status: 401, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      
+      // JWT Bearer token found - let the API route handle verification
+      console.log('[Middleware] Bearer token found, passing to API route');
+      return response;
+    }
+    
+    // For non-JWT routes, try session-based auth
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
       // Try session-based auth (for web)
       const session = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
@@ -145,9 +184,8 @@ export async function middleware(request: NextRequest) {
       return response;
     }
 
-    // JWT Bearer token found - let the API route handle verification
-    // Don't verify here to avoid double verification
-    console.log('[Middleware] Bearer token found, passing to API route');
+    // JWT Bearer token found for non-JWT route - still pass it through
+    console.log('[Middleware] Bearer token found for non-JWT route, passing through');
     return response;
   }
 
@@ -182,8 +220,8 @@ export const config = {
      * - _next/image (image optimization files)
      * - favicon.ico (favicon file)
      * - static files (png, jpg, etc.)
-     * - auth routes
      */
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$|/api/auth/).*)',
+    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/api/:path*',
   ],
 }
