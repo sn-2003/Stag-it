@@ -1,6 +1,6 @@
 import { getServerSession } from "next-auth/next";
 import { NextRequest } from "next/server";
-import { authOptions } from "@/lib/auth.config";
+import { authOptions } from "@/lib/auth";
 import { getUserFromToken, getTokenFromRequest } from "./jwt-helper";
 
 interface AuthUser {
@@ -30,27 +30,39 @@ export async function getAuthSessionOrToken(req: NextRequest): Promise<{ user: A
     }
 
     // If no session, try to get token from Authorization header (for mobile)
-    const token = getTokenFromRequest(new Request(req.url, { headers: req.headers }));
+    const authHeader = req.headers.get('authorization');
     
-    if (token) {
-      console.log('Token found in Authorization header');
-      const user = getUserFromToken(token);
+    if (authHeader) {
+      console.log('Authorization header found:', authHeader.substring(0, 20) + '...');
       
-      if (user) {
-        console.log('User authenticated via JWT token');
-        return { 
-          user: {
-            id: user.id,
-            email: user.email,
-            name: user.name || null,
-            image: null, // Mobile might not have image in token
-          }
-        };
+      if (!authHeader.startsWith('Bearer ')) {
+        console.log('Authorization header does not start with Bearer');
       } else {
-        console.log('Invalid or expired JWT token');
+        const token = authHeader.substring(7).trim();
+        
+        if (token) {
+          console.log('Token extracted from header (length:', token.length + ')');
+          const user = getUserFromToken(token);
+          
+          if (user) {
+            console.log('User authenticated via JWT token:', user.email);
+            return { 
+              user: {
+                id: user.id,
+                email: user.email,
+                name: user.name || null,
+                image: null, // Mobile might not have image in token
+              }
+            };
+          } else {
+            console.log('Invalid or expired JWT token');
+          }
+        } else {
+          console.log('No token found after Bearer');
+        }
       }
     } else {
-      console.log('No valid token found in Authorization header');
+      console.log('No Authorization header found');
     }
 
     return { user: null };
