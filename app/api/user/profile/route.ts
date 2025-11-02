@@ -28,14 +28,18 @@ const preferencesSchema = z.object({
 // GET /api/user/profile - Get current user's profile
 export async function GET(request: NextRequest) {
   try {
+    console.log('[Profile API] Fetching profile...');
     const user = await getCurrentUser(request);
     
     if (!user) {
+      console.log('[Profile API] No user found - authentication failed');
       return NextResponse.json(
         { error: "You must be logged in to view your profile" },
         { status: 401 }
       );
     }
+    
+    console.log('[Profile API] User authenticated:', user.email);
 
     const profile = await prisma.user.findUnique({
       where: { id: user.id },
@@ -53,6 +57,18 @@ export async function GET(request: NextRequest) {
         interests: true,
         characteristics: true,
         prompts: true,
+        emailVerified: true,
+        photos: {
+          select: {
+            id: true,
+            url: true,
+            order: true,
+            userId: true,
+          },
+          orderBy: {
+            order: 'asc'
+          }
+        },
         preferences: {
           select: {
             preferredMusicGenres: true,
@@ -65,13 +81,33 @@ export async function GET(request: NextRequest) {
     });
 
     if (!profile) {
+      console.log('[Profile API] User not found in database');
       return NextResponse.json(
         { error: "User not found" },
         { status: 404 }
       );
     }
 
+    console.log('[Profile API] Profile data retrieved successfully');
+
+    // Return data in format expected by mobile app
     return NextResponse.json({
+      id: profile.id,
+      name: profile.name,
+      fullName: profile.fullName,
+      email: profile.email,
+      phone: profile.phone,
+      dateOfBirth: profile.dateOfBirth?.toISOString().split('T')[0],
+      gender: profile.gender,
+      location: profile.location,
+      bio: profile.bio,
+      interests: profile.interests,
+      characteristics: profile.characteristics,
+      prompts: profile.prompts,
+      emailVerified: profile.emailVerified,
+      photos: profile.photos || [],
+      preferences: profile.preferences || {},
+      // Keep the nested format for backward compatibility
       profile: {
         fullName: profile.fullName,
         phone: profile.phone,
@@ -82,8 +118,7 @@ export async function GET(request: NextRequest) {
         interests: profile.interests,
         characteristics: profile.characteristics,
         prompts: profile.prompts,
-      },
-      preferences: profile.preferences || {}
+      }
     });
   } catch (error) {
     console.error("Error fetching profile:", error);
