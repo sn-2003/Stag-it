@@ -5,9 +5,9 @@ import { getToken } from 'next-auth/jwt'
 // List of allowed origins (add your mobile app's URL here)
 const allowedOrigins = [
   'http://localhost:19006', // Expo web
-  'http://localhost:8081',
+  'http://localhost:8081/',
   'http://localhost:19000', // Expo web alternative
-  'exp://192.168.10.210:8081', // Expo development clients
+  'exp://192.168.10.210:8081/', // Expo development clients
   'https://your-app-domain.com', // Your production domain
 ];
 
@@ -124,55 +124,31 @@ export async function middleware(request: NextRequest) {
     // Get the authorization header
     const authHeader = request.headers.get('authorization');
     
-    // If no authorization header and it's an API route, return 401
+    console.log('[Middleware] API route:', pathname);
+    console.log('[Middleware] Auth header:', authHeader ? 'Present' : 'Missing');
+    
+    // If no authorization header and it's an API route that requires auth, check for session
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      return new NextResponse(
-        JSON.stringify({ error: 'Authentication required' }), 
-        { status: 401, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
-    // Verify the JWT token
-    try {
-      const token = authHeader.split(' ')[1];
+      // Try session-based auth (for web)
+      const session = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
       
-      // Create a new request object with the token for getToken
-      const tokenRequest = new Request(request, {
-        headers: new Headers({
-          ...Object.fromEntries(request.headers.entries()),
-          authorization: `Bearer ${token}`
-        })
-      });
-      
-      const decoded = await getToken({ 
-        req: tokenRequest as any, // Type assertion needed due to Next.js types
-        secret: process.env.NEXTAUTH_SECRET 
-      });
-
-      if (!decoded) {
+      if (!session) {
+        console.log('[Middleware] No Bearer token and no session - returning 401');
         return new NextResponse(
-          JSON.stringify({ error: 'Invalid or expired token' }), 
+          JSON.stringify({ error: 'Authentication required' }), 
           { status: 401, headers: { 'Content-Type': 'application/json' } }
         );
       }
-
-      // Add user info to request headers for API routes to use
-      requestHeaders.set('x-user-id', decoded.sub || '');
-      requestHeaders.set('x-user-email', decoded.email || '');
-      requestHeaders.set('x-user-name', decoded.name || '');
-
-      return NextResponse.next({
-        request: {
-          headers: requestHeaders,
-        },
-      });
-    } catch (error) {
-      console.error('JWT verification error:', error);
-      return new NextResponse(
-        JSON.stringify({ error: 'Invalid token' }), 
-        { status: 401, headers: { 'Content-Type': 'application/json' } }
-      );
+      
+      // Session exists, allow the request to proceed
+      console.log('[Middleware] Session-based auth successful');
+      return response;
     }
+
+    // JWT Bearer token found - let the API route handle verification
+    // Don't verify here to avoid double verification
+    console.log('[Middleware] Bearer token found, passing to API route');
+    return response;
   }
 
   // For non-API routes, use the existing session-based auth
