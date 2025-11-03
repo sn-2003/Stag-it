@@ -1,7 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
-import { getServerSession } from "next-auth/next"
-import { authOptions } from "@/lib/auth.config"
+import { getCurrentUser } from "@/lib/auth-helper"
 import crypto from "crypto"
 import { getPhonePeClient, getPhonePeConfig, validatePhonePeConfig } from "@/lib/phonepe-config"
 import { StandardCheckoutPayRequest, CreateSdkOrderRequest } from 'pg-sdk-node';
@@ -58,15 +57,15 @@ export async function POST(request: NextRequest) {
     }
     
     // Verify user authentication
-    const session = await getServerSession(authOptions);
+    const user = await getCurrentUser(request);
     
-    if (!session?.user) {
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized - No session" }, { status: 401 })
     }
 
-    // Use the session user ID if userId is not provided
-    const effectiveUserId = userId || session.user.id
-    const userEmail = session.user.email
+    // Use the user ID if userId is not provided
+    const effectiveUserId = userId || user.id
+    const userEmail = user.email
     
     if (!effectiveUserId && !userEmail) {
       return NextResponse.json({ 
@@ -74,7 +73,7 @@ export async function POST(request: NextRequest) {
       }, { status: 400 })
     }
     
-    if (userId && session.user.id !== userId) {
+    if (userId && user.id !== userId) {
       return NextResponse.json({ error: "Unauthorized - User ID mismatch" }, { status: 403 })
     }
 

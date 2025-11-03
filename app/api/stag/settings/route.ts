@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
-import { getServerSession } from "next-auth/next"
-import { authOptions } from "@/lib/auth"
+import { getCurrentUser } from "@/lib/auth-helper"
 import { prisma } from "@/lib/prisma"
 import { z } from "zod"
 
@@ -17,13 +16,13 @@ const settingsSchema = z.object({
 
 export async function GET(request: NextRequest) {
   try {
-    const session = await getServerSession(authOptions)
-    if (!session?.user) {
+    const user = await getCurrentUser(request)
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
     const settings = await prisma.stagUserSettings.findUnique({
-      where: { userId: session.user.id }
+      where: { userId: user.id }
     })
 
     return NextResponse.json({ 
@@ -48,8 +47,8 @@ export async function GET(request: NextRequest) {
 
 export async function PUT(request: NextRequest) {
   try {
-    const session = await getServerSession(authOptions)
-    if (!session?.user) {
+    const user = await getCurrentUser(request)
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
@@ -73,10 +72,10 @@ export async function PUT(request: NextRequest) {
     }
 
     const settings = await prisma.stagUserSettings.upsert({
-      where: { userId: session.user.id },
+      where: { userId: user.id },
       update: data,
       create: {
-        userId: session.user.id,
+        userId: user.id,
         ...data
       }
     })

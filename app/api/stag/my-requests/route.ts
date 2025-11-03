@@ -1,18 +1,17 @@
 import { NextRequest, NextResponse } from "next/server"
-import { getServerSession } from "next-auth/next"
-import { authOptions } from "@/lib/auth"
+import { getCurrentUser } from "@/lib/auth-helper"
 import { prisma } from "@/lib/prisma"
 
 export async function GET(request: NextRequest) {
   try {
-    const session = await getServerSession(authOptions)
-    if (!session?.user) {
+    const user = await getCurrentUser(request)
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
     // Get user's requests with match information
     const requests = await prisma.stagRequest.findMany({
-      where: { userId: session.user.id },
+      where: { userId: user.id },
       include: {
         user: {
           select: {
@@ -61,7 +60,7 @@ export async function GET(request: NextRequest) {
     const todayLimit = await prisma.stagRequestLimit.findUnique({
       where: {
         userId_date: {
-          userId: session.user.id,
+          userId: user.id,
           date: today
         }
       }

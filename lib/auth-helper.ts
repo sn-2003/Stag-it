@@ -3,11 +3,18 @@ import { NextRequest } from "next/server";
 import { authOptions } from "@/lib/auth";
 import { getUserFromToken, getTokenFromRequest } from "./jwt-helper";
 
-interface AuthUser {
+export interface AuthUser {
   id: string;
   email: string;
   name?: string | null;
   image?: string | null;
+  gender?: 'MALE' | 'FEMALE' | 'OTHER' | null;
+  dateOfBirth?: Date | null;
+  stagSettings?: {
+    id: string;
+    // Add other stag settings properties as needed
+    [key: string]: any;
+  } | null;
 }
 
 /**
@@ -25,6 +32,9 @@ export async function getAuthSessionOrToken(req: NextRequest): Promise<{ user: A
           email: session.user.email || '',
           name: session.user.name || null,
           image: session.user.image || null,
+          gender: (session.user as any).gender || null,
+          dateOfBirth: (session.user as any).dateOfBirth ? new Date((session.user as any).dateOfBirth) : null,
+          stagSettings: (session.user as any).stagSettings || null
         }
       };
     }

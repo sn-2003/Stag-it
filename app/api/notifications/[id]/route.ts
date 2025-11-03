@@ -1,48 +1,57 @@
 import { NextRequest, NextResponse } from "next/server"
-import { getServerSession } from "next-auth"
-import { authOptions } from "@/lib/auth"
+import { getCurrentUser } from "@/lib/auth-helper"
 import { prisma } from "@/lib/prisma"
+import { NotificationType } from "@prisma/client"
 
-export async function PATCH(
-  request: NextRequest,
-  { params }: { params: { id: string } }
-) {
+export async function GET(request: NextRequest) {
   try {
-    const session = await getServerSession(authOptions)
+    const user = await getCurrentUser(request)
     
-    if (!session?.user?.id) {
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    const body = await request.json()
-    const { isRead } = body
+    const { searchParams } = new URL(request.url)
+    const page = parseInt(searchParams.get("page") || "1")
+    const limit = parseInt(searchParams.get("limit") || "20")
+    const unreadOnly = searchParams.get("unreadOnly") === "true"
 
-    // Verify the notification belongs to the current user
-    const existingNotification = await prisma.notification.findFirst({
-      where: {
-        id: params.id,
-        userId: session.user.id
-      }
-    })
+    const skip = (page - 1) * limit
 
-    if (!existingNotification) {
-      return NextResponse.json(
-        { error: "Notification not found" },
-        { status: 404 }
-      )
+    const where = {
+      userId: user.id,
+      ...(unreadOnly && { isRead: false })
     }
 
-    const notification = await prisma.notification.update({
-      where: { id: params.id },
-      data: { 
-        isRead: isRead !== undefined ? isRead : true,
-        updatedAt: new Date()
+    const [notifications, total] = await Promise.all([
+      prisma.notification.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        skip,
+        take: limit,
+      }),
+      prisma.notification.count({ where })
+    ])
+
+    const unreadCount = await prisma.notification.count({
+      where: {
+        userId: user.id,
+        isRead: false
       }
     })
 
-    return NextResponse.json(notification)
+    return NextResponse.json({
+      notifications,
+      pagination: {
+        page,
+        limit,
+        total,
+        pages: Math.ceil(total / limit)
+      },
+      unreadCount
+    })
   } catch (error) {
-    console.error("Error updating notification:", error)
+    console.error("Error fetching notifications:", error)
     return NextResponse.json(
       { error: "Internal server error" },
       { status: 500 }
@@ -50,39 +59,37 @@ export async function PATCH(
   }
 }
 
-export async function DELETE(
-  request: NextRequest,
-  { params }: { params: { id: string } }
-) {
+export async function POST(request: NextRequest) {
   try {
-    const session = await getServerSession(authOptions)
+    const user = await getCurrentUser(request)
     
-    if (!session?.user?.id) {
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    // Verify the notification belongs to the current user
-    const existingNotification = await prisma.notification.findFirst({
-      where: {
-        id: params.id,
-        userId: session.user.id
-      }
-    })
+    const body = await request.json()
+    const { title, message, type = "INFO", metadata } = body
 
-    if (!existingNotification) {
+    if (!title || !message) {
       return NextResponse.json(
-        { error: "Notification not found" },
-        { status: 404 }
+        { error: "Title and message are required" },
+        { status: 400 }
       )
     }
 
-    await prisma.notification.delete({
-      where: { id: params.id }
+    const notification = await prisma.notification.create({
+      data: {
+        userId: user.id,
+        title,
+        message,
+        type: type as NotificationType,
+        metadata: metadata || null
+      }
     })
 
-    return NextResponse.json({ message: "Notification deleted successfully" })
+    return NextResponse.json(notification, { status: 201 })
   } catch (error) {
-    console.error("Error deleting notification:", error)
+    console.error("Error creating notification:", error)
     return NextResponse.json(
       { error: "Internal server error" },
       { status: 500 }

@@ -1,14 +1,13 @@
 import { NextRequest, NextResponse } from "next/server"
-import { getServerSession } from "next-auth"
-import { authOptions } from "@/lib/auth"
+import { getCurrentUser } from "@/lib/auth-helper"
 import { prisma } from "@/lib/prisma"
 import { unstable_cache } from "next/cache"
 
 export async function GET(request: NextRequest) {
   try {
-    const session = await getServerSession(authOptions)
+    const user = await getCurrentUser(request)
     
-    if (!session?.user?.id) {
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
@@ -25,11 +24,11 @@ export async function GET(request: NextRequest) {
       ["notification-unread-count"],
       {
         revalidate: 30,
-        tags: [`notifications-${session.user.id}`]
+        tags: [`notifications-${user.id}`]
       }
     )
 
-    const unreadCount = await getCachedUnreadCount(session.user.id)
+    const unreadCount = await getCachedUnreadCount(user.id)
 
     return NextResponse.json({ unreadCount })
   } catch (error) {

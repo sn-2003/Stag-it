@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
-import { getServerSession } from "next-auth/next"
-import { authOptions } from "@/lib/auth"
+import { getCurrentUser } from "@/lib/auth-helper"
 import { prisma } from "@/lib/prisma"
 
 export async function DELETE(
@@ -8,8 +7,8 @@ export async function DELETE(
   { params }: { params: { matchId: string } }
 ) {
   try {
-    const session = await getServerSession(authOptions)
-    if (!session?.user) {
+    const user = await getCurrentUser(request)
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
@@ -20,8 +19,8 @@ export async function DELETE(
       where: {
         id: params.matchId,
         OR: [
-          { girlUserId: session.user.id },
-          { boyUserId: session.user.id }
+          { girlUserId: user.id },
+          { boyUserId: user.id }
         ],
         status: 'MATCHED'
       }
@@ -37,7 +36,7 @@ export async function DELETE(
       data: {
         status: 'ENDED',
         endedAt: new Date(),
-        endedBy: session.user.id,
+        endedBy: user.id,
         endReason: reason || 'User ended match'
       }
     })
@@ -54,8 +53,8 @@ export async function PATCH(
   { params }: { params: { matchId: string } }
 ) {
   try {
-    const session = await getServerSession(authOptions)
-    if (!session?.user) {
+    const user = await getCurrentUser(request)
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
@@ -67,8 +66,8 @@ export async function PATCH(
         where: {
           id: params.matchId,
           OR: [
-            { girlUserId: session.user.id },
-            { boyUserId: session.user.id }
+            { girlUserId: user.id },
+            { boyUserId: user.id }
           ]
         }
       })
@@ -78,17 +77,17 @@ export async function PATCH(
       }
 
       // Block the other user
-      const otherUserId = match.girlUserId === session.user.id ? match.boyUserId : match.girlUserId
+      const otherUserId = match.girlUserId === user.id ? match.boyUserId : match.girlUserId
 
       await prisma.stagUserSettings.upsert({
-        where: { userId: session.user.id },
+        where: { userId: user.id },
         update: {
           blockedUserIds: {
             push: otherUserId
           }
         },
         create: {
-          userId: session.user.id,
+          userId: user.id,
           blockedUserIds: [otherUserId]
         }
       })
@@ -99,7 +98,7 @@ export async function PATCH(
         data: {
           status: 'BLOCKED',
           endedAt: new Date(),
-          endedBy: session.user.id,
+          endedBy: user.id,
           endReason: 'User blocked'
         }
       })

@@ -5,7 +5,7 @@ import { getToken } from 'next-auth/jwt'
 // List of allowed origins (add your mobile app's URL here)
 const allowedOrigins = [
   'http://localhost:19006', // Expo web
-  'http://localhost:8081',
+  'http://localhost:8081/',
   'http://localhost:19000', // Expo web alternative
   'exp://192.168.10.210:8081/', // Expo development clients
   'https://your-app-domain.com', // Your production domain
@@ -27,6 +27,9 @@ const jwtAuthRoutes = [
   '/api/stag',
   '/api/bookings',
   '/api/notifications',
+  '/api/payments/phonepe-create-order',
+  '/api/payments/retry',
+  '/api/payments/create-whatsapp-payment',
 ];
 
 // Helper to check if a path starts with any of the public API routes
@@ -43,13 +46,6 @@ export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const requestHeaders = new Headers(request.headers);
   const response = NextResponse.next();
-  
-  // Log ALL requests for debugging
-  console.log('[Middleware] Request:', request.method, pathname);
-  const authHeader = request.headers.get('authorization');
-  if (authHeader) {
-    console.log('[Middleware] Authorization header present:', authHeader.substring(0, 30) + '...');
-  }
   
   // Handle CORS preflight requests
   if (request.method === 'OPTIONS') {
@@ -143,18 +139,11 @@ export async function middleware(request: NextRequest) {
 
   // For API routes, handle JWT token authentication
   if (pathname.startsWith('/api/')) {
-    // Get the authorization header
     const authHeader = request.headers.get('authorization');
-    
-    console.log('[Middleware] API route:', pathname);
-    console.log('[Middleware] Auth header:', authHeader ? `Present (${authHeader.substring(0, 20)}...)` : 'Missing');
     
     // Check if this is a JWT auth route
     if (isJwtAuthRoute(pathname)) {
-      console.log('[Middleware] JWT auth route detected');
-      
       if (!authHeader || !authHeader.startsWith('Bearer ')) {
-        console.log('[Middleware] No Bearer token for JWT route - returning 401');
         return new NextResponse(
           JSON.stringify({ error: 'Authentication required - Bearer token missing' }), 
           { status: 401, headers: { 'Content-Type': 'application/json' } }
@@ -162,7 +151,6 @@ export async function middleware(request: NextRequest) {
       }
       
       // JWT Bearer token found - let the API route handle verification
-      console.log('[Middleware] Bearer token found, passing to API route');
       return response;
     }
     
@@ -172,7 +160,6 @@ export async function middleware(request: NextRequest) {
       const session = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
       
       if (!session) {
-        console.log('[Middleware] No Bearer token and no session - returning 401');
         return new NextResponse(
           JSON.stringify({ error: 'Authentication required' }), 
           { status: 401, headers: { 'Content-Type': 'application/json' } }
@@ -180,12 +167,10 @@ export async function middleware(request: NextRequest) {
       }
       
       // Session exists, allow the request to proceed
-      console.log('[Middleware] Session-based auth successful');
       return response;
     }
 
     // JWT Bearer token found for non-JWT route - still pass it through
-    console.log('[Middleware] Bearer token found for non-JWT route, passing through');
     return response;
   }
 

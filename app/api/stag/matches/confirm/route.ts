@@ -1,13 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth-helper";
 import { prisma } from "@/lib/prisma";
 import { createMatchConfirmedNotification } from "@/lib/notifications";
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await getServerSession(authOptions);
-    if (!session?.user) {
+    const user = await getCurrentUser(request);
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -40,7 +39,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Verify that the current user is the original requester
-    if (pendingMatch.request.userId !== session.user.id) {
+    if (pendingMatch.request.userId !== user.id) {
       return NextResponse.json({ error: "You are not authorized to confirm this match" }, { status: 403 });
     }
 

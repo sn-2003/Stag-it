@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
-import { getServerSession } from "next-auth/next"
-import { authOptions } from "@/lib/auth"
+import { getCurrentUser } from "@/lib/auth-helper"
 import { prisma } from "@/lib/prisma"
 import { z } from "zod"
 import { getIO } from "@/lib/socket.js";
@@ -16,8 +15,8 @@ export async function GET(
 ) {
   const { params } = context;
   try {
-    const session = await getServerSession(authOptions)
-    if (!session?.user) {
+    const user = await getCurrentUser(request)
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
@@ -26,8 +25,8 @@ export async function GET(
       where: {
         id: params.matchId,
         OR: [
-          { girlUserId: session.user.id },
-          { boyUserId: session.user.id }
+          { girlUserId: user.id },
+          { boyUserId: user.id }
         ],
         status: 'MATCHED'
       }
@@ -62,7 +61,7 @@ export async function GET(
     await prisma.stagChat.updateMany({
       where: {
         matchId: params.matchId,
-        senderId: { not: session.user.id },
+        senderId: { not: user.id },
         isRead: false
       },
       data: {
@@ -87,8 +86,8 @@ export async function POST(
 ) {
   const { params } = context;
   try {
-    const session = await getServerSession(authOptions)
-    if (!session?.user) {
+    const user = await getCurrentUser(request)
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
@@ -109,8 +108,8 @@ export async function POST(
       where: {
         id: params.matchId,
         OR: [
-          { girlUserId: session.user.id },
-          { boyUserId: session.user.id }
+          { girlUserId: user.id },
+          { boyUserId: user.id }
         ],
         status: 'MATCHED'
       }
@@ -124,7 +123,7 @@ export async function POST(
     const chatMessage = await prisma.stagChat.create({
       data: {
         matchId: params.matchId,
-        senderId: session.user.id,
+        senderId: user.id,
         message,
         messageType
       },

@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
-import { getServerSession } from "next-auth/next"
-import { authOptions } from "@/lib/auth"
+import { getCurrentUser } from "@/lib/auth-helper"
 import { prisma } from "@/lib/prisma"
 import { z } from "zod"
 import { createMatchRequestNotification } from "@/lib/notifications"
@@ -29,24 +28,14 @@ const getRequestsSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await getServerSession(authOptions)
-    if (!session?.user) {
+    const currentUser = await getCurrentUser(request)
+    if (!currentUser) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    // Get user details
-    const user = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { gender: true, dateOfBirth: true }
-    })
-
-    if (!user) {
-      return NextResponse.json({ error: "User not found" }, { status: 404 })
-    }
-
     // Check age requirement (18+)
-    if (user.dateOfBirth) {
-      const age = new Date().getFullYear() - new Date(user.dateOfBirth).getFullYear()
+    if (currentUser.dateOfBirth) {
+      const age = new Date().getFullYear() - new Date(currentUser.dateOfBirth).getFullYear()
       if (age < 18) {
         return NextResponse.json({ error: "Must be 18+ to use matchmaking" }, { status: 403 })
       }
@@ -97,7 +86,7 @@ export async function POST(request: NextRequest) {
     const requestLimit = await prisma.stagRequestLimit.findUnique({
       where: {
         userId_date: {
-          userId: session.user.id,
+          userId: currentUser.id,
           date: today
         }
       }
@@ -113,7 +102,7 @@ export async function POST(request: NextRequest) {
     // Check if user has an active request
     const existingRequest = await prisma.stagRequest.findFirst({
       where: {
-        userId: session.user.id,
+        userId: currentUser.id,
         isActive: true,
         expiresAt: { gt: new Date() }
       }
@@ -132,7 +121,7 @@ export async function POST(request: NextRequest) {
 
     const stagRequest = await prisma.stagRequest.create({
       data: {
-        userId: session.user.id,
+        userId: currentUser.id,
         preferredClubId: validPreferredClubId,
         preferredEventId: validPreferredEventId,
         note,
@@ -164,7 +153,7 @@ export async function POST(request: NextRequest) {
     await prisma.stagRequestLimit.upsert({
       where: {
         userId_date: {
-          userId: session.user.id,
+          userId: currentUser.id,
           date: today
         }
       },
@@ -172,7 +161,7 @@ export async function POST(request: NextRequest) {
         requestCount: { increment: 1 }
       },
       create: {
-        userId: session.user.id,
+        userId: currentUser.id,
         date: today,
         requestCount: 1
       }
@@ -181,7 +170,7 @@ export async function POST(request: NextRequest) {
     // Create notification for match request
     try {
       await createMatchRequestNotification(
-        session.user.id, 
+        currentUser.id, 
         stagRequest.user.name || 'User', 
         'Stag Matching', 
         stagRequest.id
@@ -200,27 +189,13 @@ export async function POST(request: NextRequest) {
 
 export async function GET(request: NextRequest) {
   try {
-    const session = await getServerSession(authOptions)
-    if (!session?.user) {
+    const currentUser = await getCurrentUser(request)
+    if (!currentUser) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    // Get user details
-    const user = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { 
-        gender: true, 
-        dateOfBirth: true,
-        stagSettings: true
-      }
-    })
-
-    if (!user) {
-      return NextResponse.json({ error: "User not found" }, { status: 404 })
-    }
-
     // Check if matchmaking is enabled
-    if (!user.stagSettings?.isMatchmakingEnabled) {
+    if (!currentUser.stagSettings?.isMatchmakingEnabled) {
       return NextResponse.json({ error: "Matchmaking is not enabled. Please enable it in settings." }, { status: 403 })
     }
 
@@ -248,7 +223,7 @@ export async function GET(request: NextRequest) {
     } = validation.data
 
     // Get user settings for filtering
-    const settings = user.stagSettings
+    const settings = currentUser.stagSettings
     const userLat = latitude ? parseFloat(latitude) : null
     const userLng = longitude ? parseFloat(longitude) : null
     const maxDist = maxDistance ? parseInt(maxDistance) : settings?.maxDistance || 10
@@ -256,7 +231,7 @@ export async function GET(request: NextRequest) {
     const maxAgeFilter = maxAge ? parseInt(maxAge) : settings?.maxAge || 35
 
     // Determine opposite gender for filtering
-    const oppositeGender = user.gender === 'MALE' ? 'FEMALE' : 'MALE';
+    const oppositeGender = currentUser.gender === 'MALE' ? 'FEMALE' : 'MALE';
 
     // Build where clause
     const whereClause: any = {
@@ -264,7 +239,7 @@ export async function GET(request: NextRequest) {
       expiresAt: { gt: new Date() },
       userId: { 
         notIn: [
-          session.user.id, // Exclude self
+          currentUser.id, // Exclude self
           ...(settings?.blockedUserIds || []) // Exclude blocked users
         ]
       },
@@ -372,8 +347,8 @@ export async function GET(request: NextRequest) {
     const existingMatches = await prisma.stagMatch.findMany({
       where: {
         OR: [
-          { girlUserId: session.user.id },
-          { boyUserId: session.user.id }
+          { girlUserId: currentUser.id },
+          { boyUserId: currentUser.id }
         ],
         requestId: { in: filteredRequests.map((r: any) => r.id) }
       },

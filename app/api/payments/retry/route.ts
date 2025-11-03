@@ -1,13 +1,12 @@
-import { NextResponse } from "next/server"
-import { getServerSession } from "next-auth/next"
-import { authOptions } from "@/lib/auth"
+import { NextRequest, NextResponse } from "next/server"
+import { getCurrentUser } from "@/lib/auth-helper"
 import { prisma } from "@/lib/prisma"
 import { retryPayment } from "@/lib/payment-utils"
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
-    const session = await getServerSession(authOptions)
-    if (!session?.user) {
+    const user = await getCurrentUser(request)
+    if (!user) {
       return NextResponse.json(
         { 
           success: false,
@@ -42,7 +41,7 @@ export async function POST(request: Request) {
       SELECT id, payment_status, retry_attempts, last_retry_attempt, failed_at
       FROM payments
       WHERE phonepe_merchant_order_id = ${orderId}
-      AND user_id = ${session.user.id}::uuid
+      AND user_id = ${user.id}::uuid
       LIMIT 1
     `
 
@@ -102,7 +101,7 @@ export async function POST(request: Request) {
     // Call the retry payment utility
     const result = await retryPayment({
       orderId,
-      userId: session.user.id,
+      userId: user.id,
       ticketTypeId,
       quantity
     })

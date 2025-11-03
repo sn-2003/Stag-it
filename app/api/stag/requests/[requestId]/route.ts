@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
-import { getServerSession } from "next-auth/next"
-import { authOptions } from "@/lib/auth"
+import { getCurrentUser } from "@/lib/auth-helper"
 import { prisma } from "@/lib/prisma"
 
 export async function DELETE(
@@ -8,8 +7,8 @@ export async function DELETE(
   { params }: { params: { requestId: string } }
 ) {
   try {
-    const session = await getServerSession(authOptions)
-    if (!session?.user) {
+    const user = await getCurrentUser(request)
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
@@ -17,7 +16,7 @@ export async function DELETE(
     const stagRequest = await prisma.stagRequest.findFirst({
       where: {
         id: params.requestId,
-        userId: session.user.id
+        userId: user.id
       }
     })
 
@@ -43,36 +42,30 @@ export async function PATCH(
   { params }: { params: { requestId: string } }
 ) {
   try {
-    const session = await getServerSession(authOptions)
-    if (!session?.user) {
+    const currentUser = await getCurrentUser(request)
+    if (!currentUser) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
     const { action } = await request.json()
 
     if (action === "accept") {
-      // Get the current user and request details
-      const [currentUser, stagRequest] = await Promise.all([
-        prisma.user.findUnique({
-          where: { id: session.user.id },
-          select: { id: true, gender: true }
-        }),
-        prisma.stagRequest.findUnique({
-          where: { id: params.requestId },
-          include: {
-            user: {
-              select: { id: true, gender: true }
-            }
+      // Get the request details
+      const stagRequest = await prisma.stagRequest.findUnique({
+        where: { id: params.requestId },
+        include: {
+          user: {
+            select: { id: true, gender: true }
           }
-        })
-      ])
+        }
+      })
 
       if (!currentUser || !stagRequest || !stagRequest.isActive || stagRequest.expiresAt < new Date()) {
         return NextResponse.json({ error: "Request not found or expired" }, { status: 404 })
       }
 
       // Prevent accepting own request
-      if (stagRequest.userId === session.user.id) {
+      if (stagRequest.userId === currentUser.id) {
         return NextResponse.json({ error: "Cannot accept your own request" }, { status: 400 })
       }
 
@@ -84,12 +77,12 @@ export async function PATCH(
       
       if (isRequesterMale && !isCurrentUserMale) {
         // Traditional case: male requester, female accepter
-        girlUserId = session.user.id
+        girlUserId = currentUser.id
         boyUserId = stagRequest.userId
       } else if (!isRequesterMale && isCurrentUserMale) {
         // Reverse case: female requester, male accepter
         girlUserId = stagRequest.userId
-        boyUserId = session.user.id
+        boyUserId = currentUser.id
       } else {
         // Same gender matching not supported
         return NextResponse.json({ error: "Invalid match configuration" }, { status: 400 })
@@ -105,7 +98,7 @@ export async function PATCH(
           requestId: { not: params.requestId },
           // Check that the request for this other match belongs to the current user
           request: {
-            userId: session.user.id
+            userId: currentUser.id
           }
         }
       });
@@ -142,12 +135,12 @@ export async function PATCH(
               // Check if user already liked this request as girl
               {
                 requestId: params.requestId,
-                girlUserId: session.user.id
+                girlUserId: currentUser.id
               },
               // Check if user already liked this request as boy
               {
                 requestId: params.requestId,
-                boyUserId: session.user.id
+                boyUserId: currentUser.id
               }
             ]
           }

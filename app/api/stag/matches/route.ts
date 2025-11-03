@@ -1,12 +1,11 @@
 import { NextRequest, NextResponse } from "next/server"
-import { getServerSession } from "next-auth/next"
-import { authOptions } from "@/lib/auth"
+import { getCurrentUser } from "@/lib/auth-helper"
 import { prisma } from "@/lib/prisma"
 
 export async function GET(request: NextRequest) {
   try {
-    const session = await getServerSession(authOptions)
-    if (!session?.user) {
+    const user = await getCurrentUser(request)
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
@@ -14,8 +13,8 @@ export async function GET(request: NextRequest) {
     const matches = await prisma.stagMatch.findMany({
       where: {
         OR: [
-          { girlUserId: session.user.id },
-          { boyUserId: session.user.id }
+          { girlUserId: user.id },
+          { boyUserId: user.id }
         ],
         status: 'MATCHED'
       },
@@ -98,7 +97,7 @@ export async function GET(request: NextRequest) {
 
     // Apply privacy settings
     const sanitizedMatches = matches.map(match => {
-      const isCurrentUserGirl = match.girlUserId === session.user.id
+      const isCurrentUserGirl = match.girlUserId === user.id
       const otherUser = isCurrentUserGirl ? match.boy : match.girl
       const otherUserSettings = otherUser.stagSettings
 
