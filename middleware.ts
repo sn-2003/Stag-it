@@ -21,15 +21,13 @@ const publicApiRoutes = [
   '/api/clubs',
 ];
 
-// List of API routes that use JWT Bearer token authentication (mobile)
-const jwtAuthRoutes = [
-  '/api/user',
-  '/api/stag',
-  '/api/bookings',
-  '/api/notifications',
-  '/api/payments/phonepe-create-order',
-  '/api/payments/retry',
-  '/api/payments/create-whatsapp-payment',
+// List of API routes that use JWT Bearer token authentication (mobile ONLY)
+// Note: These routes ONLY accept JWT tokens and are not used from the website.
+// Most routes should NOT be here - they should support both JWT (mobile) and session cookies (web).
+// The getCurrentUser function in auth-helper.ts handles both auth methods automatically.
+const jwtAuthRoutes: string[] = [
+  // Currently empty - most routes support both auth methods
+  // Only add routes here if they are mobile-only and should reject session-based auth
 ];
 
 // Helper to check if a path starts with any of the public API routes

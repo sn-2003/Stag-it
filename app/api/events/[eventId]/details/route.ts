@@ -14,7 +14,7 @@ const getCachedEventDetails = unstable_cache(
             logoUrl: true,
             location: true,
             phone: true,
-            website: true,
+            websiteUrl: true,
             musicGenres: true,
             isVerified: true,
           },

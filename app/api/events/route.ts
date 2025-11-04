@@ -28,7 +28,9 @@ const getCachedEvents = unstable_cache(
           select: {
             id: true,
             name: true,
-            location: true
+            location: true,
+            logoUrl: true,
+            isVerified: true
           }
         },
         ticketTypes: {

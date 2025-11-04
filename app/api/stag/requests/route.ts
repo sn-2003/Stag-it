@@ -189,9 +189,21 @@ export async function POST(request: NextRequest) {
 
 export async function GET(request: NextRequest) {
   try {
-    const currentUser = await getCurrentUser(request)
-    if (!currentUser) {
+    const authUser = await getCurrentUser(request)
+    if (!authUser) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+
+    // Fetch full user data with settings
+    const currentUser = await prisma.user.findUnique({
+      where: { id: authUser.id },
+      include: {
+        stagSettings: true
+      }
+    })
+
+    if (!currentUser) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 })
     }
 
     // Check if matchmaking is enabled

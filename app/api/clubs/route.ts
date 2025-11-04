@@ -16,7 +16,12 @@ const getCachedClubs = unstable_cache(
       select: {
         id: true,
         name: true,
-        location: true
+        location: true,
+        description: true,
+        logoUrl: true,
+        coverImageUrl: true,
+        musicGenres: true,
+        isVerified: true
       },
       orderBy: {
         name: 'asc'
