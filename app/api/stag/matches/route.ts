@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getCurrentUser } from "@/lib/auth-helper"
 import { prisma } from "@/lib/prisma"
+import { calculateDistance } from "@/lib/utils"
 
 export async function GET(request: NextRequest) {
   try {
@@ -26,6 +27,9 @@ export async function GET(request: NextRequest) {
             image: true,
             dateOfBirth: true,
             bio: true,
+            location: true,
+            latitude: true,
+            longitude: true,
             characteristics: true,
             prompts: true,
             preferences: true,
@@ -52,6 +56,9 @@ export async function GET(request: NextRequest) {
             image: true,
             dateOfBirth: true,
             bio: true,
+            location: true,
+            latitude: true,
+            longitude: true,
             characteristics: true,
             prompts: true,
             preferences: true,
@@ -95,14 +102,30 @@ export async function GET(request: NextRequest) {
       orderBy: { matchedAt: 'desc' }
     })
 
-    // Apply privacy settings
+    // Apply privacy settings and calculate distance
     const sanitizedMatches = matches.map(match => {
       const isCurrentUserGirl = match.girlUserId === user.id
       const otherUser = isCurrentUserGirl ? match.boy : match.girl
       const otherUserSettings = otherUser.stagSettings
 
+      // Calculate distance if both users have coordinates
+      let distance = undefined
+      const currentUserCoords = isCurrentUserGirl ? match.girl : match.boy
+      if (
+        currentUserCoords.latitude && currentUserCoords.longitude &&
+        otherUser.latitude && otherUser.longitude
+      ) {
+        distance = calculateDistance(
+          currentUserCoords.latitude,
+          currentUserCoords.longitude,
+          otherUser.latitude,
+          otherUser.longitude
+        )
+      }
+
       return {
         ...match,
+        distance,
         girl: {
           ...match.girl,
           name: match.girl.stagSettings?.hideFullName ? 

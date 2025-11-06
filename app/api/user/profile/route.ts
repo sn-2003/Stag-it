@@ -12,6 +12,8 @@ const profileSchema = z.object({
   dateOfBirth: z.string().optional(),
   gender: z.enum(['MALE', 'FEMALE', 'OTHER']).optional(),
   location: z.string().optional(),
+  latitude: z.number().min(-90).max(90).optional(),
+  longitude: z.number().min(-180).max(180).optional(),
   bio: z.preprocess((val) => val === "" ? undefined : val, z.string().max(500).optional()),
   interests: z.array(z.string()).optional(),
   characteristics: z.record(z.any()).optional(),
@@ -28,18 +30,14 @@ const preferencesSchema = z.object({
 // GET /api/user/profile - Get current user's profile
 export async function GET(request: NextRequest) {
   try {
-    console.log('[Profile API] Fetching profile...');
     const user = await getCurrentUser(request);
     
     if (!user) {
-      console.log('[Profile API] No user found - authentication failed');
       return NextResponse.json(
         { error: "You must be logged in to view your profile" },
         { status: 401 }
       );
     }
-    
-    console.log('[Profile API] User authenticated:', user.email);
 
     const profile = await prisma.user.findUnique({
       where: { id: user.id },
@@ -53,6 +51,8 @@ export async function GET(request: NextRequest) {
         dateOfBirth: true,
         gender: true,
         location: true,
+        latitude: true,
+        longitude: true,
         bio: true,
         interests: true,
         characteristics: true,
@@ -81,14 +81,11 @@ export async function GET(request: NextRequest) {
     });
 
     if (!profile) {
-      console.log('[Profile API] User not found in database');
       return NextResponse.json(
         { error: "User not found" },
         { status: 404 }
       );
     }
-
-    console.log('[Profile API] Profile data retrieved successfully');
 
     // Return data in format expected by mobile app
     return NextResponse.json({
@@ -100,6 +97,8 @@ export async function GET(request: NextRequest) {
       dateOfBirth: profile.dateOfBirth?.toISOString().split('T')[0],
       gender: profile.gender,
       location: profile.location,
+      latitude: profile.latitude,
+      longitude: profile.longitude,
       bio: profile.bio,
       interests: profile.interests,
       characteristics: profile.characteristics,
@@ -114,6 +113,8 @@ export async function GET(request: NextRequest) {
         dateOfBirth: profile.dateOfBirth?.toISOString().split('T')[0],
         gender: profile.gender,
         location: profile.location,
+        latitude: profile.latitude,
+        longitude: profile.longitude,
         bio: profile.bio,
         interests: profile.interests,
         characteristics: profile.characteristics,
@@ -179,6 +180,8 @@ export async function PUT(request: NextRequest) {
           dateOfBirth: profileData.data.dateOfBirth ? new Date(profileData.data.dateOfBirth) : null,
           gender: profileData.data.gender,
           location: profileData.data.location || null,
+          latitude: profileData.data.latitude || null,
+          longitude: profileData.data.longitude || null,
           bio: profileData.data.bio || null,
           interests: profileData.data.interests || [],
           characteristics: profileData.data.characteristics,
@@ -194,6 +197,8 @@ export async function PUT(request: NextRequest) {
           dateOfBirth: true,
           gender: true,
           location: true,
+          latitude: true,
+          longitude: true,
           bio: true,
           interests: true,
           characteristics: true,

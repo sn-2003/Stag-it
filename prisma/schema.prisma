@@ -50,6 +50,8 @@ model User {
   profileImageUrl String?
   bio           String?
   location      String?
+  latitude      Float?
+  longitude     Float?
   interests     String[]
   isClubOwner   Boolean   @default(false)
   emailVerified Boolean   @default(false)

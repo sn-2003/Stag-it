@@ -1,6 +1,17 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { getCurrentUser } from "@/lib/auth-helper"
 import { prisma } from "@/lib/prisma"
+import type { Prisma, Ticket, Event, Club, TicketType, Payment } from "@prisma/client"
+
+// Define the type for the ticket with relations
+type TicketWithRelations = Ticket & {
+  event: (Event & {
+    club: Club | null;
+    location?: string | null; // Assuming location is a string field on Event
+  }) | null;
+  ticketType: TicketType | null;
+  payment: Payment | null;
+};
 
 export async function GET(request: NextRequest) {
   try {
@@ -17,85 +28,63 @@ export async function GET(request: NextRequest) {
       },
       include: {
         event: {
-          select: {
-            id: true,
-            title: true,
-            eventDate: true,
-            startTime: true,
-            endTime: true,
-            imageUrl: true,
-            location: true,
-            club: {
-              select: {
-                id: true,
-                name: true,
-                location: true,
-                logoUrl: true,
-              },
-            },
+          include: {
+            club: true,
+            // Removed venue as it's not in the schema
           },
         },
-        ticketType: {
-          select: {
-            id: true,
-            name: true,
-            price: true,
-            description: true,
-          },
-        },
-        payment: {
-          select: {
-            id: true,
-            paymentStatus: true,
-            createdAt: true,
-          },
-        },
+        ticketType: true,
+        payment: true,
       },
       orderBy: {
-        purchaseDate: "desc",
+        purchaseDate: 'desc',
       },
-    })
+    }) as unknown as TicketWithRelations[];
 
     // Format tickets for frontend consumption
-    const formattedTickets = tickets.map((ticket) => ({
-      id: ticket.id,
-      eventId: ticket.eventId,
-      ticketNumber: ticket.ticketNumber,
-      qrCodeData: ticket.qrCodeData,
-      ticketStatus: ticket.ticketStatus,
-      purchaseDate: ticket.purchaseDate,
-      amountPaid: ticket.amountPaid,
-      paymentMethod: ticket.paymentMethod,
-      quantity: ticket.quantity,
-      event: {
-        id: ticket.event.id,
-        title: ticket.event.title,
-        eventDate: ticket.event.eventDate,
-        startTime: ticket.event.startTime,
-        endTime: ticket.event.endTime,
-        imageUrl: ticket.event.imageUrl,
-        location: ticket.event.location,
-        club: {
-          id: ticket.event.club.id,
-          name: ticket.event.club.name,
-          location: ticket.event.club.location,
-          logoUrl: ticket.event.club.logoUrl,
-        },
-      },
-      ticketType: {
-        id: ticket.ticketType.id,
-        name: ticket.ticketType.name,
-        price: ticket.ticketType.price,
-        description: ticket.ticketType.description,
-      },
-      payment: ticket.payment
-        ? {
-            id: ticket.payment.id,
-            paymentStatus: ticket.payment.paymentStatus,
-            createdAt: ticket.payment.createdAt,
-          }
-        : null,
-    }))
+    const formattedTickets = tickets.map((ticket) => {
+      const event = ticket.event;
+      const ticketType = ticket.ticketType;
+      const payment = ticket.payment;
+      
+      return {
+        id: ticket.id,
+        eventId: ticket.eventId,
+        ticketNumber: ticket.ticketNumber,
+        qrCodeData: ticket.qrCodeData,
+        ticketStatus: ticket.ticketStatus,
+        purchaseDate: ticket.purchaseDate,
+        amountPaid: ticket.amountPaid,
+        paymentMethod: ticket.paymentMethod,
+        quantity: ticket.quantity,
+        event: event ? {
+          id: event.id,
+          title: event.title ?? '',
+          eventDate: event.eventDate,
+          startTime: event.startTime ?? null,
+          endTime: event.endTime ?? null,
+          imageUrl: event.imageUrl ?? null,
+          location: event.location ?? event.club?.location ?? null,
+          club: event.club ? {
+            id: event.club.id,
+            name: event.club.name,
+            location: event.club.location ?? null,
+            logoUrl: event.club.logoUrl ?? null,
+          } : null,
+        } : null,
+        ticketType: ticketType ? {
+          id: ticketType.id,
+          name: ticketType.name,
+          price: ticketType.price,
+          description: ticketType.description ?? '',
+        } : null,
+        payment: payment ? {
+          id: payment.id,
+          paymentStatus: payment.paymentStatus,
+          createdAt: payment.createdAt,
+        } : null,
+      };
+    });
 
     return NextResponse.json({
       success: true,

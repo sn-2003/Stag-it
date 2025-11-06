@@ -14,6 +14,7 @@ import Link from "next/link"
 import Image from "next/image"
 import { Reorder, motion, AnimatePresence } from "framer-motion"
 import { useIsMobile } from "@/hooks/use-mobile"
+import { LocationSelector } from "@/components/ui/location-selector"
 
 interface Photo {
   id: string
@@ -438,12 +439,11 @@ export default function ProfileForm({ user, profile, preferences }: ProfileFormP
                 <Label htmlFor="location" className="text-gray-300">
                   Location
                 </Label>
-                <Input
-                  id="location"
+                <LocationSelector 
                   value={formData.location}
-                  onChange={(e) => handleInputChange("location", e.target.value)}
-                  className="bg-white/10 border-purple-500/50 text-white"
-                  placeholder="City, State"
+                  onValueChange={(val: string) => handleInputChange("location", val)}
+                  className="bg-white/10 border-purple-500/50"
+                  showAllOption={false}
                 />
               </div>
 

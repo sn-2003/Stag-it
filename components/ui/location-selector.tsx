@@ -1,131 +1,147 @@
 "use client"
 
-import { useState, useEffect } from "react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Card, CardContent } from "@/components/ui/card"
-import { MapPin, Search, Check, ChevronDown } from "lucide-react"
+import * as React from "react"
+import { Check, ChevronsUpDown, MapPin } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { Button } from "@/components/ui/button"
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
+import { CITIES_ALPHABETICAL, POPULAR_CITIES, type CityCoordinates } from "@/lib/cities"
 
 interface LocationSelectorProps {
-  selectedLocation: string
-  onLocationChange: (location: string) => void
+  value: string
+  onValueChange: (value: string) => void
   className?: string
+  showAllOption?: boolean
+  // Legacy props for backward compatibility
+  selectedLocation?: string
+  onLocationChange?: (location: string) => void
 }
 
-const POPULAR_CITIES = [
-  "All Locations",
-  "Jaipur",
-  "Raipur & Bhilai"
-]
-
-export function LocationSelector({ selectedLocation, onLocationChange, className }: LocationSelectorProps) {
-  const [isOpen, setIsOpen] = useState(false)
-  const [searchQuery, setSearchQuery] = useState("")
-  const [customLocation, setCustomLocation] = useState("")
-
-  const filteredCities = POPULAR_CITIES.filter(city =>
-    city.toLowerCase().includes(searchQuery.toLowerCase())
-  )
-
-  const handleLocationSelect = (location: string) => {
-    onLocationChange(location === "All Locations" ? "" : location)
-    setIsOpen(false)
-    setSearchQuery("")
-    setCustomLocation("")
-  }
-
-  const handleCustomLocationSubmit = () => {
-    if (customLocation.trim()) {
-      handleLocationSelect(customLocation.trim())
-    }
-  }
+export function LocationSelector({
+  value: propValue,
+  onValueChange: propOnValueChange,
+  className,
+  showAllOption = false,
+  // Legacy props
+  selectedLocation,
+  onLocationChange,
+}: LocationSelectorProps) {
+  const [open, setOpen] = React.useState(false)
+  
+  // Support both new and legacy prop names
+  const value = propValue ?? selectedLocation ?? ""
+  const onValueChange = propOnValueChange ?? onLocationChange ?? (() => {})
 
   return (
-    <div className={cn("relative", className)}>
-      <Button
-        variant="outline"
-        onClick={() => setIsOpen(!isOpen)}
-        className="w-full justify-between bg-black/40 border-white/20 text-white hover:bg-white/10 backdrop-blur-sm rounded-xl px-4 py-3 transition-all duration-300"
-      >
-        <div className="flex items-center gap-2">
-          <MapPin className="w-4 h-4 text-purple-400" />
-          <span>{selectedLocation || "All Locations"}</span>
-        </div>
-        <ChevronDown className={cn("w-4 h-4 transition-transform duration-200", isOpen && "rotate-180")} />
-      </Button>
-
-      {isOpen && (
-        <Card className="absolute top-full left-0 right-0 z-50 mt-2 bg-black/90 border-white/20 backdrop-blur-xl rounded-2xl overflow-hidden shadow-2xl">
-          <CardContent className="p-4">
-            {/* Search Input */}
-            <div className="relative mb-4">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
-              <Input
-                type="text"
-                placeholder="Search cities..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-10 bg-white/10 border-white/20 text-white placeholder:text-gray-400 focus:border-purple-400"
-              />
-            </div>
-
-            {/* Popular Cities */}
-            <div className="space-y-2 max-h-48 overflow-y-auto custom-scrollbar">
-              {filteredCities.map((city) => {
-                const isAllLocations = city === "All Locations"
-                const isSelected = (isAllLocations && !selectedLocation) || selectedLocation === city
-                
-                return (
-                  <button
-                    key={city}
-                    onClick={() => handleLocationSelect(city)}
-                    className={cn(
-                      "w-full text-left px-3 py-2 rounded-lg transition-all duration-200 flex items-center justify-between",
-                      isSelected
-                        ? "bg-purple-600/20 text-purple-300 border border-purple-500/30"
-                        : "text-gray-300 hover:bg-white/10 hover:text-white"
-                    )}
-                  >
-                    <span>{city}</span>
-                    {isSelected && <Check className="w-4 h-4" />}
-                  </button>
-                )
-              })}
-            </div>
-
-            {/* Custom Location */}
-            <div className="mt-4 pt-4 border-t border-white/10">
-              <div className="flex gap-2">
-                <Input
-                  type="text"
-                  placeholder="Enter custom location..."
-                  value={customLocation}
-                  onChange={(e) => setCustomLocation(e.target.value)}
-                  onKeyPress={(e) => e.key === "Enter" && handleCustomLocationSubmit()}
-                  className="flex-1 bg-white/10 border-white/20 text-white placeholder:text-gray-400 focus:border-purple-400"
-                />
-                <Button
-                  onClick={handleCustomLocationSubmit}
-                  disabled={!customLocation.trim()}
-                  className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white px-4"
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          variant="outline"
+          role="combobox"
+          aria-expanded={open}
+          className={cn(
+            "w-full justify-between text-white hover:bg-white/10 backdrop-blur-sm transition-all duration-300",
+            className
+          )}
+        >
+          <div className="flex items-center gap-2">
+            <MapPin className="w-4 h-4 text-purple-400" />
+            <span className="truncate">
+              {value
+                ? showAllOption && value === "all"
+                  ? "All Cities"
+                  : CITIES_ALPHABETICAL.find((city: CityCoordinates) => city.name === value)?.name || value
+                : "Select city..."}
+            </span>
+          </div>
+          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-full p-0 bg-black/90 border-white/20 backdrop-blur-xl">
+        <Command className="bg-transparent">
+          <CommandInput placeholder="Search city..." className="text-white" />
+          <CommandList>
+            <CommandEmpty>No city found.</CommandEmpty>
+            
+            {showAllOption && (
+              <CommandGroup heading="Filter">
+                <CommandItem
+                  value="all"
+                  onSelect={(currentValue: string) => {
+                    onValueChange(currentValue === "all" ? "" : currentValue)
+                    setOpen(false)
+                  }}
+                  className="text-gray-300 hover:bg-white/10 hover:text-white"
                 >
-                  Add
-                </Button>
-              </div>
-            </div>
+                  <Check
+                    className={cn(
+                      "mr-2 h-4 w-4",
+                      value === "" || value === "all" ? "opacity-100" : "opacity-0"
+                    )}
+                  />
+                  All Cities
+                </CommandItem>
+              </CommandGroup>
+            )}
 
-            {/* Close Button */}
-            <Button
-              onClick={() => setIsOpen(false)}
-              variant="ghost"
-              className="w-full mt-3 text-gray-400 hover:text-white hover:bg-white/10"
-            >
-              Close
-            </Button>
-          </CardContent>
-        </Card>
-      )}
-    </div>
+            <CommandGroup heading="Popular Cities">
+              {POPULAR_CITIES.map((city: string) => (
+                <CommandItem
+                  key={city}
+                  value={city}
+                  onSelect={(currentValue: string) => {
+                    onValueChange(currentValue === value ? "" : currentValue)
+                    setOpen(false)
+                  }}
+                  className="text-gray-300 hover:bg-white/10 hover:text-white"
+                >
+                  <Check
+                    className={cn(
+                      "mr-2 h-4 w-4",
+                      value === city ? "opacity-100" : "opacity-0"
+                    )}
+                  />
+                  {city}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+            
+            <CommandGroup heading="All Cities">
+              {CITIES_ALPHABETICAL.map((city: CityCoordinates) => (
+                <CommandItem
+                  key={city.name}
+                  value={city.name}
+                  onSelect={(currentValue: string) => {
+                    onValueChange(currentValue === value ? "" : currentValue)
+                    setOpen(false)
+                  }}
+                  className="text-gray-300 hover:bg-white/10 hover:text-white"
+                >
+                  <Check
+                    className={cn(
+                      "mr-2 h-4 w-4",
+                      value === city.name ? "opacity-100" : "opacity-0"
+                    )}
+                  />
+                  {city.name}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
   )
 }

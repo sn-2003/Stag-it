@@ -7,8 +7,10 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { LocationSelector } from "@/components/ui/location-selector"
 import { MapPin, Building2, MessageSquare, Loader2, Plus, Clock, Calendar, Navigation } from "lucide-react"
 import { toast } from "sonner"
+import { CITIES_ALPHABETICAL, getCityCoordinates } from "@/lib/cities"
 
 interface Club {
   id: string
@@ -48,8 +50,6 @@ export function StagRequestForm({ onRequestCreated, setActiveTab }: StagRequestF
     preferredEventId: "none",
     note: ""
   })
-
-  const SUPPORTED_CITIES = ["Jaipur", "Raipur", "Bhilai"]
 
   const fetchClubs = useCallback(async (location?: string) => {
     try {
@@ -120,11 +120,15 @@ export function StagRequestForm({ onRequestCreated, setActiveTab }: StagRequestF
           const response = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=en`);
           const data = await response.json();
           let detectedCity = "";
+          
+          // Get all city names from our CITIES_ALPHABETICAL array
+          const allCityNames = CITIES_ALPHABETICAL.map((city: any) => city.name);
+          
           if (data.localityInfo && data.localityInfo.administrative) {
             // Find a parent administrative area that matches one of our supported cities
             for (const admin of data.localityInfo.administrative) {
               const adminName = admin.name.toLowerCase();
-              const matchedCity = SUPPORTED_CITIES.find(supported => adminName.includes(supported.toLowerCase()));
+              const matchedCity = allCityNames.find((supported: string) => adminName.includes(supported.toLowerCase()));
               if (matchedCity) {
                 detectedCity = matchedCity; // e.g., 'Jaipur' from 'Jaipur district'
                 break;
@@ -135,7 +139,7 @@ export function StagRequestForm({ onRequestCreated, setActiveTab }: StagRequestF
           // If no match was found in the hierarchy, check the main city/locality fields as a fallback
           if (!detectedCity) {
             const mainLocality = (data.city || data.locality || "").toLowerCase();
-            const matchedCity = SUPPORTED_CITIES.find(supported => mainLocality.includes(supported.toLowerCase()));
+            const matchedCity = allCityNames.find((supported: string) => mainLocality.includes(supported.toLowerCase()));
             if (matchedCity) {
               detectedCity = matchedCity;
             }
@@ -151,7 +155,7 @@ export function StagRequestForm({ onRequestCreated, setActiveTab }: StagRequestF
             }));
             toast.success(`Location detected: ${detectedCity}`);
           } else {
-            toast.error("Your location is not supported. Please select a city manually.");
+            toast.error("Your location is not in our supported cities. Please select a city manually.");
           }
         } catch (error) {
           console.error("Error fetching city from coordinates:", error);
@@ -276,9 +280,9 @@ export function StagRequestForm({ onRequestCreated, setActiveTab }: StagRequestF
                 Your Location <span className="text-red-400">*</span>
               </Label>
               <div className="flex gap-2">
-                <Select
+                <LocationSelector
                   value={selectedLocation}
-                  onValueChange={(value) => {
+                  onValueChange={(value: string) => {
                     setSelectedLocation(value)
                     // Reset club and event selections when location changes
                     setFormData(prev => ({
@@ -287,21 +291,8 @@ export function StagRequestForm({ onRequestCreated, setActiveTab }: StagRequestF
                       preferredEventId: "none"
                     }))
                   }}
-                >
-                  <SelectTrigger className="bg-white/10 border-purple-500/50 text-white flex-1">
-                    <SelectValue placeholder="Select your city" />
-                  </SelectTrigger>
-                  <SelectContent className="bg-gray-900 border-gray-700">
-                    {SUPPORTED_CITIES.map((city) => (
-                      <SelectItem key={city} value={city}>
-                        <div className="flex items-center gap-2">
-                          <MapPin className="w-4 h-4" />
-                          <span>{city}</span>
-                        </div>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  className="bg-white/10 border-purple-500/50"
+                />
                 <Button
                   type="button"
                   onClick={detectUserLocation}
@@ -326,10 +317,10 @@ export function StagRequestForm({ onRequestCreated, setActiveTab }: StagRequestF
               </Label>
               <Select
                 value={formData.preferredClubId}
-                onValueChange={(value) => setFormData(prev => ({ ...prev, preferredClubId: value }))}
+                onValueChange={(value: string) => setFormData(prev => ({ ...prev, preferredClubId: value }))}
               >
                 <SelectTrigger className="bg-white/10 border-purple-500/50 text-white">
-                  <SelectValue placeholder="Select a club you'd like to visit" />
+                  <SelectValue placeholder="Select a club" />
                 </SelectTrigger>
                 <SelectContent className="bg-gray-900 border-gray-700">
                   <SelectItem value="none">No preference</SelectItem>
@@ -370,7 +361,7 @@ export function StagRequestForm({ onRequestCreated, setActiveTab }: StagRequestF
               </Label>
               <Select
                 value={formData.preferredEventId}
-                onValueChange={(value) => setFormData(prev => ({ ...prev, preferredEventId: value }))}
+                onValueChange={(value: string) => setFormData(prev => ({ ...prev, preferredEventId: value }))}
               >
                 <SelectTrigger className="bg-white/10 border-purple-500/50 text-white">
                   <SelectValue placeholder="Select an event you're interested in" />

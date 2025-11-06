@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { LocationSelector } from "@/components/ui/location-selector"
 import { type Session } from "next-auth"
 import { useRouter } from "next/navigation"
 import { 
@@ -911,32 +912,22 @@ export function StagMatchmaking({ session }: StagMatchmakingProps) {
         </div>
         
         {/* Location Selector */}
-        <div className="relative">
-          <select 
+        <div className="relative max-w-xs">
+          <LocationSelector
             value={selectedLocation || ''}
-            onChange={(e) => {
-              const newLocation = e.target.value || null
+            onValueChange={(newLocation: string) => {
               // Update manual location state
-              setManualLocation(newLocation)
+              setManualLocation(newLocation || null)
               // Update location in localStorage
               if (typeof window !== 'undefined') {
                 localStorage.setItem('stag-it-selected-location', newLocation || '')
                 // Trigger a refetch of requests with new location
-                fetchRequests({ location: newLocation })
+                fetchRequests({ location: newLocation || undefined })
               }
             }}
-            className="flex items-center gap-2 bg-black/40 border border-white/10 backdrop-blur-xl rounded-full px-4 py-2 text-white font-medium appearance-none cursor-pointer pr-8 hover:bg-black/50 transition-colors"
-            disabled={isLocationLoading}
-          >
-            <option value="">All Locations</option>
-            <option value="Jaipur">Jaipur</option>
-            <option value="Raipur">Raipur</option>
-            <option value="Bhilai">Bhilai</option>
-          </select>
-          <MapPin className="w-4 h-4 text-pink-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          {isLocationLoading && (
-            <div className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 border-2 border-pink-400 border-t-transparent rounded-full animate-spin pointer-events-none" />
-          )}
+            className="bg-black/40 border-white/10"
+            showAllOption={true}
+          />
         </div>
       </div>
 

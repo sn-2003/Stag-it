@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/auth-helper"
 import { prisma } from "@/lib/prisma"
 import { z } from "zod"
 import { createMatchRequestNotification } from "@/lib/notifications"
+import { calculateDistance } from "@/lib/utils"
 
 const createRequestSchema = z.object({
   preferredClubId: z.string().optional(),
@@ -28,9 +29,18 @@ const getRequestsSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
-    const currentUser = await getCurrentUser(request)
-    if (!currentUser) {
+    const authUser = await getCurrentUser(request)
+    if (!authUser) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+
+    // Fetch full user data
+    const currentUser = await prisma.user.findUnique({
+      where: { id: authUser.id }
+    })
+
+    if (!currentUser) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 })
     }
 
     // Check age requirement (18+)
@@ -256,7 +266,10 @@ export async function GET(request: NextRequest) {
         ]
       },
       user: {
-        gender: oppositeGender
+        gender: oppositeGender,
+        photos: {
+          some: {} // Only include users who have at least one photo
+        }
       }
     }
 
@@ -294,6 +307,8 @@ export async function GET(request: NextRequest) {
             image: true,
             dateOfBirth: true,
             location: true,
+            latitude: true,
+            longitude: true,
             bio: true,
             characteristics: true,
             prompts: true,
@@ -378,9 +393,24 @@ export async function GET(request: NextRequest) {
         ? new Date().getFullYear() - new Date(req.user.dateOfBirth).getFullYear()
         : null
 
+      // Calculate distance if both users have coordinates
+      let distance = undefined
+      if (
+        currentUser.latitude && currentUser.longitude &&
+        req.user.latitude && req.user.longitude
+      ) {
+        distance = calculateDistance(
+          currentUser.latitude,
+          currentUser.longitude,
+          req.user.latitude,
+          req.user.longitude
+        )
+      }
+
       return {
         ...req,
-        userAge: age
+        userAge: age,
+        distance
       }
     })
 
