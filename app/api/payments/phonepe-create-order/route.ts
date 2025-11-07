@@ -77,26 +77,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized - User ID mismatch" }, { status: 403 })
     }
 
-    // Get event details with club information and check existing tickets in parallel
-    const [event, existingTicket] = await Promise.all([
-      prisma.event.findUnique({
-        where: { id: eventId },
-        ...eventWithClubAndTicketsQuery,
-      }),
-      prisma.ticket.findFirst({
-        where: {
-          userId: effectiveUserId,
-          eventId
-        }
-      })
-    ])
+    // Get event details with club information
+    const event = await prisma.event.findUnique({
+      where: { id: eventId },
+      ...eventWithClubAndTicketsQuery,
+    })
 
     if (!event || !event.club) {
       return NextResponse.json({ error: "Event or club not found" }, { status: 404 })
-    }
-
-    if (existingTicket) {
-      return NextResponse.json({ error: "You already have a ticket for this event" }, { status: 400 })
     }
 
     // Check if this is a retry attempt
