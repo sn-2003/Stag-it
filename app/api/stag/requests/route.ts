@@ -190,7 +190,59 @@ export async function POST(request: NextRequest) {
       // Don't fail the request creation if notification fails
     }
 
-    return NextResponse.json({ success: true, request: stagRequest })
+    // After creating the request, return the freshly fetched list of the
+    // user's requests so clients can update UI immediately without an extra
+    // round-trip. We reuse the same transformation used by the
+    // /api/stag/my-requests endpoint.
+    const requests = await prisma.stagRequest.findMany({
+      where: { userId: currentUser.id },
+      include: {
+        user: {
+          select: {
+            preferences: {
+              select: {
+                preferredMusicGenres: true,
+                preferredEventTypes: true
+              }
+            }
+          }
+        },
+        preferredClub: {
+          select: {
+            id: true,
+            name: true,
+            location: true
+          }
+        },
+        matches: {
+          where: { status: 'MATCHED' },
+          include: {
+            girl: {
+              select: {
+                id: true,
+                name: true,
+                image: true
+              }
+            }
+          }
+        },
+        _count: {
+          select: {
+            matches: {
+              where: { status: 'PENDING' }
+            }
+          }
+        }
+      },
+      orderBy: { createdAt: 'desc' }
+    })
+
+    const transformedRequests = requests.map((request) => ({
+      ...request,
+      preferences: request.user?.preferences || null
+    }))
+
+    return NextResponse.json({ success: true, request: stagRequest, requests: transformedRequests })
   } catch (error) {
     console.error("Error creating stag request:", error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })

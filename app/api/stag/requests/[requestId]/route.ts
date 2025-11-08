@@ -30,7 +30,56 @@ export async function DELETE(
       data: { isActive: false }
     })
 
-    return NextResponse.json({ success: true })
+    // Return updated list of user's requests so clients can re-sync immediately
+    const requests = await prisma.stagRequest.findMany({
+      where: { userId: user.id },
+      include: {
+        user: {
+          select: {
+            preferences: {
+              select: {
+                preferredMusicGenres: true,
+                preferredEventTypes: true
+              }
+            }
+          }
+        },
+        preferredClub: {
+          select: {
+            id: true,
+            name: true,
+            location: true
+          }
+        },
+        matches: {
+          where: { status: 'MATCHED' },
+          include: {
+            girl: {
+              select: {
+                id: true,
+                name: true,
+                image: true
+              }
+            }
+          }
+        },
+        _count: {
+          select: {
+            matches: {
+              where: { status: 'PENDING' }
+            }
+          }
+        }
+      },
+      orderBy: { createdAt: 'desc' }
+    })
+
+    const transformedRequests = requests.map((request) => ({
+      ...request,
+      preferences: request.user?.preferences || null
+    }))
+
+    return NextResponse.json({ success: true, requests: transformedRequests })
   } catch (error) {
     console.error("Error deleting stag request:", error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
