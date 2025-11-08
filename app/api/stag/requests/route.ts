@@ -89,25 +89,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Check daily request limit
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
-    
-    const requestLimit = await prisma.stagRequestLimit.findUnique({
-      where: {
-        userId_date: {
-          userId: currentUser.id,
-          date: today
-        }
-      }
-    })
-
-    const MAX_DAILY_REQUESTS = 5
-    if (requestLimit && requestLimit.requestCount >= MAX_DAILY_REQUESTS) {
-      return NextResponse.json({ 
-        error: `Daily request limit reached. You can send up to ${MAX_DAILY_REQUESTS} requests per day.` 
-      }, { status: 429 })
-    }
+    // No daily request limit enforced (removed limit to allow unlimited creations per day)
 
     // Check if user has an active request
     const existingRequest = await prisma.stagRequest.findFirst({
@@ -159,23 +141,7 @@ export async function POST(request: NextRequest) {
       }
     })
 
-    // Update request limit
-    await prisma.stagRequestLimit.upsert({
-      where: {
-        userId_date: {
-          userId: currentUser.id,
-          date: today
-        }
-      },
-      update: {
-        requestCount: { increment: 1 }
-      },
-      create: {
-        userId: currentUser.id,
-        date: today,
-        requestCount: 1
-      }
-    })
+    // Note: daily limit tracking has been removed; no upsert performed
 
     // Create notification for match request
     try {
@@ -237,7 +203,7 @@ export async function POST(request: NextRequest) {
       orderBy: { createdAt: 'desc' }
     })
 
-    const transformedRequests = requests.map((request) => ({
+    const transformedRequests = requests.map((request: any) => ({
       ...request,
       preferences: request.user?.preferences || null
     }))
@@ -311,6 +277,11 @@ export async function GET(request: NextRequest) {
     const whereClause: any = {
       isActive: true,
       expiresAt: { gt: new Date() },
+  // Exclude requests that the current user has already matched with (either
+  // pending or matched). This ensures the current user won't see requests
+  // they've already liked/matched with even if downstream logic or caching
+  // would otherwise return them.
+  matches: { none: { OR: [ { girlUserId: currentUser.id }, { boyUserId: currentUser.id } ] } },
       userId: { 
         notIn: [
           currentUser.id, // Exclude self
@@ -436,8 +407,17 @@ export async function GET(request: NextRequest) {
 
     const matchedRequestIds = new Set(existingMatches.map((m: any) => m.requestId))
 
-    // Filter out already matched requests
+    // Filter out already matched requests for the current user (they shouldn't
+    // see requests they've already matched with). We'll still attach metadata
+    // so clients can decide how to render.
     const availableRequests = filteredRequests.filter((req: any) => !matchedRequestIds.has(req.id))
+
+    // Compute matched counts for the filtered requests (number of MATCHED stagMatches per request)
+    const matchedCounts: Record<string, number> = {}
+    await Promise.all(filteredRequests.map(async (r: any) => {
+      const c = await prisma.stagMatch.count({ where: { requestId: r.id, status: 'MATCHED' } })
+      matchedCounts[r.id] = c
+    }))
 
     // Calculate age for each request
     const requestsWithMetadata = availableRequests.map((req: any) => {
@@ -462,7 +442,11 @@ export async function GET(request: NextRequest) {
       return {
         ...req,
         userAge: age,
-        distance
+        distance,
+        // Whether the current user has a MATCHED relationship with this request
+        hasMatched: Boolean(matchedRequestIds.has(req.id)),
+        // How many users have matched this request (useful for badges)
+        matchedCount: matchedCounts[req.id] || 0,
       }
     })
 

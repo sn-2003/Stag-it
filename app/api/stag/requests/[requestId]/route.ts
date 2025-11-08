@@ -138,6 +138,10 @@ export async function PATCH(
       }
 
       // Check for mutual like: does a pending match from the other user already exist?
+      // Look for an existing pending like where the other user (the
+      // requester) previously liked a request that belongs to the
+      // current user. We also require that the referenced request is
+      // still active and not expired to avoid matching on stale likes.
       const mutualLikeMatch = await prisma.stagMatch.findFirst({
         where: {
           girlUserId,
@@ -145,34 +149,27 @@ export async function PATCH(
           status: 'PENDING',
           // Ensure it's not a like on the same request we're currently processing
           requestId: { not: params.requestId },
-          // Check that the request for this other match belongs to the current user
+          // The other pending like must target a request owned by the
+          // current user and that request must still be active.
           request: {
-            userId: currentUser.id
+            userId: currentUser.id,
+            isActive: true,
+            expiresAt: { gt: new Date() }
           }
         }
       });
 
       if (mutualLikeMatch) {
         // Instant Match!
-        const [confirmedMatch] = await prisma.$transaction([
-          prisma.stagMatch.update({
-            where: { id: mutualLikeMatch.id },
-            data: { 
-              status: 'MATCHED',
-              matchedAt: new Date()
-            },
-          }),
-          // Deactivate both users' requests
-          prisma.stagRequest.updateMany({
-            where: {
-              OR: [
-                { id: params.requestId }, // The request the user just liked
-                { id: mutualLikeMatch.requestId } // The request the other user liked
-              ]
-            },
-            data: { isActive: false },
-          }),
-        ]);
+        // Update the pending match to MATCHED. We intentionally DO NOT deactivate
+        // the related stag requests here — requests should remain active after a match.
+        const confirmedMatch = await prisma.stagMatch.update({
+          where: { id: mutualLikeMatch.id },
+          data: {
+            status: 'MATCHED',
+            matchedAt: new Date(),
+          },
+        });
 
         return NextResponse.json({ success: true, match: true, confirmedMatch });
       } else {
