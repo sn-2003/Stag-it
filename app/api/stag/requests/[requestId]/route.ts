@@ -137,76 +137,80 @@ export async function PATCH(
         return NextResponse.json({ error: "Invalid match configuration" }, { status: 400 })
       }
 
-      // Check for mutual like: does a pending match from the other user already exist?
-      // Look for an existing pending like where the other user (the
-      // requester) previously liked a request that belongs to the
-      // current user. We also require that the referenced request is
-      // still active and not expired to avoid matching on stale likes.
-      const mutualLikeMatch = await prisma.stagMatch.findFirst({
-        where: {
-          girlUserId,
-          boyUserId,
-          status: 'PENDING',
-          // Ensure it's not a like on the same request we're currently processing
-          requestId: { not: params.requestId },
-          // The other pending like must target a request owned by the
-          // current user and that request must still be active.
-          request: {
+      // Perform mutual-like detection and update/create atomically to
+      // avoid race conditions where two users like each other simultaneously.
+      const txResult = await prisma.$transaction(async (tx) => {
+        // Find the current user's active request inside the transaction
+        const currentUserActiveRequest = await tx.stagRequest.findFirst({
+          where: {
             userId: currentUser.id,
             isActive: true,
             expiresAt: { gt: new Date() }
           }
+        })
+
+        if (currentUserActiveRequest) {
+          // Look for a pending match by the other user that references the
+          // current user's active request only.
+          const mutualLikeMatch = await tx.stagMatch.findFirst({
+            where: {
+              girlUserId,
+              boyUserId,
+              status: 'PENDING',
+              requestId: currentUserActiveRequest.id,
+              request: {
+                userId: currentUser.id,
+                isActive: true,
+                expiresAt: { gt: new Date() }
+              }
+            }
+          })
+
+          if (mutualLikeMatch) {
+            const confirmedMatch = await tx.stagMatch.update({
+              where: { id: mutualLikeMatch.id },
+              data: { status: 'MATCHED', matchedAt: new Date() }
+            })
+            return { type: 'matched', confirmedMatch }
+          }
         }
-      });
 
-      if (mutualLikeMatch) {
-        // Instant Match!
-        // Update the pending match to MATCHED. We intentionally DO NOT deactivate
-        // the related stag requests here — requests should remain active after a match.
-        const confirmedMatch = await prisma.stagMatch.update({
-          where: { id: mutualLikeMatch.id },
-          data: {
-            status: 'MATCHED',
-            matchedAt: new Date(),
-          },
-        });
-
-        return NextResponse.json({ success: true, match: true, confirmedMatch });
-      } else {
-        // No mutual like, so just create a new pending match (a "like")
-        // Check for existing match to prevent unique constraint violation
-        const existingLike = await prisma.stagMatch.findFirst({
+        // No mutual match found — create a pending like atomically, but
+        // first check for an existing like to avoid unique constraint errors.
+        const existingLike = await tx.stagMatch.findFirst({
           where: {
             OR: [
-              // Check if user already liked this request as girl
-              {
-                requestId: params.requestId,
-                girlUserId: currentUser.id
-              },
-              // Check if user already liked this request as boy
-              {
-                requestId: params.requestId,
-                boyUserId: currentUser.id
-              }
+              { requestId: params.requestId, girlUserId: currentUser.id },
+              { requestId: params.requestId, boyUserId: currentUser.id }
             ]
           }
-        });
+        })
 
         if (existingLike) {
-          return NextResponse.json({ error: "You have already liked this request" }, { status: 400 });
+          return { type: 'duplicate' }
         }
 
-        const pendingMatch = await prisma.stagMatch.create({
+        const pendingMatch = await tx.stagMatch.create({
           data: {
             requestId: params.requestId,
             girlUserId,
             boyUserId,
             status: 'PENDING'
           }
-        });
+        })
 
-        return NextResponse.json({ success: true, match: false, message: "Like sent successfully." });
+        return { type: 'pending', pendingMatch }
+      })
+
+      if (txResult.type === 'matched') {
+        return NextResponse.json({ success: true, match: true, confirmedMatch: txResult.confirmedMatch })
       }
+
+      if (txResult.type === 'duplicate') {
+        return NextResponse.json({ error: "You have already liked this request" }, { status: 400 })
+      }
+
+      return NextResponse.json({ success: true, match: false, message: "Like sent successfully." })
     }
 
     return NextResponse.json({ error: "Invalid action" }, { status: 400 })

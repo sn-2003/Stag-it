@@ -49,11 +49,11 @@ export async function POST(request: NextRequest) {
       data: { status: 'MATCHED' },
     });
 
-    // Deactivate the original request
-    await prisma.stagRequest.update({
-      where: { id: pendingMatch.requestId },
-      data: { isActive: false },
-    });
+    // NOTE: Do NOT deactivate the original stag request on match
+    // confirmation. Requests should remain active until the owner
+    // explicitly deletes them or they expire. This preserves the
+    // ability for owners to match with multiple users while a
+    // request is active.
 
     // Create match confirmation notifications for both users
     try {

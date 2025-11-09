@@ -76,14 +76,20 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Validate preferredEventId if provided
+    // Validate preferredEventId if provided and capture its event date
     let validPreferredEventId = null
+    let preferredEventDate: Date | null = null
     if (preferredEventId && preferredEventId !== "none" && preferredEventId !== "") {
       const event = await prisma.event.findUnique({
         where: { id: preferredEventId }
       })
       if (event) {
         validPreferredEventId = preferredEventId
+        // event.eventDate is a DateTime in the DB; use it as the expiry
+        // for the stag request so it remains active until the event starts.
+        if (event.eventDate) {
+          preferredEventDate = new Date(event.eventDate)
+        }
       } else {
         return NextResponse.json({ error: "Invalid preferred event ID" }, { status: 400 })
       }
@@ -101,15 +107,34 @@ export async function POST(request: NextRequest) {
     })
 
     if (existingRequest) {
-      const timeRemaining = Math.ceil((new Date(existingRequest.expiresAt).getTime() - new Date().getTime()) / (1000 * 60 * 60))
-      return NextResponse.json({ 
-        error: `You already have an active request. It expires in ${timeRemaining} hours. You can delete it in "My Requests" to create a new one.` 
-      }, { status: 400 })
+        const msRemaining = new Date(existingRequest.expiresAt).getTime() - new Date().getTime()
+        const days = Math.floor(msRemaining / (1000 * 60 * 60 * 24))
+        const hours = Math.floor((msRemaining % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60))
+        const minutes = Math.floor((msRemaining % (1000 * 60 * 60)) / (1000 * 60))
+        let human = ''
+        if (days > 0) {
+          human = `${days} day${days > 1 ? 's' : ''} ${hours}h remaining`
+        } else if (hours > 0) {
+          human = `${hours}h ${minutes}m remaining`
+        } else {
+          human = `${minutes}m remaining`
+        }
+        return NextResponse.json({ 
+          error: `You already have an active request. It expires in ${human}. You can delete it in \"My Requests\" to create a new one.` 
+        }, { status: 400 })
     }
 
-    // Create new request (expires in 24 hours)
-    const expiresAt = new Date()
-    expiresAt.setHours(expiresAt.getHours() + 24)
+    // Create new request — expiration rules:
+    // - If a preferred event is selected and its eventDate is in the future,
+    //   set expiresAt to the event start datetime.
+    // - Otherwise set expiresAt to one week from now.
+    const now = new Date()
+    let expiresAt: Date
+    if (preferredEventDate && preferredEventDate.getTime() > now.getTime()) {
+      expiresAt = preferredEventDate
+    } else {
+      expiresAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000) // one week
+    }
 
     const stagRequest = await prisma.stagRequest.create({
       data: {
