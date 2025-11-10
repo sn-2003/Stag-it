@@ -71,6 +71,26 @@ export async function GET(request: NextRequest) {
       }
     })
 
+    // Load any compliments tied to these likes and attach them to the like
+    try {
+      const likeIds = likes.map(l => l.id).filter(Boolean)
+      if (likeIds.length > 0) {
+        const compliments = await prisma.compliment.findMany({
+          where: { likeId: { in: likeIds } },
+          orderBy: { createdAt: 'desc' }
+        })
+
+        const byLikeId = new Map<string, any>()
+        for (const c of compliments) byLikeId.set(c.likeId as string, c)
+
+        for (const l of likes) {
+          ;(l as any).compliment = byLikeId.get(l.id) || null
+        }
+      }
+    } catch (e) {
+      console.warn('Failed to attach compliments to likes:', e)
+    }
+
     return NextResponse.json({ success: true, likes })
   } catch (error) {
     console.error("Error fetching likes:", error)

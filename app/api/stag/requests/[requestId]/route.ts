@@ -132,7 +132,7 @@ export async function PATCH(
       return NextResponse.json({ success: true, undone: true })
     }
 
-    if (action === "accept") {
+  if (action === "accept" || action === "compliment") {
       // Get the request details
       const stagRequest = await prisma.stagRequest.findUnique({
         where: { id: params.requestId },
@@ -171,9 +171,10 @@ export async function PATCH(
         return NextResponse.json({ error: "Invalid match configuration" }, { status: 400 })
       }
 
-      // Perform mutual-like detection and update/create atomically to
+  // Perform mutual-like detection and update/create atomically to
       // avoid race conditions where two users like each other simultaneously.
-      const txResult = await prisma.$transaction(async (tx) => {
+  const body = await request.json()
+  const txResult = await prisma.$transaction(async (tx: any) => {
         // Find the current user's active request inside the transaction
         const currentUserActiveRequest = await tx.stagRequest.findFirst({
           where: {
@@ -236,9 +237,65 @@ export async function PATCH(
         return { type: 'pending', pendingMatch }
       })
 
-      if (txResult.type === 'matched') {
-        return NextResponse.json({ success: true, match: true, confirmedMatch: txResult.confirmedMatch })
-      }
+        // If this was a compliment action, persist the compliment and
+        // create a system chat message if an immediate match was formed.
+        if (action === 'compliment') {
+          const label = body.label || ''
+          try {
+            if (txResult.type === 'matched') {
+              // Persist compliment linked to the confirmed match
+              await prisma.compliment.create({
+                data: {
+                  fromUserId: currentUser.id,
+                  toUserId: stagRequest.userId,
+                  likeId: txResult.confirmedMatch.id,
+                  label,
+                }
+              })
+
+              // Create a system chat message using sender initials only
+              try {
+                const senderName = currentUser.name || ''
+                const initials = senderName
+                  ? (senderName
+                      .split(/\s+/)
+                      .filter(Boolean)
+                      .map((p: string) => (p && p[0] ? p[0].toUpperCase() : ''))
+                      .slice(0, 2)
+                      .join(''))
+                  : 'Someone'
+
+                const messageText = `${initials} sent a compliment: ${label}`
+                await prisma.stagChat.create({
+                  data: {
+                    matchId: txResult.confirmedMatch.id,
+                    senderId: currentUser.id,
+                    message: messageText,
+                    messageType: 'SYSTEM'
+                  }
+                })
+              } catch (e) {
+                console.warn('Failed to create stag compliment chat message:', e)
+              }
+            } else if (txResult.type === 'pending') {
+              // Persist compliment linked to the pending match record
+              await prisma.compliment.create({
+                data: {
+                  fromUserId: currentUser.id,
+                  toUserId: stagRequest.userId,
+                  likeId: txResult.pendingMatch.id,
+                  label,
+                }
+              })
+            }
+          } catch (e) {
+            console.warn('Failed to create compliment record for stag flow:', e)
+          }
+        }
+
+        if (txResult.type === 'matched') {
+          return NextResponse.json({ success: true, match: true, confirmedMatch: txResult.confirmedMatch })
+        }
 
       if (txResult.type === 'duplicate') {
         return NextResponse.json({ error: "You have already liked this request" }, { status: 400 })

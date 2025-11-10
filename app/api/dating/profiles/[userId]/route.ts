@@ -13,9 +13,9 @@ export async function PATCH(
     }
 
     const body = await request.json()
-    const { action } = body // "like", "pass" or "undo-pass"
+    const { action } = body // "like", "pass", "undo-pass" or "compliment"
 
-    if (action !== "like" && action !== "pass" && action !== "undo-pass") {
+    if (action !== "like" && action !== "pass" && action !== "undo-pass" && action !== "compliment") {
       return NextResponse.json({ error: "Invalid action" }, { status: 400 })
     }
 
@@ -61,7 +61,7 @@ export async function PATCH(
       }
     })
 
-    if (existingLike) {
+    if (existingLike && action !== "compliment") {
       return NextResponse.json({ 
         success: true, 
         message: "Already processed this user",
@@ -69,18 +69,43 @@ export async function PATCH(
       })
     }
 
-    if (action === "like") {
-      // Create like record
-      const like = await prisma.datingLike.create({
-        data: {
-          userId: currentUser.id,
-          likedUserId: likedUserId,
-          isLike: true,
+    if (action === "like" || action === "compliment") {
+      // If a like record already exists (e.g. previously a pass) we upgrade it
+      // to a like. Otherwise create a new like.
+      let like = existingLike
+      if (!like) {
+        like = await prisma.datingLike.create({
+          data: {
+            userId: currentUser.id,
+            likedUserId: likedUserId,
+            isLike: true,
+          }
+        })
+      } else if (!like.isLike) {
+        like = await prisma.datingLike.update({
+          where: { id: like.id },
+          data: { isLike: true }
+        })
+      }
+
+      // If this is a compliment action, persist the compliment text
+      if (action === "compliment") {
+        const { label } = body
+        try {
+          await prisma.compliment.create({
+            data: {
+              fromUserId: currentUser.id,
+              toUserId: likedUserId,
+              likeId: like.id,
+              label: label || "",
+            }
+          })
+        } catch (e) {
+          console.warn("Failed to create compliment record:", e)
         }
-      })
+      }
 
       // Check if the other user has also liked this user (mutual like = match)
-      // Use findFirst since we need to check if a like exists
       const mutualLike = await prisma.datingLike.findFirst({
         where: {
           userId: likedUserId,
@@ -111,6 +136,34 @@ export async function PATCH(
             data: { isMatch: true, matchId: match.id }
           })
         ])
+
+        // If this was a compliment, add a system chat message describing it
+        if (action === "compliment") {
+          try {
+            // Use sender initials only to preserve privacy in chat system messages
+            const senderName = currentUser.name || ''
+            const initials = senderName
+              ? (senderName
+                  .split(/\s+/)
+                  .filter(Boolean)
+                  .map((p: string) => (p && p[0] ? p[0].toUpperCase() : ''))
+                  .slice(0, 2)
+                  .join(''))
+              : 'Someone'
+
+            const messageText = `${initials} sent a compliment: ${body.label || ''}`
+            await prisma.datingChat.create({
+              data: {
+                matchId: match.id,
+                senderId: currentUser.id,
+                message: messageText,
+                messageType: 'SYSTEM',
+              }
+            })
+          } catch (e) {
+            console.warn("Failed to create compliment chat message:", e)
+          }
+        }
 
         return NextResponse.json({ 
           success: true, 
