@@ -81,6 +81,15 @@ model User {
   characteristics      Json? // e.g., { "height": "6'0", "lookingFor": "Relationship", ... }
   prompts              Json? // e.g., { "prompt1": "My favorite thing to do is...", "answer1": "...go hiking" }
   notifications         Notification[]
+  
+  // Dating relations
+  datingLikes          DatingLike[]      @relation("DatingLikeUser")
+  datingLikedBy        DatingLike[]      @relation("DatingLikedByUser")
+  datingMatchesAsUser1 DatingMatch[]     @relation("DatingMatchUser1")
+  datingMatchesAsUser2 DatingMatch[]     @relation("DatingMatchUser2")
+  datingChats          DatingChat[]
+  blockedBy            DatingBlock[]     @relation("DatingBlockBlocked")
+  blockedUsers         DatingBlock[]     @relation("DatingBlockBlocker")
 
   @@map("users")
 }
@@ -542,6 +551,92 @@ enum StagMatchStatus {
 }
 
 enum StagMessageType {
+  TEXT
+  SYSTEM
+  LOCATION
+}
+
+model DatingLike {
+  id          String       @id @default(cuid())
+  userId      String
+  likedUserId String
+  isLike      Boolean      @default(true) // true = like, false = pass
+  isMatch     Boolean      @default(false)
+  matchId     String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  user        User         @relation("DatingLikeUser", fields: [userId], references: [id], onDelete: Cascade)
+  likedUser   User         @relation("DatingLikedByUser", fields: [likedUserId], references: [id], onDelete: Cascade)
+  match       DatingMatch? @relation("DatingMatchLikes", fields: [matchId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, likedUserId])
+  @@index([likedUserId, isLike, isMatch])
+  @@index([userId, isLike])
+  @@map("dating_likes")
+}
+
+model DatingMatch {
+  id        String       @id @default(cuid())
+  user1Id   String
+  user2Id   String
+  status    DatingMatchStatus @default(MATCHED)
+  matchedAt DateTime     @default(now())
+  endedAt   DateTime?
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  user1     User         @relation("DatingMatchUser1", fields: [user1Id], references: [id], onDelete: Cascade)
+  user2     User         @relation("DatingMatchUser2", fields: [user2Id], references: [id], onDelete: Cascade)
+  likes     DatingLike[] @relation("DatingMatchLikes")
+  chats     DatingChat[]
+
+  @@unique([user1Id, user2Id])
+  @@index([user1Id, status])
+  @@index([user2Id, status])
+  @@map("dating_matches")
+}
+
+model DatingChat {
+  id        String          @id @default(cuid())
+  matchId   String
+  senderId  String
+  message   String          @db.Text
+  messageType DatingMessageType @default(TEXT)
+  isRead    Boolean         @default(false)
+  readAt    DateTime?
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  match     DatingMatch     @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  sender    User            @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([matchId, createdAt])
+  @@map("dating_chats")
+}
+
+model DatingBlock {
+  id        String   @id @default(cuid())
+  blockerId String
+  blockedId String
+  createdAt DateTime @default(now())
+
+  blocker   User     @relation("DatingBlockBlocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked   User     @relation("DatingBlockBlocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerId, blockedId])
+  @@index([blockerId])
+  @@index([blockedId])
+  @@map("dating_blocks")
+}
+
+enum DatingMatchStatus {
+  MATCHED
+  ENDED
+  BLOCKED
+}
+
+enum DatingMessageType {
   TEXT
   SYSTEM
   LOCATION
