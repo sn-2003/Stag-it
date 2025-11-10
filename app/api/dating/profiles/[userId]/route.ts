@@ -13,9 +13,9 @@ export async function PATCH(
     }
 
     const body = await request.json()
-    const { action } = body // "like" or "pass"
+    const { action } = body // "like", "pass" or "undo-pass"
 
-    if (action !== "like" && action !== "pass") {
+    if (action !== "like" && action !== "pass" && action !== "undo-pass") {
       return NextResponse.json({ error: "Invalid action" }, { status: 400 })
     }
 
@@ -32,6 +32,25 @@ export async function PATCH(
 
     if (!likedUser) {
       return NextResponse.json({ error: "User not found" }, { status: 404 })
+    }
+
+    // For undo-pass we will remove an existing pass record (isLike = false)
+    if (action === "undo-pass") {
+      const existingPass = await prisma.datingLike.findFirst({
+        where: {
+          userId: currentUser.id,
+          likedUserId: likedUserId,
+          isLike: false,
+        }
+      })
+
+      if (!existingPass) {
+        return NextResponse.json({ success: true, undone: false })
+      }
+
+      await prisma.datingLike.delete({ where: { id: existingPass.id } })
+
+      return NextResponse.json({ success: true, undone: true })
     }
 
     // Check if already liked/passed

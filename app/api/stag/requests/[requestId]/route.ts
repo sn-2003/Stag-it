@@ -98,6 +98,40 @@ export async function PATCH(
 
     const { action } = await request.json()
 
+    if (action === "pass") {
+      // Record a pass (reject) by the current user on this stag request
+      // Prevent passing your own request
+      const stagRequest = await prisma.stagRequest.findUnique({ where: { id: params.requestId } })
+      if (!stagRequest) {
+        return NextResponse.json({ error: "Request not found" }, { status: 404 })
+      }
+      if (stagRequest.userId === currentUser.id) {
+        return NextResponse.json({ error: "Cannot pass your own request" }, { status: 400 })
+      }
+
+      // Create pass if not exists
+      const existingPass = await prisma.stagPass.findFirst({
+        where: { userId: currentUser.id, requestId: params.requestId }
+      })
+      if (!existingPass) {
+        await prisma.stagPass.create({ data: { userId: currentUser.id, requestId: params.requestId } })
+      }
+
+      return NextResponse.json({ success: true })
+    }
+
+    if (action === "undo-pass") {
+      // Remove a previously-recorded pass
+      const existingPass = await prisma.stagPass.findFirst({
+        where: { userId: currentUser.id, requestId: params.requestId }
+      })
+      if (!existingPass) {
+        return NextResponse.json({ success: true, undone: false })
+      }
+      await prisma.stagPass.delete({ where: { id: existingPass.id } })
+      return NextResponse.json({ success: true, undone: true })
+    }
+
     if (action === "accept") {
       // Get the request details
       const stagRequest = await prisma.stagRequest.findUnique({

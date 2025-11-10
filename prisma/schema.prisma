@@ -414,8 +414,24 @@ model StagRequest {
   preferredClub     Club?             @relation(fields: [preferredClubId], references: [id], onDelete: SetNull)
   preferredEvent    Event?            @relation(fields: [preferredEventId], references: [id], onDelete: SetNull)
   matches           StagMatch[]       @relation("StagRequestMatches")
+  // Tracks explicit passes (rejects) by users on a given request
+  stagPasses        StagPass[]
 
   @@map("stag_requests")
+}
+
+model StagPass {
+  id         String   @id @default(cuid())
+  userId     String
+  requestId  String
+  createdAt  DateTime @default(now())
+
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  request    StagRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, requestId])
+  @@index([requestId])
+  @@map("stag_passes")
 }
 
 model StagMatch {
