@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getCurrentUser } from "@/lib/auth-helper"
 import { prisma } from "@/lib/prisma"
+import type { User } from "@prisma/client"
 import { z } from "zod"
 import { createMatchRequestNotification } from "@/lib/notifications"
 import { calculateDistance } from "@/lib/utils"
@@ -35,7 +36,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Fetch full user data
-    const currentUser = await prisma.user.findUnique({
+    const currentUser: User | null = await prisma.user.findUnique({
       where: { id: authUser.id }
     })
 
@@ -124,11 +125,27 @@ export async function POST(request: NextRequest) {
         }, { status: 400 })
     }
 
+    // Enforce monthly creation limit: max 2 stag requests per calendar month
+    const now = new Date()
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1)
+    const startOfNextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1)
+
+    const monthCount = await prisma.stagRequest.count({
+      where: {
+        userId: currentUser.id,
+        createdAt: { gte: startOfMonth, lt: startOfNextMonth }
+      }
+    })
+
+    if (monthCount >= 2) {
+      // Return 429 with cooldownUntil set to start of next calendar month
+      return NextResponse.json({ success: false, error: 'Monthly request limit reached', message: 'You have reached your monthly limit of stag requests. Try again next month.', cooldownUntil: startOfNextMonth }, { status: 429 })
+    }
+
     // Create new request — expiration rules:
     // - If a preferred event is selected and its eventDate is in the future,
     //   set expiresAt to the event start datetime.
     // - Otherwise set expiresAt to one week from now.
-    const now = new Date()
     let expiresAt: Date
     if (preferredEventDate && preferredEventDate.getTime() > now.getTime()) {
       expiresAt = preferredEventDate
@@ -248,7 +265,7 @@ export async function GET(request: NextRequest) {
     }
 
     // Fetch full user data with settings
-    const currentUser = await prisma.user.findUnique({
+    const currentUser: User | null = await prisma.user.findUnique({
       where: { id: authUser.id },
       include: {
         stagSettings: true

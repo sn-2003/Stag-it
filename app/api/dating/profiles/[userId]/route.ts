@@ -36,21 +36,59 @@ export async function PATCH(
 
     // For undo-pass we will remove an existing pass record (isLike = false)
     if (action === "undo-pass") {
-      const existingPass = await prisma.datingLike.findFirst({
-        where: {
-          userId: currentUser.id,
-          likedUserId: likedUserId,
-          isLike: false,
+      try {
+        const txResult = await prisma.$transaction(async (tx: any) => {
+          const me = await tx.user.findUnique({ where: { id: currentUser.id }, select: { backtracksUsed: true, backtracksPeriodStart: true } })
+          const now = new Date()
+          const MONTH_MS = 30 * 24 * 60 * 60 * 1000
+
+          // If no period start or period expired, initialize/reset period
+          if (!me?.backtracksPeriodStart || (me.backtracksPeriodStart.getTime() + MONTH_MS) <= now.getTime()) {
+            // Reset counter and set new period start
+            await tx.user.update({ where: { id: currentUser.id }, data: { backtracksUsed: 0, backtracksPeriodStart: now } })
+            // reflect reset in local me
+            // @ts-ignore
+            me.backtracksUsed = 0
+            // @ts-ignore
+            me.backtracksPeriodStart = now
+          }
+
+          if ((me?.backtracksUsed || 0) >= 2) {
+            // signal cooldown
+            throw new Error('BACKTRACK_COOLDOWN')
+          }
+
+          // Find the existing pass and delete it
+          const existingPass = await tx.datingLike.findFirst({
+            where: {
+              userId: currentUser.id,
+              likedUserId: likedUserId,
+              isLike: false,
+            }
+          })
+
+          if (!existingPass) {
+            return { undone: false }
+          }
+
+          await tx.datingLike.delete({ where: { id: existingPass.id } })
+
+          // Consume one backtrack
+          const newCount = (me?.backtracksUsed || 0) + 1
+          await tx.user.update({ where: { id: currentUser.id }, data: { backtracksUsed: newCount } })
+
+          return { undone: true }
+        })
+
+        return NextResponse.json({ success: true, undone: !!txResult.undone })
+      } catch (e: any) {
+        if (e && e.message === 'BACKTRACK_COOLDOWN') {
+          const me = await prisma.user.findUnique({ where: { id: currentUser.id }, select: { backtracksPeriodStart: true } })
+          const cooldownUntil = me?.backtracksPeriodStart ? new Date(me.backtracksPeriodStart.getTime() + 30 * 24 * 60 * 60 * 1000) : null
+          return NextResponse.json({ success: false, error: 'Backtrack limit reached', message: 'You have used your backtracks for this period. Try again after the cooldown.', cooldownUntil }, { status: 429 })
         }
-      })
-
-      if (!existingPass) {
-        return NextResponse.json({ success: true, undone: false })
+        throw e
       }
-
-      await prisma.datingLike.delete({ where: { id: existingPass.id } })
-
-      return NextResponse.json({ success: true, undone: true })
     }
 
     // Check if already liked/passed
@@ -70,22 +108,90 @@ export async function PATCH(
     }
 
     if (action === "like" || action === "compliment") {
-      // If a like record already exists (e.g. previously a pass) we upgrade it
-      // to a like. Otherwise create a new like.
-      let like = existingLike
-      if (!like) {
-        like = await prisma.datingLike.create({
-          data: {
-            userId: currentUser.id,
-            likedUserId: likedUserId,
-            isLike: true,
+      // Enforce like quota: allow up to 30 likes, and when the 30th like is used
+      // start a 24h cooldown during which likes are blocked.
+      // keep a reference to the like record for later steps
+      let like: any = existingLike
+      try {
+        const txResult = await prisma.$transaction(async (tx: any) => {
+          // Re-check cooldown and counts inside the transaction
+            let me = await tx.user.findUnique({ where: { id: currentUser.id }, select: { likesUsed: true, likesCooldownUntil: true, complimentsFreeUsed: true } })
+            const now = new Date()
+            // If a cooldown exists but has expired, reset counts and clear cooldown
+            if (me?.likesCooldownUntil && me.likesCooldownUntil <= now) {
+              await tx.user.update({ where: { id: currentUser.id }, data: { likesUsed: 0, likesCooldownUntil: null } })
+              me = { likesUsed: 0, likesCooldownUntil: null }
+            }
+            if (me?.likesCooldownUntil && me.likesCooldownUntil > now) {
+              // Signal cooldown
+              throw new Error('COOLDOWN')
+            }
+
+          // Re-read existingLike inside transaction to avoid races
+          let like = await tx.datingLike.findFirst({ where: { userId: currentUser.id, likedUserId } })
+          let incrementLikeCount = false
+          if (!like) {
+            like = await tx.datingLike.create({ data: { userId: currentUser.id, likedUserId, isLike: true } })
+            incrementLikeCount = true
+          } else if (!like.isLike) {
+            like = await tx.datingLike.update({ where: { id: like.id }, data: { isLike: true } })
+            incrementLikeCount = true
           }
+
+          if (incrementLikeCount) {
+            const prev = me?.likesUsed || 0
+            const newCount = prev + 1
+            const updateData: any = { likesUsed: newCount }
+            if (newCount >= 30) {
+              updateData.likesCooldownUntil = new Date(Date.now() + 24 * 60 * 60 * 1000)
+            }
+            await tx.user.update({ where: { id: currentUser.id }, data: updateData })
+          }
+
+          // If this action is a compliment, ensure the user has free compliments left
+          if (action === 'compliment') {
+            const used = me?.complimentsFreeUsed || 0
+            if (used >= 4) {
+              // signal that free compliments are exhausted
+              throw new Error('COMPLIMENT_LIMIT')
+            }
+
+            // Re-read like to ensure we have the id to attach
+            const finalLike = like
+            try {
+              await tx.compliment.create({
+                data: {
+                  fromUserId: currentUser.id,
+                  toUserId: likedUserId,
+                  likeId: finalLike.id,
+                  label: body.label || "",
+                }
+              })
+
+              // Consume one free compliment
+              await tx.user.update({ where: { id: currentUser.id }, data: { complimentsFreeUsed: used + 1 } })
+            } catch (e) {
+              // If compliment write fails for any reason, continue without blocking the like
+              console.warn('Failed to create compliment in transaction:', e)
+            }
+          }
+
+          return { like }
         })
-      } else if (!like.isLike) {
-        like = await prisma.datingLike.update({
-          where: { id: like.id },
-          data: { isLike: true }
-        })
+
+        like = txResult.like
+      } catch (e: any) {
+        if (e && e.message === 'COOLDOWN') {
+          // Return a 429 Too Many Requests with cooldown info and user-facing message
+          const me = await prisma.user.findUnique({ where: { id: currentUser.id }, select: { likesCooldownUntil: true } })
+          return NextResponse.json({ success: false, error: 'Like limit reached', message: 'You have reached your daily like limit. Try again after the cooldown.', cooldownUntil: me?.likesCooldownUntil }, { status: 429 })
+        }
+
+        if (e && e.message === 'COMPLIMENT_LIMIT') {
+          return NextResponse.json({ success: false, error: 'Compliment limit reached', message: 'You have used your 4 free compliments. Upgrade to send more compliments.' }, { status: 402 })
+        }
+
+        throw e
       }
 
       // If this is a compliment action, persist the compliment text

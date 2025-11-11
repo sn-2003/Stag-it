@@ -96,7 +96,8 @@ export async function PATCH(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    const { action } = await request.json()
+  const body = await request.json()
+  const { action } = body
 
     if (action === "pass") {
       // Record a pass (reject) by the current user on this stag request
@@ -121,15 +122,47 @@ export async function PATCH(
     }
 
     if (action === "undo-pass") {
-      // Remove a previously-recorded pass
-      const existingPass = await prisma.stagPass.findFirst({
-        where: { userId: currentUser.id, requestId: params.requestId }
-      })
-      if (!existingPass) {
-        return NextResponse.json({ success: true, undone: false })
+      // Remove a previously-recorded pass with backtrack quota enforcement
+      try {
+        const txResult = await prisma.$transaction(async (tx: any) => {
+          const me = await tx.user.findUnique({ where: { id: currentUser.id }, select: { backtracksUsed: true, backtracksPeriodStart: true } })
+          const now = new Date()
+          const MONTH_MS = 30 * 24 * 60 * 60 * 1000
+
+          if (!me?.backtracksPeriodStart || (me.backtracksPeriodStart.getTime() + MONTH_MS) <= now.getTime()) {
+            await tx.user.update({ where: { id: currentUser.id }, data: { backtracksUsed: 0, backtracksPeriodStart: now } })
+            // @ts-ignore
+            me.backtracksUsed = 0
+            // @ts-ignore
+            me.backtracksPeriodStart = now
+          }
+
+          if ((me?.backtracksUsed || 0) >= 2) {
+            throw new Error('BACKTRACK_COOLDOWN')
+          }
+
+          const existingPass = await tx.stagPass.findFirst({ where: { userId: currentUser.id, requestId: params.requestId } })
+          if (!existingPass) {
+            return { undone: false }
+          }
+
+          await tx.stagPass.delete({ where: { id: existingPass.id } })
+
+          const newCount = (me?.backtracksUsed || 0) + 1
+          await tx.user.update({ where: { id: currentUser.id }, data: { backtracksUsed: newCount } })
+
+          return { undone: true }
+        })
+
+        return NextResponse.json({ success: true, undone: !!txResult.undone })
+      } catch (e: any) {
+        if (e && e.message === 'BACKTRACK_COOLDOWN') {
+          const me = await prisma.user.findUnique({ where: { id: currentUser.id }, select: { backtracksPeriodStart: true } })
+          const cooldownUntil = me?.backtracksPeriodStart ? new Date(me.backtracksPeriodStart.getTime() + 30 * 24 * 60 * 60 * 1000) : null
+          return NextResponse.json({ success: false, error: 'Backtrack limit reached', message: 'You have used your backtracks for this period. Try again after the cooldown.', cooldownUntil }, { status: 429 })
+        }
+        throw e
       }
-      await prisma.stagPass.delete({ where: { id: existingPass.id } })
-      return NextResponse.json({ success: true, undone: true })
     }
 
   if (action === "accept" || action === "compliment") {
@@ -173,8 +206,21 @@ export async function PATCH(
 
   // Perform mutual-like detection and update/create atomically to
       // avoid race conditions where two users like each other simultaneously.
-  const body = await request.json()
-  const txResult = await prisma.$transaction(async (tx: any) => {
+  let txResult
+  try {
+    txResult = await prisma.$transaction(async (tx: any) => {
+        // Re-check like quota and counts inside the transaction to
+        // prevent races that could allow bypassing the 30/24h quota.
+        let me = await tx.user.findUnique({ where: { id: currentUser.id }, select: { likesUsed: true, likesCooldownUntil: true, complimentsFreeUsed: true } })
+        const now = new Date()
+        // If cooldown existed but expired, reset counts and clear cooldown
+        if (me?.likesCooldownUntil && me.likesCooldownUntil <= now) {
+          await tx.user.update({ where: { id: currentUser.id }, data: { likesUsed: 0, likesCooldownUntil: null } })
+          me = { likesUsed: 0, likesCooldownUntil: null }
+        }
+        if (me?.likesCooldownUntil && me.likesCooldownUntil > now) {
+          throw new Error('COOLDOWN')
+        }
         // Find the current user's active request inside the transaction
         const currentUserActiveRequest = await tx.stagRequest.findFirst({
           where: {
@@ -206,6 +252,38 @@ export async function PATCH(
               where: { id: mutualLikeMatch.id },
               data: { status: 'MATCHED', matchedAt: new Date() }
             })
+
+            // Consume one like for this user (they just liked back).
+            const prev = me?.likesUsed || 0
+            const newCount = prev + 1
+            const updateData: any = { likesUsed: newCount }
+            if (newCount >= 30) {
+              updateData.likesCooldownUntil = new Date(Date.now() + 24 * 60 * 60 * 1000)
+            }
+            await tx.user.update({ where: { id: currentUser.id }, data: updateData })
+
+            // If this was a compliment, persist the compliment and consume one free compliment
+            if (action === 'compliment') {
+              const used = me?.complimentsFreeUsed || 0
+              if (used >= 4) {
+                throw new Error('COMPLIMENT_LIMIT')
+              }
+
+              try {
+                await tx.compliment.create({
+                  data: {
+                    fromUserId: currentUser.id,
+                    toUserId: stagRequest.userId,
+                    likeId: confirmedMatch.id,
+                    label: body.label || '',
+                  }
+                })
+                await tx.user.update({ where: { id: currentUser.id }, data: { complimentsFreeUsed: used + 1 } })
+              } catch (e) {
+                console.warn('Failed to create compliment for matched stag match inside transaction:', e)
+              }
+            }
+
             return { type: 'matched', confirmedMatch }
           }
         }
@@ -234,62 +312,80 @@ export async function PATCH(
           }
         })
 
+        // Increment the user's like usage since we created a pending like
+        const prev2 = me?.likesUsed || 0
+        const newCount2 = prev2 + 1
+        const updateData2: any = { likesUsed: newCount2 }
+        if (newCount2 >= 30) {
+          updateData2.likesCooldownUntil = new Date(Date.now() + 24 * 60 * 60 * 1000)
+        }
+        await tx.user.update({ where: { id: currentUser.id }, data: updateData2 })
+
+        // If this action is a compliment, ensure the user has free compliments left
+        if (action === 'compliment') {
+          const used = me?.complimentsFreeUsed || 0
+          if (used >= 4) {
+            throw new Error('COMPLIMENT_LIMIT')
+          }
+
+          try {
+            await tx.compliment.create({
+              data: {
+                fromUserId: currentUser.id,
+                toUserId: stagRequest.userId,
+                likeId: pendingMatch.id,
+                label: body.label || '',
+              }
+            })
+            await tx.user.update({ where: { id: currentUser.id }, data: { complimentsFreeUsed: used + 1 } })
+          } catch (e) {
+            console.warn('Failed to create compliment for pending stag match:', e)
+          }
+        }
+
         return { type: 'pending', pendingMatch }
       })
+  } catch (e: any) {
+    if (e && e.message === 'COOLDOWN') {
+      const me = await prisma.user.findUnique({ where: { id: currentUser.id }, select: { likesCooldownUntil: true } })
+      return NextResponse.json({ success: false, error: 'Like limit reached', message: 'You have reached your daily like limit. Try again after the cooldown.', cooldownUntil: me?.likesCooldownUntil }, { status: 429 })
+    }
 
-        // If this was a compliment action, persist the compliment and
-        // create a system chat message if an immediate match was formed.
-        if (action === 'compliment') {
+    if (e && e.message === 'COMPLIMENT_LIMIT') {
+      // Inform client that free compliments are exhausted
+      return NextResponse.json({ success: false, error: 'Compliment limit reached', message: 'You have used your 4 free compliments. Upgrade to send more compliments.' }, { status: 402 })
+    }
+
+    throw e
+  }
+
+        // If this was a compliment action and an immediate match was formed,
+        // create only the system chat message here. The compliment record and
+        // free-compliment counter were already handled inside the transaction.
+        if (action === 'compliment' && txResult.type === 'matched') {
           const label = body.label || ''
           try {
-            if (txResult.type === 'matched') {
-              // Persist compliment linked to the confirmed match
-              await prisma.compliment.create({
-                data: {
-                  fromUserId: currentUser.id,
-                  toUserId: stagRequest.userId,
-                  likeId: txResult.confirmedMatch.id,
-                  label,
-                }
-              })
+            const senderName = currentUser.name || ''
+            const initials = senderName
+              ? (senderName
+                  .split(/\s+/)
+                  .filter(Boolean)
+                  .map((p: string) => (p && p[0] ? p[0].toUpperCase() : ''))
+                  .slice(0, 2)
+                  .join(''))
+              : 'Someone'
 
-              // Create a system chat message using sender initials only
-              try {
-                const senderName = currentUser.name || ''
-                const initials = senderName
-                  ? (senderName
-                      .split(/\s+/)
-                      .filter(Boolean)
-                      .map((p: string) => (p && p[0] ? p[0].toUpperCase() : ''))
-                      .slice(0, 2)
-                      .join(''))
-                  : 'Someone'
-
-                const messageText = `${initials} sent a compliment: ${label}`
-                await prisma.stagChat.create({
-                  data: {
-                    matchId: txResult.confirmedMatch.id,
-                    senderId: currentUser.id,
-                    message: messageText,
-                    messageType: 'SYSTEM'
-                  }
-                })
-              } catch (e) {
-                console.warn('Failed to create stag compliment chat message:', e)
+            const messageText = `${initials} sent a compliment: ${label}`
+            await prisma.stagChat.create({
+              data: {
+                matchId: txResult.confirmedMatch.id,
+                senderId: currentUser.id,
+                message: messageText,
+                messageType: 'SYSTEM'
               }
-            } else if (txResult.type === 'pending') {
-              // Persist compliment linked to the pending match record
-              await prisma.compliment.create({
-                data: {
-                  fromUserId: currentUser.id,
-                  toUserId: stagRequest.userId,
-                  likeId: txResult.pendingMatch.id,
-                  label,
-                }
-              })
-            }
+            })
           } catch (e) {
-            console.warn('Failed to create compliment record for stag flow:', e)
+            console.warn('Failed to create stag compliment chat message:', e)
           }
         }
 

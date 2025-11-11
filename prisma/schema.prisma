@@ -85,6 +85,14 @@ model User {
   // Compliments relations
   complimentsFrom      Compliment[]      @relation("ComplimentFromUser")
   complimentsTo        Compliment[]      @relation("ComplimentToUser")
+  // Free compliments used (users get 4 free compliments)
+  complimentsFreeUsed  Int                @default(0)
+  // Like quota for premium gating
+  likesUsed            Int                @default(0)
+  likesCooldownUntil   DateTime?
+  // Backtrack (undo pass) quota: number used in current period and period start
+  backtracksUsed       Int                @default(0)
+  backtracksPeriodStart DateTime?
   
   // Dating relations
   datingLikes          DatingLike[]      @relation("DatingLikeUser")
