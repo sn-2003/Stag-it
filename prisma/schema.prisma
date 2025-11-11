@@ -65,6 +65,7 @@ model User {
   clubs         Club[]
   tickets       Ticket[]
   payments      Payment[]
+  subscriptions Subscription[]
   preferences   UserPreference?
   resetPasswordToken   String?   @db.Text
   resetPasswordExpires DateTime?
@@ -87,6 +88,9 @@ model User {
   complimentsTo        Compliment[]      @relation("ComplimentToUser")
   // Free compliments used (users get 4 free compliments)
   complimentsFreeUsed  Int                @default(0)
+  // Pro plan: rolling weekly compliments used and window start
+  complimentsWeeklyUsed Int               @default(0)
+  complimentsWeekStart  DateTime?
   // Like quota for premium gating
   likesUsed            Int                @default(0)
   likesCooldownUntil   DateTime?
@@ -104,6 +108,34 @@ model User {
   blockedUsers         DatingBlock[]     @relation("DatingBlockBlocker")
 
   @@map("users")
+}
+
+enum PlanType {
+  FREE
+  STAG_BOOST
+  STAG_PRO
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  CANCELLED
+  EXPIRED
+}
+
+model Subscription {
+  id         String              @id @default(cuid())
+  userId     String
+  plan       PlanType
+  status     SubscriptionStatus  @default(ACTIVE)
+  startedAt  DateTime            @default(now())
+  expiresAt  DateTime?           // null => lifetime
+  createdAt  DateTime            @default(now())
+  updatedAt  DateTime            @updatedAt
+
+  user       User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status, expiresAt])
+  @@map("subscriptions")
 }
 
 model UserPhoto {

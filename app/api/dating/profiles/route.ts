@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/auth-helper"
 import { prisma } from "@/lib/prisma"
 import { calculateDistance } from "@/lib/utils"
 import { z } from "zod"
+import { prisma as _p } from "@/lib/prisma"
 
 const getProfilesSchema = z.object({
   minAge: z.string().optional(),
@@ -215,6 +216,30 @@ export async function GET(request: NextRequest) {
         }
       })
       .filter((p: any) => p !== null) // Remove filtered out profiles
+
+    // Boosting: Put STAG_PRO users first
+    try {
+      const targetIds = profilesWithMetadata.map((p: any) => p.id)
+      if (targetIds.length > 0) {
+        const activeProSubs = await prisma.subscription.findMany({
+          where: {
+            userId: { in: targetIds },
+            plan: 'STAG_PRO',
+            status: 'ACTIVE',
+            OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }]
+          },
+          select: { userId: true }
+        })
+        const boosted = new Set(activeProSubs.map((s: any) => s.userId))
+        profilesWithMetadata.sort((a: any, b: any) => {
+          const aBoost = boosted.has(a.id) ? 1 : 0
+          const bBoost = boosted.has(b.id) ? 1 : 0
+          return bBoost - aBoost
+        })
+      }
+    } catch (e) {
+      console.warn("Boosting sort failed:", e)
+    }
 
     return NextResponse.json({ 
       success: true, 

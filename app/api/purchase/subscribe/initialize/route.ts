@@ -1,0 +1,56 @@
+import { NextRequest, NextResponse } from "next/server"
+import { getCurrentUser } from "@/lib/auth-helper"
+import { getPhonePeClient, getPhonePeConfig } from "@/lib/phonepe-config"
+import { StandardCheckoutPayRequest } from "pg-sdk-node"
+
+const PRICES: Record<string, Record<string, number>> = {
+  STAG_BOOST: { WEEK: 99, MONTH: 199, THREE_MONTHS: 475, SIX_MONTHS: 849, LIFETIME: 0 },
+  STAG_PRO:   { WEEK: 149, MONTH: 419, THREE_MONTHS: 1099, SIX_MONTHS: 1999, LIFETIME: 4999 },
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const user = await getCurrentUser(request)
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+
+    const body = await request.json()
+    const plan = String(body.plan || "").toUpperCase()
+    const duration = String(body.duration || "").toUpperCase()
+
+    if (!PRICES[plan] || PRICES[plan][duration] === undefined) {
+      return NextResponse.json({ error: "Invalid plan or duration" }, { status: 400 })
+    }
+
+    const amountInRupees = PRICES[plan][duration]
+    const client = getPhonePeClient()
+    const cfg = getPhonePeConfig()
+
+    const merchantOrderId = `sub_${user.id}_${plan}_${duration}_${Date.now()}`
+    const amountInPaisa = Math.max(100, Math.round(amountInRupees * 100)) // min 1 INR
+
+    // Redirect back to our subscription callback with context
+    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'
+    const redirectUrl = `${baseUrl}/api/purchase/subscribe/callback?merchantOrderId=${encodeURIComponent(merchantOrderId)}&plan=${encodeURIComponent(plan)}&duration=${encodeURIComponent(duration)}`
+
+    const paymentRequest = StandardCheckoutPayRequest.builder()
+      .merchantOrderId(merchantOrderId)
+      .amount(amountInPaisa)
+      .redirectUrl(redirectUrl)
+      .build()
+
+    const paymentResponse = await client.pay(paymentRequest)
+    const url = (paymentResponse as any)?.redirectUrl
+    if (!url) {
+      return NextResponse.json({ error: "Failed to get PhonePe redirect URL" }, { status: 500 })
+    }
+
+    return NextResponse.json({ success: true, redirectUrl: url, merchantOrderId })
+  } catch (e) {
+    console.error("Failed to initialize subscription payment:", e)
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+  }
+}
+
+

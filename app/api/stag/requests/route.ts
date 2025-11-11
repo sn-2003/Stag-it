@@ -5,6 +5,7 @@ import type { User } from "@prisma/client"
 import { z } from "zod"
 import { createMatchRequestNotification } from "@/lib/notifications"
 import { calculateDistance } from "@/lib/utils"
+import { getUserEntitlements } from "@/lib/entitlements"
 
 const createRequestSchema = z.object({
   preferredClubId: z.string().optional(),
@@ -125,7 +126,7 @@ export async function POST(request: NextRequest) {
         }, { status: 400 })
     }
 
-    // Enforce monthly creation limit: max 2 stag requests per calendar month
+    // Enforce monthly creation limit with plan extras
     const now = new Date()
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1)
     const startOfNextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1)
@@ -137,7 +138,15 @@ export async function POST(request: NextRequest) {
       }
     })
 
-    if (monthCount >= 2) {
+    const ent = await getUserEntitlements(currentUser.id)
+    let allowed = 2
+    if (ent.extraMonthlyStagRequests === "unlimited") {
+      allowed = Number.MAX_SAFE_INTEGER
+    } else {
+      allowed += (ent.extraMonthlyStagRequests || 0)
+    }
+
+    if (monthCount >= allowed) {
       // Return 429 with cooldownUntil set to start of next calendar month
       return NextResponse.json({ success: false, error: 'Monthly request limit reached', message: 'You have reached your monthly limit of stag requests. Try again next month.', cooldownUntil: startOfNextMonth }, { status: 429 })
     }
@@ -491,6 +500,30 @@ export async function GET(request: NextRequest) {
         matchedCount: matchedCounts[req.id] || 0,
       }
     })
+
+    // Boosting: Put STAG_PRO request owners first
+    try {
+      const ownerIds = requestsWithMetadata.map((r: any) => r.userId)
+      if (ownerIds.length > 0) {
+        const activeProSubs = await prisma.subscription.findMany({
+          where: {
+            userId: { in: ownerIds },
+            plan: 'STAG_PRO',
+            status: 'ACTIVE',
+            OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }]
+          },
+          select: { userId: true }
+        })
+        const boosted = new Set(activeProSubs.map((s: any) => s.userId))
+        requestsWithMetadata.sort((a: any, b: any) => {
+          const aBoost = boosted.has(a.userId) ? 1 : 0
+          const bBoost = boosted.has(b.userId) ? 1 : 0
+          return bBoost - aBoost
+        })
+      }
+    } catch (e) {
+      console.warn("Boosting sort failed (stag):", e)
+    }
 
     return NextResponse.json({ 
       success: true, 

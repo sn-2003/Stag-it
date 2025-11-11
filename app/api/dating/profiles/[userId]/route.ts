@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getCurrentUser } from "@/lib/auth-helper"
 import { prisma } from "@/lib/prisma"
+import { getUserEntitlements } from "@/lib/entitlements"
 
 export async function PATCH(
   request: NextRequest,
@@ -37,6 +38,7 @@ export async function PATCH(
     // For undo-pass we will remove an existing pass record (isLike = false)
     if (action === "undo-pass") {
       try {
+        const ent = await getUserEntitlements(currentUser.id)
         const txResult = await prisma.$transaction(async (tx: any) => {
           const me = await tx.user.findUnique({ where: { id: currentUser.id }, select: { backtracksUsed: true, backtracksPeriodStart: true } })
           const now = new Date()
@@ -53,7 +55,7 @@ export async function PATCH(
             me.backtracksPeriodStart = now
           }
 
-          if ((me?.backtracksUsed || 0) >= 2) {
+          if (!ent.unlimitedBacktracks && (me?.backtracksUsed || 0) >= 2) {
             // signal cooldown
             throw new Error('BACKTRACK_COOLDOWN')
           }
@@ -73,9 +75,11 @@ export async function PATCH(
 
           await tx.datingLike.delete({ where: { id: existingPass.id } })
 
-          // Consume one backtrack
-          const newCount = (me?.backtracksUsed || 0) + 1
-          await tx.user.update({ where: { id: currentUser.id }, data: { backtracksUsed: newCount } })
+          // Consume one backtrack unless unlimited
+          if (!ent.unlimitedBacktracks) {
+            const newCount = (me?.backtracksUsed || 0) + 1
+            await tx.user.update({ where: { id: currentUser.id }, data: { backtracksUsed: newCount } })
+          }
 
           return { undone: true }
         })
@@ -113,16 +117,17 @@ export async function PATCH(
       // keep a reference to the like record for later steps
       let like: any = existingLike
       try {
+        const ent = await getUserEntitlements(currentUser.id)
         const txResult = await prisma.$transaction(async (tx: any) => {
           // Re-check cooldown and counts inside the transaction
-            let me = await tx.user.findUnique({ where: { id: currentUser.id }, select: { likesUsed: true, likesCooldownUntil: true, complimentsFreeUsed: true } })
+            let me = await tx.user.findUnique({ where: { id: currentUser.id }, select: { likesUsed: true, likesCooldownUntil: true, complimentsFreeUsed: true, complimentsWeeklyUsed: true, complimentsWeekStart: true } })
             const now = new Date()
             // If a cooldown exists but has expired, reset counts and clear cooldown
-            if (me?.likesCooldownUntil && me.likesCooldownUntil <= now) {
+            if (!ent.unlimitedLikes && me?.likesCooldownUntil && me.likesCooldownUntil <= now) {
               await tx.user.update({ where: { id: currentUser.id }, data: { likesUsed: 0, likesCooldownUntil: null } })
               me = { likesUsed: 0, likesCooldownUntil: null }
             }
-            if (me?.likesCooldownUntil && me.likesCooldownUntil > now) {
+            if (!ent.unlimitedLikes && me?.likesCooldownUntil && me.likesCooldownUntil > now) {
               // Signal cooldown
               throw new Error('COOLDOWN')
             }
@@ -138,7 +143,7 @@ export async function PATCH(
             incrementLikeCount = true
           }
 
-          if (incrementLikeCount) {
+          if (!ent.unlimitedLikes && incrementLikeCount) {
             const prev = me?.likesUsed || 0
             const newCount = prev + 1
             const updateData: any = { likesUsed: newCount }
@@ -152,8 +157,27 @@ export async function PATCH(
           if (action === 'compliment') {
             const used = me?.complimentsFreeUsed || 0
             if (used >= 4) {
-              // signal that free compliments are exhausted
-              throw new Error('COMPLIMENT_LIMIT')
+              // For Pro: allow extra weekly compliments
+              const WEEK_MS = 7 * 24 * 60 * 60 * 1000
+              let weeklyUsed = me?.complimentsWeeklyUsed || 0
+              let weekStart = me?.complimentsWeekStart || null
+              const nowMs = now.getTime()
+              if (!weekStart || (new Date(weekStart).getTime() + WEEK_MS) <= nowMs) {
+                // reset window
+                weeklyUsed = 0
+                weekStart = now
+                await tx.user.update({ where: { id: currentUser.id }, data: { complimentsWeeklyUsed: 0, complimentsWeekStart: now } })
+              }
+              const ent = await getUserEntitlements(currentUser.id)
+              if (!ent.extraWeeklyCompliments || weeklyUsed >= ent.extraWeeklyCompliments) {
+                // signal that free + weekly bonus exhausted
+                throw new Error('COMPLIMENT_LIMIT')
+              }
+              // Consume one weekly Pro compliment
+              await tx.user.update({ where: { id: currentUser.id }, data: { complimentsWeeklyUsed: weeklyUsed + 1, complimentsWeekStart: weekStart } })
+            } else {
+              // Consume one free compliment
+              await tx.user.update({ where: { id: currentUser.id }, data: { complimentsFreeUsed: used + 1 } })
             }
 
             // Re-read like to ensure we have the id to attach
@@ -167,9 +191,6 @@ export async function PATCH(
                   label: body.label || "",
                 }
               })
-
-              // Consume one free compliment
-              await tx.user.update({ where: { id: currentUser.id }, data: { complimentsFreeUsed: used + 1 } })
             } catch (e) {
               // If compliment write fails for any reason, continue without blocking the like
               console.warn('Failed to create compliment in transaction:', e)
