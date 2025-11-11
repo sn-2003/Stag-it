@@ -71,8 +71,26 @@ export async function GET(request: NextRequest) {
       }
     })
 
-    // Load any compliments tied to these likes and attach them to the like
+    // Determine which likers are active STAG_PRO subscribers so we can
+    // boost their likes to the top of the Likes You feed.
     try {
+      const likerIds = likes.map(l => l.user?.id).filter(Boolean) as string[]
+      let proLikerIds = new Set<string>()
+      if (likerIds.length > 0) {
+        const now = new Date()
+        const subs = await prisma.subscriptaion.findMany({
+          where: {
+            userId: { in: likerIds },
+            plan: 'STAG_PRO',
+            status: 'ACTIVE',
+            OR: [ { expiresAt: null }, { expiresAt: { gt: now } } ]
+          },
+          select: { userId: true }
+        })
+        for (const s of subs) proLikerIds.add(s.userId)
+      }
+
+      // Load any compliments tied to these likes and attach them to the like
       const likeIds = likes.map(l => l.id).filter(Boolean)
       if (likeIds.length > 0) {
         const compliments = await prisma.compliment.findMany({
@@ -87,11 +105,24 @@ export async function GET(request: NextRequest) {
           ;(l as any).compliment = byLikeId.get(l.id) || null
         }
       }
-    } catch (e) {
-      console.warn('Failed to attach compliments to likes:', e)
-    }
 
-    return NextResponse.json({ success: true, likes })
+      // Partition likes into STAG_PRO likes and normal likes, preserving
+      // descending time order within each partition.
+      // Annotate likes so clients can detect boosted likes
+      for (const l of likes) {
+        ;(l as any).isProLike = Boolean(l.user && proLikerIds.has(l.user.id))
+      }
+
+      const proLikes = likes.filter(l => l.user && proLikerIds.has(l.user.id)).sort((a,b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      const normalLikes = likes.filter(l => !l.user || !proLikerIds.has(l.user.id)).sort((a,b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+
+      const sorted = [...proLikes, ...normalLikes]
+
+      return NextResponse.json({ success: true, likes: sorted })
+    } catch (e) {
+      console.warn('Failed to attach compliments to likes or compute boosts:', e)
+      return NextResponse.json({ success: true, likes })
+    }
   } catch (error) {
     console.error("Error fetching likes:", error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })

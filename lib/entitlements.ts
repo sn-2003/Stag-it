@@ -5,6 +5,8 @@ export type Entitlements = {
   unlimitedLikes: boolean
   unlimitedBacktracks: boolean
   canSeeDatingLikes: boolean
+  // Whether the user receives priority placement for their likes (STAG_PRO)
+  priorityLikes: boolean
   extraMonthlyStagRequests: number | "unlimited"
   extraWeeklyCompliments: number
   boostProfile: boolean
@@ -29,6 +31,7 @@ export async function getUserEntitlements(userId: string): Promise<Entitlements>
       unlimitedLikes: false,
       unlimitedBacktracks: false,
       canSeeDatingLikes: false,
+      priorityLikes: false,
       extraMonthlyStagRequests: 0,
       extraWeeklyCompliments: 0,
       boostProfile: false,
@@ -41,6 +44,7 @@ export async function getUserEntitlements(userId: string): Promise<Entitlements>
       unlimitedLikes: true,
       unlimitedBacktracks: true,
       canSeeDatingLikes: true,
+      priorityLikes: false,
       extraMonthlyStagRequests: 2,
       extraWeeklyCompliments: 0,
       boostProfile: false,
@@ -53,6 +57,7 @@ export async function getUserEntitlements(userId: string): Promise<Entitlements>
     unlimitedLikes: true,
     unlimitedBacktracks: true,
     canSeeDatingLikes: true,
+    priorityLikes: true,
     extraMonthlyStagRequests: "unlimited",
     extraWeeklyCompliments: 2,
     boostProfile: true,
