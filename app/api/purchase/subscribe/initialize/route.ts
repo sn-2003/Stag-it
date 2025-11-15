@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import crypto from "crypto"
 import { getCurrentUser } from "@/lib/auth-helper"
 import { getPhonePeClient, getPhonePeConfig } from "@/lib/phonepe-config"
 import { StandardCheckoutPayRequest } from "pg-sdk-node"
@@ -27,7 +28,15 @@ export async function POST(request: NextRequest) {
     const client = getPhonePeClient()
     const cfg = getPhonePeConfig()
 
-    const merchantOrderId = `sub_${user.id}_${plan}_${duration}_${Date.now()}`
+    // Build a merchantOrderId but ensure it stays within PhonePe's 63 char limit.
+    // Use a hash when the raw composed id would be too long.
+    const rawId = `${user.id}_${plan}_${duration}_${Date.now()}`
+    let merchantOrderId = `sub_${rawId}`
+    if (merchantOrderId.length > 63) {
+      const shortHash = crypto.createHash('sha256').update(rawId).digest('hex').slice(0, 24)
+      // keep format readable but short: sub_<hash>_<timestamp>
+      merchantOrderId = `sub_${shortHash}_${Date.now()}`
+    }
     const amountInPaisa = Math.max(100, Math.round(amountInRupees * 100)) // min 1 INR
 
     // Redirect back to our subscription callback with context
