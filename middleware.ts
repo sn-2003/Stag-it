@@ -7,8 +7,9 @@ const allowedOrigins = [
   'http://localhost:19006', // Expo web
   'http://localhost:8081/',
   'http://localhost:19000', // Expo web alternative
-  'exp://192.168.10.210:8081/', // Expo development clients
+  'exp://192.168.10.210:8081', // Expo development clients
   'https://your-app-domain.com', // Your production domain
+  'exp://192.168.1.4:8081',
 ];
 
 // List of public API routes that don't require authentication

@@ -18,6 +18,15 @@ const profileSchema = z.object({
   interests: z.array(z.string()).optional(),
   characteristics: z.record(z.any()).optional(),
   prompts: z.record(z.any()).optional(),
+  // New structured fields
+  educationCampus: z.string().optional(),
+  educationGraduationYear: z.number().int().positive().optional(),
+  workTitle: z.string().optional(),
+  workCompany: z.string().optional(),
+  // lifestyle enums: stored as strings 'NEVER' | 'OCCASIONALLY' | 'OFTEN'
+  drinking: z.enum(['NEVER', 'OCCASIONALLY', 'OFTEN']).optional(),
+  smoking: z.enum(['NEVER', 'OCCASIONALLY', 'OFTEN']).optional(),
+  religion: z.string().optional(),
 })
 
 const preferencesSchema = z.object({
@@ -56,6 +65,14 @@ export async function GET(request: NextRequest) {
         bio: true,
         interests: true,
         characteristics: true,
+        // new top-level fields
+        educationCampus: true,
+        educationGraduationYear: true,
+        workTitle: true,
+        workCompany: true,
+        drinking: true,
+        smoking: true,
+        religion: true,
         prompts: true,
         emailVerified: true,
         photos: {
@@ -102,6 +119,14 @@ export async function GET(request: NextRequest) {
       bio: profile.bio,
       interests: profile.interests,
       characteristics: profile.characteristics,
+        // new fields
+        educationCampus: profile.educationCampus,
+        educationGraduationYear: profile.educationGraduationYear,
+        workTitle: profile.workTitle,
+        workCompany: profile.workCompany,
+        drinking: profile.drinking,
+        smoking: profile.smoking,
+        religion: profile.religion,
       prompts: profile.prompts,
       emailVerified: profile.emailVerified,
       photos: profile.photos || [],
@@ -118,6 +143,14 @@ export async function GET(request: NextRequest) {
         bio: profile.bio,
         interests: profile.interests,
         characteristics: profile.characteristics,
+          // new fields in nested profile object
+          educationCampus: profile.educationCampus,
+          educationGraduationYear: profile.educationGraduationYear,
+          workTitle: profile.workTitle,
+          workCompany: profile.workCompany,
+          drinking: profile.drinking,
+          smoking: profile.smoking,
+          religion: profile.religion,
         prompts: profile.prompts,
       }
     });
@@ -186,6 +219,14 @@ export async function PUT(request: NextRequest) {
           interests: profileData.data.interests || [],
           characteristics: profileData.data.characteristics,
           prompts: profileData.data.prompts,
+          // new top-level fields
+          educationCampus: profileData.data.educationCampus ?? null,
+          educationGraduationYear: profileData.data.educationGraduationYear ?? null,
+          workTitle: profileData.data.workTitle ?? null,
+          workCompany: profileData.data.workCompany ?? null,
+          drinking: profileData.data.drinking ?? null,
+          smoking: profileData.data.smoking ?? null,
+          religion: profileData.data.religion ?? null,
         },
         select: {
           id: true,
@@ -203,6 +244,14 @@ export async function PUT(request: NextRequest) {
           interests: true,
           characteristics: true,
           prompts: true,
+          // include new fields in response
+          educationCampus: true,
+          educationGraduationYear: true,
+          workTitle: true,
+          workCompany: true,
+          drinking: true,
+          smoking: true,
+          religion: true,
         },
       }),
       prisma.userPreference.upsert({

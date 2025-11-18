@@ -97,6 +97,14 @@ model User {
   // Backtrack (undo pass) quota: number used in current period and period start
   backtracksUsed       Int                @default(0)
   backtracksPeriodStart DateTime?
+  // New profile fields
+  educationCampus        String?
+  educationGraduationYear Int?
+  workTitle              String?
+  workCompany            String?
+  drinking               String?
+  smoking                String?
+  religion               String?
   
   // Dating relations
   datingLikes          DatingLike[]      @relation("DatingLikeUser")
