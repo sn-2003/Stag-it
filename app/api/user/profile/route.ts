@@ -74,6 +74,8 @@ export async function GET(request: NextRequest) {
         smoking: true,
         religion: true,
         prompts: true,
+        onboardingCompleted: true,
+        onboardingCompletedAt: true,
         emailVerified: true,
         photos: {
           select: {
@@ -104,6 +106,13 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    // Debug: log onboarding flag + photo count so client can diagnose routing issues
+    try {
+      console.log('GET /api/user/profile - onboardingCompleted=', profile.onboardingCompleted, 'photoCount=', (profile.photos || []).length)
+    } catch (e) {
+      // ignore
+    }
+
     // Return data in format expected by mobile app
     return NextResponse.json({
       id: profile.id,
@@ -131,6 +140,8 @@ export async function GET(request: NextRequest) {
       emailVerified: profile.emailVerified,
       photos: profile.photos || [],
       preferences: profile.preferences || {},
+      onboardingCompleted: profile.onboardingCompleted || false,
+      onboardingCompletedAt: profile.onboardingCompletedAt || null,
       // Keep the nested format for backward compatibility
       profile: {
         fullName: profile.fullName,
@@ -263,6 +274,67 @@ export async function PUT(request: NextRequest) {
         },
       }),
     ])
+
+    // If the user has provided the minimal required onboarding fields and
+    // also has at least one uploaded photo, mark onboarding as completed.
+    // Photos are uploaded separately; check count in photos table.
+    try {
+      const photoCount = await prisma.userPhoto.count({ where: { userId: user.id } })
+      const hasRequiredFields = Boolean(profileData.data.fullName && profileData.data.dateOfBirth && profileData.data.gender)
+      if (hasRequiredFields && photoCount >= 1) {
+        // set onboarding flags and enable stag matchmaking in user's settings
+        const [finalUser] = await prisma.$transaction([
+          prisma.user.update({
+            where: { id: user.id },
+            data: {
+              onboardingCompleted: true,
+              onboardingCompletedAt: new Date(),
+            },
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              image: true,
+              fullName: true,
+              phone: true,
+              dateOfBirth: true,
+              gender: true,
+              location: true,
+              latitude: true,
+              longitude: true,
+              bio: true,
+              interests: true,
+              characteristics: true,
+              prompts: true,
+              // include new fields in response
+              educationCampus: true,
+              educationGraduationYear: true,
+              workTitle: true,
+              workCompany: true,
+              drinking: true,
+              smoking: true,
+              religion: true,
+              onboardingCompleted: true,
+              onboardingCompletedAt: true,
+            },
+          }),
+          prisma.stagUserSettings.upsert({
+            where: { userId: user.id },
+            update: { isMatchmakingEnabled: true },
+            create: { userId: user.id, isMatchmakingEnabled: true },
+          })
+        ])
+
+        return NextResponse.json({
+          success: true,
+          user: finalUser,
+          message: "Profile updated successfully",
+        })
+      }
+    } catch (flagErr) {
+      console.error('Error while setting onboarding flags:', flagErr)
+      // proceed to return updated user even if flagging failed
+    }
 
     return NextResponse.json({
       success: true,

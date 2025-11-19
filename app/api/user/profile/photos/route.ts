@@ -17,13 +17,36 @@ export async function POST(request: NextRequest) {
     )
 
     const data = await request.formData()
-    const file: File | null = data.get("file") as unknown as File
 
-    if (!file) {
+    // Debug: log form keys to help diagnose missing file
+    try {
+      const keys = Array.from((data as any).keys ? (data as any).keys() : [])
+      console.log('Profile photo upload form keys:', keys)
+    } catch (e) {
+      // ignore logging errors
+    }
+
+    const fileEntry = data.get("file")
+
+    if (!fileEntry) {
       return NextResponse.json({ error: "No file provided" }, { status: 400 })
     }
 
-    const fileExt = file.name.split('.').pop()
+    // `fileEntry` may be a File (browser) or a Blob-like object (React Native).
+    // Be defensive: try to read `name` first, otherwise infer extension from MIME type.
+    const file: File | Blob = fileEntry as unknown as File | Blob
+
+    let fileExt = 'jpg'
+    const originalName = (file as any)?.name
+    if (originalName && typeof originalName === 'string') {
+      const parts = originalName.split('.')
+      if (parts.length > 1) fileExt = parts.pop() as string
+    } else if ((file as any)?.type) {
+      const mime = (file as any).type as string
+      const maybeExt = mime.split('/').pop()
+      if (maybeExt) fileExt = maybeExt === 'jpeg' ? 'jpg' : maybeExt
+    }
+
     const fileName = `${user.id}-${Date.now()}.${fileExt}`
     const filePath = `profile-photos/${fileName}`
 
@@ -39,9 +62,27 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Failed to upload photo to storage' }, { status: 500 })
     }
 
-    const { data: { publicUrl } } = supabase.storage
+    const getUrlRes = await supabase.storage
       .from('user-avatars')
       .getPublicUrl(filePath)
+
+    // supabase client may return { data: { publicUrl } } or other shape; log for debugging
+    console.log('Supabase getPublicUrl response:', JSON.stringify(getUrlRes))
+
+    let publicUrl: string | undefined = (getUrlRes as any)?.data?.publicUrl || (getUrlRes as any)?.publicUrl
+
+    // If publicUrl is not available (private bucket), create a signed URL as fallback
+    if (!publicUrl) {
+      try {
+        const signedRes = await supabase.storage
+          .from('user-avatars')
+          .createSignedUrl(filePath, 60 * 60) // 1 hour
+        console.log('Supabase createSignedUrl response:', JSON.stringify(signedRes))
+        publicUrl = (signedRes as any)?.data?.signedUrl || (signedRes as any)?.signed_url
+      } catch (e) {
+        console.error('Error creating signed URL:', e)
+      }
+    }
 
     const userPhotosCount = await prisma.userPhoto.count({ where: { userId: user.id } })
 
@@ -69,18 +110,29 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    const { photoId } = await request.json()
+    const body = await request.json()
+    const { photoId, url } = body || {}
 
-    if (!photoId) {
-      return NextResponse.json({ error: "Photo ID is required" }, { status: 400 })
+    if (!photoId && !url) {
+      return NextResponse.json({ error: "Photo ID or URL is required" }, { status: 400 })
     }
 
-    const photo = await prisma.userPhoto.findUnique({
-      where: { id: photoId },
-    })
+    let photo = null as any
+    if (photoId) {
+      photo = await prisma.userPhoto.findUnique({ where: { id: photoId } })
+    } else if (url) {
+      // find by url if an id wasn't provided (client fallback)
+      photo = await prisma.userPhoto.findFirst({ where: { url } })
+    }
 
     if (!photo || photo.userId !== user.id) {
       return NextResponse.json({ error: "Photo not found or you do not have permission to delete it" }, { status: 404 })
+    }
+
+    // Prevent deleting the last remaining photo for the user
+    const userPhotosCount = await prisma.userPhoto.count({ where: { userId: user.id } })
+    if (userPhotosCount <= 1) {
+      return NextResponse.json({ error: "You must have at least one profile photo." }, { status: 400 })
     }
 
     // Delete from Supabase Storage

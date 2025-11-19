@@ -136,8 +136,23 @@ export async function PATCH(
           let like = await tx.datingLike.findFirst({ where: { userId: currentUser.id, likedUserId } })
           let incrementLikeCount = false
           if (!like) {
-            like = await tx.datingLike.create({ data: { userId: currentUser.id, likedUserId, isLike: true } })
-            incrementLikeCount = true
+            try {
+              like = await tx.datingLike.create({ data: { userId: currentUser.id, likedUserId, isLike: true } })
+              incrementLikeCount = true
+            } catch (e: any) {
+              // Handle race where another transaction created the like between our findFirst and create
+              if (e && e.code === 'P2002') {
+                // Re-read the like and, if it exists but was a pass, convert to a like
+                like = await tx.datingLike.findFirst({ where: { userId: currentUser.id, likedUserId } })
+                if (like && !like.isLike) {
+                  like = await tx.datingLike.update({ where: { id: like.id }, data: { isLike: true } })
+                  incrementLikeCount = true
+                }
+                // If like exists and is already isLike=true, no increment needed
+              } else {
+                throw e
+              }
+            }
           } else if (!like.isLike) {
             like = await tx.datingLike.update({ where: { id: like.id }, data: { isLike: true } })
             incrementLikeCount = true

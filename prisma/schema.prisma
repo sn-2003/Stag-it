@@ -102,9 +102,11 @@ model User {
   educationGraduationYear Int?
   workTitle              String?
   workCompany            String?
-  drinking               String?
-  smoking                String?
+  drinking               LifestyleFrequency?
+  smoking                LifestyleFrequency?
   religion               String?
+  onboardingCompleted    Boolean   @default(false)
+  onboardingCompletedAt  DateTime?
   
   // Dating relations
   datingLikes          DatingLike[]      @relation("DatingLikeUser")
@@ -150,7 +152,7 @@ model UserPhoto {
   id        String   @id @default(cuid())
   userId    String
   url       String
-  order     Int
+  order     Int      @default(0)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -576,6 +578,12 @@ enum Gender {
   MALE
   FEMALE
   OTHER
+}
+
+enum LifestyleFrequency {
+  NEVER
+  OCCASIONALLY
+  OFTEN
 }
 
 enum VerificationStatus {

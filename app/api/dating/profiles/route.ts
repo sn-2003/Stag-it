@@ -72,19 +72,7 @@ export async function GET(request: NextRequest) {
     const oppositeGender = currentUser.gender === 'MALE' ? 'FEMALE' : 
                           currentUser.gender === 'FEMALE' ? 'MALE' : null
 
-    // Get users that the current user has already liked or passed
-    const existingLikes = await prisma.datingLike.findMany({
-      where: {
-        userId: currentUser.id,
-      },
-      select: {
-        likedUserId: true,
-      }
-    })
-
-    const likedUserIds = new Set(existingLikes.map(like => like.likedUserId))
-
-    // Get users that have blocked the current user or vice versa
+    // Build blocked users set (users who have blocked the current user or vice versa)
     let blockedUserIds = new Set<string>()
     try {
       const blockedUsers = await prisma.datingBlock.findMany({
@@ -101,7 +89,7 @@ export async function GET(request: NextRequest) {
       })
 
       blockedUserIds = new Set(
-        blockedUsers.flatMap(b => {
+        blockedUsers.flatMap((b: any) => {
           const ids: string[] = []
           if (b.blockerId !== currentUser.id) ids.push(b.blockerId)
           if (b.blockedId !== currentUser.id) ids.push(b.blockedId)
@@ -113,19 +101,24 @@ export async function GET(request: NextRequest) {
       console.warn("Error fetching blocked users:", error)
     }
 
-    // Build where clause
+    // Build where clause using relation-based exclusion for processed users.
+    // This ensures the DB excludes any user that the current user has
+    // previously liked or passed (there exists a DatingLike with
+    // userId = currentUser.id and likedUserId = candidate.id).
     const whereClause: any = {
-      id: { 
-        notIn: [
-          currentUser.id, // Exclude self
-          ...Array.from(likedUserIds), // Exclude already liked/passed
-          ...Array.from(blockedUserIds), // Exclude blocked users
-        ]
-      },
+      NOT: [
+        { id: currentUser.id },
+        { datingLikedBy: { some: { userId: currentUser.id } } },
+      ],
       photos: {
         some: {} // Only include users who have at least one photo
       },
       emailVerified: true, // Only show verified users
+    }
+
+    // If there are blocked IDs, add them as an exclusion clause too
+    if (blockedUserIds.size > 0) {
+      whereClause.NOT.push({ id: { in: Array.from(blockedUserIds) } })
     }
 
     // Filter by gender preference
