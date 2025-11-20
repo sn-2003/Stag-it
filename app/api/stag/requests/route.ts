@@ -179,7 +179,32 @@ export async function POST(request: NextRequest) {
             id: true,
             name: true,
             image: true,
-            dateOfBirth: true
+            dateOfBirth: true,
+            // Include additional profile fields so clients (mobile/web) can
+            // render education/work/lifestyle without extra round trips
+            educationCampus: true,
+            educationGraduationYear: true,
+            workTitle: true,
+            workCompany: true,
+            drinking: true,
+            smoking: true,
+            religion: true,
+            location: true,
+            latitude: true,
+            longitude: true,
+            bio: true,
+            characteristics: true,
+            prompts: true,
+            preferences: {
+              select: {
+                preferredMusicGenres: true,
+                preferredEventTypes: true
+              }
+            },
+            photos: {
+              select: { id: true, url: true, order: true },
+              orderBy: { order: 'asc' }
+            }
           }
         },
         preferredClub: {
@@ -386,6 +411,15 @@ export async function GET(request: NextRequest) {
             bio: true,
             characteristics: true,
             prompts: true,
+            // Expose education/work/lifestyle fields to the client so the
+            // mobile SwipeCard can render them for stag requests
+            educationCampus: true,
+            educationGraduationYear: true,
+            workTitle: true,
+            workCompany: true,
+            drinking: true,
+            smoking: true,
+            religion: true,
             preferences: {
               select: {
                 preferredMusicGenres: true,

@@ -20,6 +20,7 @@ const publicApiRoutes = [
   '/api/webhooks/phonepe',
   '/api/events',
   '/api/clubs',
+  '/api/club/register',
 ];
 
 // List of API routes that use JWT Bearer token authentication (mobile ONLY)
