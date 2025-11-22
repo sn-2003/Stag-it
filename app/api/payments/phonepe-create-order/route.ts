@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
       }, { status: 500 })
     }
 
-    const { amount, eventId, userId, ticketTypeId, quantity = 1, tickets, subtotalAmount, platformFee, platformFeeRate } = await request.json()
+    const { amount, eventId, userId, ticketTypeId, quantity = 1, tickets, subtotalAmount, platformFee, platformFeeRate, idempotencyKey, origin } = await request.json()
     
     if (!eventId) {
       return NextResponse.json({ error: "Event ID is required" }, { status: 400 })
@@ -75,6 +75,34 @@ export async function POST(request: NextRequest) {
     
     if (userId && user.id !== userId) {
       return NextResponse.json({ error: "Unauthorized - User ID mismatch" }, { status: 403 })
+    }
+
+    // Check for idempotency key - return existing payment if found
+    if (idempotencyKey) {
+      const existingPayment = await prisma.payment.findUnique({
+        where: { idempotencyKey },
+        select: {
+          id: true,
+          paymentStatus: true,
+          phonepeMerchantOrderId: true,
+          amount: true,
+          currency: true,
+        }
+      })
+
+      if (existingPayment) {
+        console.log(`Idempotent request detected for key: ${idempotencyKey}, returning existing payment`)
+        return NextResponse.json({
+          success: true,
+          data: {
+            paymentId: existingPayment.id,
+            merchantOrderId: existingPayment.phonepeMerchantOrderId,
+            amount: existingPayment.amount,
+            currency: existingPayment.currency,
+            idempotent: true
+          }
+        })
+      }
     }
 
     // Get event details with club information
@@ -130,36 +158,123 @@ export async function POST(request: NextRequest) {
     const phonepeClient = getPhonePeClient();
     const phonepeConfig = getPhonePeConfig();
 
-    // Validate ticket types
-    let validatedTickets = []
+    // Prepare ticket type IDs for validation
+    const ticketTypeIds: string[] = []
     if (tickets && tickets.length > 0) {
-      // Handle multiple tickets
-      for (const ticket of tickets) {
-        const ticketType = event.ticketTypes.find((tt: { id: string }) => tt.id === ticket.ticketTypeId)
-        if (!ticketType) {
-          return NextResponse.json({ error: `Invalid ticket type: ${ticket.ticketTypeId}` }, { status: 400 })
-        }
-
-        // Check availability
-        if (ticketType.maxQuantity && ticketType.soldCount + ticket.quantity > ticketType.maxQuantity) {
-          return NextResponse.json({ error: `Not enough ${ticketType.name} tickets available` }, { status: 400 })
-        }
-        
-        validatedTickets.push({ ...ticket, ticketType })
-      }
+      ticketTypeIds.push(...tickets.map((t: any) => t.ticketTypeId))
     } else if (ticketTypeId) {
-      // Handle single ticket (backward compatibility)
-      const ticketType = event.ticketTypes.find((tt: { id: string }) => tt.id === ticketTypeId)
-      if (!ticketType) {
-        return NextResponse.json({ error: "Invalid ticket type" }, { status: 400 })
-      }
+      ticketTypeIds.push(ticketTypeId)
+    }
 
-      // Check availability
-      if (ticketType.maxQuantity && ticketType.soldCount + quantity > ticketType.maxQuantity) {
-        return NextResponse.json({ error: "Not enough tickets available" }, { status: 400 })
-      }
-      
-      validatedTickets.push({ ticketTypeId, quantity, ticketType })
+    // Use pessimistic locking transaction to check availability and validate tickets
+    let validatedTickets: Array<{
+      ticketTypeId: string
+      quantity: number
+      ticketType: any
+    }> = []
+
+    try {
+      await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+        // Lock ticket types for update to prevent race conditions
+        if (ticketTypeIds.length > 0) {
+          // Use Prisma.sql + Prisma.join to bind each UUID as a parameter and build ARRAY[$1,$2]::uuid[]
+          const idParams = ticketTypeIds.map((id) => Prisma.sql`${id}`)
+          const sql = Prisma.sql`
+            SELECT
+              id,
+              name,
+              "maxQuantity" as "max_quantity",
+              "soldCount" as "sold_count",
+              price,
+              description,
+              "isActive" as "is_active",
+              version
+            FROM ticket_types
+            -- Compare as text to avoid postgres text=uuid operator issues when parameters are bound
+            WHERE id::text = ANY(ARRAY[${Prisma.join(idParams, Prisma.sql`,`)}]::text[])
+            FOR UPDATE
+          `
+          const lockedTicketTypes = await tx.$queryRaw<Array<{
+            id: string
+            name: string
+            max_quantity: number | null
+            sold_count: number
+            price: any
+            description: string | null
+            is_active: boolean
+            version: number
+          }>>(sql as any)
+
+          // Validate and check availability with locks held
+          if (tickets && tickets.length > 0) {
+            for (const ticket of tickets) {
+              const ticketType = lockedTicketTypes.find((tt: any) => tt.id === ticket.ticketTypeId)
+              if (!ticketType) {
+                throw new Error(`Invalid ticket type: ${ticket.ticketTypeId}`)
+              }
+
+              if (!ticketType.is_active) {
+                throw new Error(`Ticket type ${ticketType.name} is not active`)
+              }
+
+              // Check availability with lock held (prevents race conditions)
+              if (ticketType.max_quantity !== null && 
+                  ticketType.sold_count + ticket.quantity > ticketType.max_quantity) {
+                throw new Error(`Not enough ${ticketType.name} tickets available`)
+              }
+
+              validatedTickets.push({
+                ticketTypeId: ticket.ticketTypeId,
+                quantity: ticket.quantity,
+                ticketType: {
+                  id: ticketType.id,
+                  name: ticketType.name,
+                  price: ticketType.price,
+                  maxQuantity: ticketType.max_quantity,
+                  soldCount: ticketType.sold_count,
+                  version: ticketType.version,
+                }
+              })
+            }
+          } else if (ticketTypeId) {
+            const ticketType = lockedTicketTypes.find((tt: any) => tt.id === ticketTypeId)
+            if (!ticketType) {
+              throw new Error("Invalid ticket type")
+            }
+
+            if (!ticketType.is_active) {
+              throw new Error(`Ticket type ${ticketType.name} is not active`)
+            }
+
+            // Check availability with lock held
+            if (ticketType.max_quantity !== null && 
+                ticketType.sold_count + quantity > ticketType.max_quantity) {
+              throw new Error("Not enough tickets available")
+            }
+
+            validatedTickets.push({
+              ticketTypeId,
+              quantity,
+              ticketType: {
+                id: ticketType.id,
+                name: ticketType.name,
+                price: ticketType.price,
+                maxQuantity: ticketType.max_quantity,
+                soldCount: ticketType.sold_count,
+                version: ticketType.version,
+              }
+            })
+          }
+        }
+      }, {
+        isolationLevel: 'Serializable'
+      })
+    } catch (error: any) {
+      console.error('Error validating tickets with pessimistic locking:', error)
+      return NextResponse.json(
+        { error: error.message || "Failed to validate ticket availability" },
+        { status: 400 }
+      )
     }
 
 
@@ -283,12 +398,31 @@ export async function POST(request: NextRequest) {
         data: ticketsData,
       });
 
-      // Update ticket type sold counts
+      // Update ticket type sold counts with optimistic locking
       for (const ticket of validatedTickets) {
-        await prisma.ticketType.update({
+        const ticketType = await prisma.ticketType.findUnique({
           where: { id: ticket.ticketTypeId },
-          data: { soldCount: { increment: ticket.quantity } },
-        });
+          select: { version: true }
+        })
+
+        if (!ticketType) {
+          throw new Error(`Ticket type ${ticket.ticketTypeId} not found`)
+        }
+
+        const updated = await prisma.ticketType.updateMany({
+          where: {
+            id: ticket.ticketTypeId,
+            version: ticketType.version
+          },
+          data: {
+            soldCount: { increment: ticket.quantity },
+            version: { increment: 1 }
+          }
+        })
+
+        if (updated.count === 0) {
+          throw new Error(`Concurrent modification detected for ticket type ${ticket.ticketTypeId}`)
+        }
       }
 
       // Update event registration count
@@ -337,7 +471,8 @@ export async function POST(request: NextRequest) {
     }
 
     // Create PhonePe payment request using builder pattern
-    const redirectUrlWithOrderId = `${phonepeConfig.REDIRECT_URL}?merchantOrderId=${merchantOrderId}`
+    // Append origin/source if provided so callback can redirect back to app when needed
+    const redirectUrlWithOrderId = `${phonepeConfig.REDIRECT_URL}?merchantOrderId=${merchantOrderId}${origin ? `&source=${encodeURIComponent(origin)}` : ''}`
 
     // Create PhonePe payment request using builder pattern
     const paymentRequest = StandardCheckoutPayRequest.builder()
@@ -377,6 +512,7 @@ export async function POST(request: NextRequest) {
           currency: 'INR',
           paymentMethod: 'phonepe',
           paymentStatus: 'PENDING',
+          idempotencyKey: idempotencyKey || undefined, // Store idempotency key
           phonepeMerchantOrderId: merchantOrderId as any,
           transactionFee: platformFeeAmount, // Store platform fee in transactionFee field
           netAmount: subtotal, // Store subtotal in netAmount field

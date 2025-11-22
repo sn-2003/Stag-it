@@ -282,6 +282,7 @@ model TicketType {
   price       Decimal @db.Decimal(10, 2)
   maxQuantity Int?    // Maximum tickets available for this type
   soldCount   Int     @default(0)
+  version     Int     @default(0)  // Optimistic locking version
   isActive    Boolean @default(true)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -330,6 +331,9 @@ model Payment {
   paymentMethod          String
   paymentStatus          PaymentStatus @default(PENDING)
   
+  // Idempotency
+  idempotencyKey         String?       @unique  // Idempotency key for duplicate prevention
+  
   // PhonePe fields
   phonepeMerchantOrderId String?
   phonepeTransactionId  String?
@@ -356,6 +360,7 @@ model Payment {
   event                 Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
   paymentItems          PaymentItem[]
   tickets               Ticket[]      @relation("TicketToPayment")
+  webhookEvents         WebhookEvent[]
 
   @@map("payments")
 }
@@ -617,6 +622,35 @@ enum PaymentStatus {
   COMPLETED
   FAILED
   REFUNDED
+}
+
+enum WebhookStatus {
+  PENDING
+  PROCESSED
+  FAILED
+}
+
+model WebhookEvent {
+  id              String        @id @default(cuid())
+  merchantOrderId String
+  transactionId   String?
+  eventId         String?       @unique  // PhonePe event ID for deduplication
+  signature       String
+  payload         Json
+  processedAt     DateTime?
+  status          WebhookStatus @default(PENDING)
+  retryCount      Int           @default(0)
+  errorMessage    String?
+  paymentId       String?       // Link to payment if found
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  payment         Payment?      @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+
+  @@unique([merchantOrderId, transactionId])
+  @@index([merchantOrderId])
+  @@index([status])
+  @@map("webhook_events")
 }
 
 enum StagMatchStatus {

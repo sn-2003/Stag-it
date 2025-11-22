@@ -7,9 +7,8 @@ const allowedOrigins = [
   'http://localhost:19006', // Expo web
   'http://localhost:8081',
   'http://localhost:19000', // Expo web alternative
-  'exp://192.168.10.210:8081', // Expo development clients
+  'exp://192.168.10.210:8081/', // Expo development clients
   'https://your-app-domain.com', // Your production domain
-  'exp://192.168.1.4:8081',
 ];
 
 // List of public API routes that don't require authentication
@@ -20,7 +19,6 @@ const publicApiRoutes = [
   '/api/webhooks/phonepe',
   '/api/events',
   '/api/clubs',
-  '/api/club/register',
 ];
 
 // List of API routes that use JWT Bearer token authentication (mobile ONLY)
@@ -54,7 +52,8 @@ export async function middleware(request: NextRequest) {
     if (origin && (allowedOrigins.some(o => origin.startsWith(o)) || process.env.NODE_ENV === 'development')) {
       response.headers.set('Access-Control-Allow-Origin', origin);
       response.headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
-      response.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+      // Allow common request headers from clients (include Cache-Control for RN/web fetch)
+      response.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, Cache-Control, X-Requested-With');
       response.headers.set('Access-Control-Allow-Credentials', 'true');
       response.headers.set('Access-Control-Expose-Headers', 'Content-Length, X-JWT');
     }

@@ -133,16 +133,33 @@ export async function GET(request: NextRequest) {
     if (payment.paymentStatus !== "PENDING") {
       console.log(`Payment with PhonePe Merchant Order ID ${merchantOrderId} already processed with status: ${payment.paymentStatus}`)
       
-      // Redirect based on existing status
+      // Redirect based on existing status. If the original payment was initiated from the app
+      // (source=app), redirect to the mobile deep link so the user returns to the app.
+      const source = request.nextUrl.searchParams.get('source') || request.nextUrl.searchParams.get('origin')
+      const appScheme = process.env.NEXT_PUBLIC_APP_SCHEME || process.env.EXPO_SCHEME || 'myapp'
+
       if (payment.paymentStatus === "COMPLETED") {
-        return NextResponse.redirect(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/payment/success?orderId=${merchantOrderId}&paymentId=${payment.id}&already_processed=true`)
+        const webUrl = `${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/payment/success?orderId=${merchantOrderId}&paymentId=${payment.id}&already_processed=true`
+        if (source === 'app') {
+          return NextResponse.redirect(`${appScheme}://payment-callback?orderId=${encodeURIComponent(merchantOrderId)}&paymentId=${encodeURIComponent(payment.id)}&status=completed`)
+        }
+        return NextResponse.redirect(webUrl)
       }
-      
+
       if (payment.paymentStatus === "FAILED") {
-        return NextResponse.redirect(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/payment/failure?orderId=${merchantOrderId}&code=${payment.errorCode || 'ALREADY_FAILED'}&already_processed=true`)
+        const webUrl = `${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/payment/failure?orderId=${merchantOrderId}&code=${payment.errorCode || 'ALREADY_FAILED'}&already_processed=true`
+        if (source === 'app') {
+          return NextResponse.redirect(`${appScheme}://payment-callback?orderId=${encodeURIComponent(merchantOrderId)}&status=failed&code=${encodeURIComponent(payment.errorCode || 'ALREADY_FAILED')}`)
+        }
+        return NextResponse.redirect(webUrl)
       }
-      
-      return NextResponse.redirect(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/payment/pending?orderId=${merchantOrderId}&already_processed=true`)
+
+      // Pending
+      const pendingWebUrl = `${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/payment/pending?orderId=${merchantOrderId}&already_processed=true`
+      if (source === 'app') {
+        return NextResponse.redirect(`${appScheme}://payment-callback?orderId=${encodeURIComponent(merchantOrderId)}&status=pending`)
+      }
+      return NextResponse.redirect(pendingWebUrl)
     }
 
     // Process payment based on status
@@ -205,15 +222,34 @@ export async function GET(request: NextRequest) {
             await tx.ticket.createMany({ data: ticketCreations });
           }
 
-          // Batch update ticket type counts
-          await Promise.all(
-            ticketTypeUpdates.map(update =>
-              tx.ticketType.update({
-                where: { id: update.id },
-                data: { soldCount: { increment: update.increment } },
-              })
-            )
-          );
+          // Batch update ticket type counts with optimistic locking
+          for (const update of ticketTypeUpdates) {
+            // Get current version for optimistic locking
+            const ticketType = await tx.ticketType.findUnique({
+              where: { id: update.id },
+              select: { version: true }
+            })
+
+            if (!ticketType) {
+              throw new Error(`Ticket type ${update.id} not found`)
+            }
+
+            // Update with version check
+            const updated = await tx.ticketType.updateMany({
+              where: {
+                id: update.id,
+                version: ticketType.version
+              },
+              data: {
+                soldCount: { increment: update.increment },
+                version: { increment: 1 }
+              }
+            })
+
+            if (updated.count === 0) {
+              throw new Error(`Concurrent modification detected for ticket type ${update.id}. Please retry.`)
+            }
+          }
         }, {
           maxWait: 15000, // Reduced to 15 seconds
           timeout: 15000, // Reduced to 15 seconds
@@ -308,7 +344,13 @@ export async function GET(request: NextRequest) {
         // Don't fail the payment process if email fails, just log the error
       }
       
-      // Redirect to success page
+      // Redirect to success page (respect app origin if present)
+      const source = request.nextUrl.searchParams.get('source') || request.nextUrl.searchParams.get('origin')
+      const appScheme = process.env.NEXT_PUBLIC_APP_SCHEME || process.env.EXPO_SCHEME || 'myapp'
+      if (source === 'app') {
+        return NextResponse.redirect(`${appScheme}://payment-callback?orderId=${encodeURIComponent(merchantOrderId)}&paymentId=${encodeURIComponent(payment.id)}&status=completed`)
+      }
+
       return NextResponse.redirect(`${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/payment/success?orderId=${merchantOrderId}&paymentId=${payment.id}`)
       
     } else if (orderStatus.state === 'FAILED' || orderStatus.state === 'CANCELLED') {

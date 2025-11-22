@@ -41,7 +41,9 @@ export async function POST(request: NextRequest) {
 
     // Redirect back to our subscription callback with context
     const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'
-    const redirectUrl = `${baseUrl}/api/purchase/subscribe/callback?merchantOrderId=${encodeURIComponent(merchantOrderId)}&plan=${encodeURIComponent(plan)}&duration=${encodeURIComponent(duration)}`
+    // Preserve origin if provided by client (e.g., app) so callback can redirect accordingly
+    const source = body?.origin ? `&source=${encodeURIComponent(body.origin)}` : ''
+    const redirectUrl = `${baseUrl}/api/purchase/subscribe/callback?merchantOrderId=${encodeURIComponent(merchantOrderId)}&plan=${encodeURIComponent(plan)}&duration=${encodeURIComponent(duration)}${source}`
 
     const paymentRequest = StandardCheckoutPayRequest.builder()
       .merchantOrderId(merchantOrderId)

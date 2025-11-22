@@ -34,6 +34,13 @@ export async function GET(request: NextRequest) {
     const success = (result as any)?.success === true || String((result as any)?.code || '').toUpperCase() === 'PAYMENT_SUCCESS'
 
     if (!success) {
+      // If started from the mobile app, redirect back into the app with failure status
+      const source = request.nextUrl.searchParams.get('source') || request.nextUrl.searchParams.get('origin')
+      const appScheme = process.env.NEXT_PUBLIC_APP_SCHEME || process.env.EXPO_SCHEME || 'myapp'
+      if (source === 'app') {
+        return NextResponse.redirect(`${appScheme}://subscription-callback?merchantOrderId=${encodeURIComponent(merchantOrderId)}&plan=${encodeURIComponent(plan)}&duration=${encodeURIComponent(duration)}&status=failed`)
+      }
+
       return NextResponse.redirect(new URL(`/pricing?error=payment_failed`, request.url))
     }
 
@@ -73,6 +80,13 @@ export async function GET(request: NextRequest) {
         expiresAt,
       }
     })
+
+    // If the payment flow was started from the mobile app, redirect to the app deep link
+    const source = request.nextUrl.searchParams.get('source') || request.nextUrl.searchParams.get('origin')
+    const appScheme = process.env.NEXT_PUBLIC_APP_SCHEME || process.env.EXPO_SCHEME || 'myapp'
+    if (source === 'app') {
+      return NextResponse.redirect(`${appScheme}://subscription-callback?merchantOrderId=${encodeURIComponent(merchantOrderId)}&plan=${encodeURIComponent(plan)}&duration=${encodeURIComponent(duration)}&status=success`)
+    }
 
     return NextResponse.redirect(new URL(`/pricing?success=1`, request.url))
   } catch (e) {
