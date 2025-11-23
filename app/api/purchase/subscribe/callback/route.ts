@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { getCurrentUser } from "@/lib/auth-helper"
 import { getPhonePeClient } from "@/lib/phonepe-config"
 import { prisma } from "@/lib/prisma"
+import type { PlanType } from "@prisma/client"
 
 function addDuration(start: Date, duration: string): Date | null {
   const d = new Date(start)
@@ -24,16 +25,33 @@ export async function GET(request: NextRequest) {
     const plan = (searchParams.get("plan") || "").toUpperCase()
     const duration = (searchParams.get("duration") || "").toUpperCase()
 
+    console.log('Subscribe callback invoked', { merchantOrderId, plan, duration, source: request.nextUrl.searchParams.get('source'), userId: user?.id })
+
     if (!merchantOrderId || !plan || !duration) {
       return NextResponse.redirect(new URL(`/pricing?error=missing_params`, request.url))
     }
 
     // Verify with PhonePe
     const client = getPhonePeClient()
-    const result = await client.getOrderStatus(merchantOrderId)
-    const success = (result as any)?.success === true || String((result as any)?.code || '').toUpperCase() === 'PAYMENT_SUCCESS'
+    let orderStatus
+    try {
+      orderStatus = await client.getOrderStatus(merchantOrderId)
+      console.log('PhonePe order status response:', JSON.stringify(orderStatus, null, 2))
+    } catch (phonePeError) {
+      console.error('PhonePe API error:', phonePeError)
+      const source = request.nextUrl.searchParams.get('source') || request.nextUrl.searchParams.get('origin')
+      const appScheme = process.env.NEXT_PUBLIC_APP_SCHEME || process.env.EXPO_SCHEME || 'myapp'
+      if (source === 'app') {
+        return NextResponse.redirect(`${appScheme}://subscription-callback?merchantOrderId=${encodeURIComponent(merchantOrderId)}&plan=${encodeURIComponent(plan)}&duration=${encodeURIComponent(duration)}&status=failed`)
+      }
+      return NextResponse.redirect(new URL(`/pricing?error=payment_verification_failed`, request.url))
+    }
+
+    // Check payment status - PhonePe returns state as 'COMPLETED' or 'SUCCESS' for successful payments
+    const success = orderStatus?.state === 'COMPLETED' || orderStatus?.state === 'SUCCESS'
 
     if (!success) {
+      console.log('Payment not successful, orderStatus.state:', orderStatus?.state)
       // If started from the mobile app, redirect back into the app with failure status
       const source = request.nextUrl.searchParams.get('source') || request.nextUrl.searchParams.get('origin')
       const appScheme = process.env.NEXT_PUBLIC_APP_SCHEME || process.env.EXPO_SCHEME || 'myapp'
@@ -74,18 +92,25 @@ export async function GET(request: NextRequest) {
     await prisma.subscription.create({
       data: {
         userId,
-        plan,
+        plan: plan as unknown as PlanType,
         status: 'ACTIVE',
         startedAt: now,
         expiresAt,
       }
     })
+    console.log('Created subscription for user', { userId, plan, duration, expiresAt })
 
     // If the payment flow was started from the mobile app, redirect to the app deep link
     const source = request.nextUrl.searchParams.get('source') || request.nextUrl.searchParams.get('origin')
     const appScheme = process.env.NEXT_PUBLIC_APP_SCHEME || process.env.EXPO_SCHEME || 'myapp'
     if (source === 'app') {
-      return NextResponse.redirect(`${appScheme}://subscription-callback?merchantOrderId=${encodeURIComponent(merchantOrderId)}&plan=${encodeURIComponent(plan)}&duration=${encodeURIComponent(duration)}&status=success`)
+      // Some browsers / in-app browsers may block direct redirects to custom schemes.
+      // Return an HTML page that tries to open the app via window.location and
+      // offers a fallback link/button the user can tap.
+      const deepLink = `${appScheme}://subscription-callback?merchantOrderId=${encodeURIComponent(merchantOrderId)}&plan=${encodeURIComponent(plan)}&duration=${encodeURIComponent(duration)}&status=success`
+      console.log('Redirecting to app deep link via HTML fallback', { deepLink })
+      const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1" /><title>Return to App</title></head><body style="display:flex;align-items:center;justify-content:center;height:100vh;margin:0;font-family:Arial,Helvetica,sans-serif;background:#fff;color:#111"><div style="max-width:420px;padding:24px;text-align:center"><h2>Return to Stag-It</h2><p>Please wait — we are returning you to the app. If nothing happens, tap the button below.</p><p style="margin-top:18px"><a id="open" href="${deepLink}" style="display:inline-block;padding:12px 18px;background:#111;color:#fff;border-radius:8px;text-decoration:none">Open App</a></p><script>console.log('Attempting to open app via deep link');function openApp(){window.location='${deepLink}'}setTimeout(openApp,500);</script></div></body></html>`
+      return new Response(html, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } })
     }
 
     return NextResponse.redirect(new URL(`/pricing?success=1`, request.url))

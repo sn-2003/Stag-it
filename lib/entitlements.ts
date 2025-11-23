@@ -13,19 +13,41 @@ export type Entitlements = {
 }
 
 export async function getUserEntitlements(userId: string): Promise<Entitlements> {
+  const now = new Date()
+  
+  // Debug: Check all subscriptions for this user
+  const allSubs = await prisma.subscription.findMany({
+    where: { userId },
+    orderBy: { createdAt: "desc" }
+  })
+  
+  if (allSubs.length > 0) {
+    console.log(`[getUserEntitlements] Found ${allSubs.length} subscription(s) for user ${userId}:`, 
+      allSubs.map(s => ({
+        id: s.id,
+        plan: s.plan,
+        status: s.status,
+        expiresAt: s.expiresAt,
+        startedAt: s.startedAt,
+        isExpired: s.expiresAt ? s.expiresAt <= now : false
+      }))
+    )
+  }
+  
   const sub = await prisma.subscription.findFirst({
     where: {
       userId,
       status: "ACTIVE",
       OR: [
         { expiresAt: null },
-        { expiresAt: { gt: new Date() } }
+        { expiresAt: { gt: now } }
       ]
     },
     orderBy: { createdAt: "desc" }
   })
 
   if (!sub) {
+    console.log(`[getUserEntitlements] No active subscription found for user ${userId}. Returning FREE plan.`)
     return {
       plan: "FREE",
       unlimitedLikes: false,
@@ -37,6 +59,13 @@ export async function getUserEntitlements(userId: string): Promise<Entitlements>
       boostProfile: false,
     }
   }
+  
+  console.log(`[getUserEntitlements] Found active subscription for user ${userId}:`, {
+    plan: sub.plan,
+    status: sub.status,
+    expiresAt: sub.expiresAt,
+    startedAt: sub.startedAt
+  })
 
   if (sub.plan === "STAG_BOOST") {
     return {

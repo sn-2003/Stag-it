@@ -78,7 +78,7 @@ export async function GET(request: NextRequest) {
       let proLikerIds = new Set<string>()
       if (likerIds.length > 0) {
         const now = new Date()
-        const subs = await prisma.subscriptaion.findMany({
+        const subs = await prisma.subscription.findMany({
           where: {
             userId: { in: likerIds },
             plan: 'STAG_PRO',

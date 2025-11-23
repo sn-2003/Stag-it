@@ -53,7 +53,9 @@ export async function POST(request: NextRequest) {
 
     const paymentResponse = await client.pay(paymentRequest)
     const url = (paymentResponse as any)?.redirectUrl
+    console.log('Initialized subscription payment', { merchantOrderId, amountInPaisa, paymentResponse: paymentResponse && typeof paymentResponse === 'object' ? { redirectUrl: (paymentResponse as any).redirectUrl } : paymentResponse })
     if (!url) {
+      console.error('No redirect URL returned from payment provider', { merchantOrderId, paymentResponse })
       return NextResponse.json({ error: "Failed to get PhonePe redirect URL" }, { status: 500 })
     }
 
