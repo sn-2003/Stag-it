@@ -22,7 +22,26 @@ export async function GET(request: NextRequest) {
       },
     })
 
-    return NextResponse.json({ success: true, entitlements: ent, usage: usage || null })
+    // Additionally return the active subscription row (if any) so clients can show remaining time
+    const sub = await prisma.subscription.findFirst({
+      where: {
+        userId: user.id,
+        status: 'ACTIVE',
+        OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }]
+      },
+      orderBy: { createdAt: 'desc' }
+    })
+
+    const subscription = sub
+      ? {
+          plan: sub.plan,
+          status: sub.status,
+          startedAt: sub.startedAt ? sub.startedAt.toISOString() : null,
+          expiresAt: sub.expiresAt ? sub.expiresAt.toISOString() : null,
+        }
+      : null
+
+    return NextResponse.json({ success: true, entitlements: ent, usage: usage || null, subscription })
   } catch (e) {
     console.error("Failed to fetch entitlements", e)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })

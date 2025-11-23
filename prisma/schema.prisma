@@ -57,6 +57,12 @@ model User {
   emailVerified Boolean   @default(false)
   emailOtp      String?
   emailOtpExpires DateTime?
+  // Photo verification fields
+  photoVerified Boolean   @default(false)
+  photoVerificationStatus String? // 'PENDING' | 'APPROVED' | 'REJECTED'
+  photoVerificationPhotoUrl String?
+  photoVerificationSubmittedAt DateTime?
+  photoVerificationReviewedAt DateTime?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -83,6 +89,7 @@ model User {
   characteristics      Json? // e.g., { "height": "6'0", "lookingFor": "Relationship", ... }
   prompts              Json? // e.g., { "prompt1": "My favorite thing to do is...", "answer1": "...go hiking" }
   notifications         Notification[]
+  pushTokens            PushToken[]
   // Compliments relations
   complimentsFrom      Compliment[]      @relation("ComplimentFromUser")
   complimentsTo        Compliment[]      @relation("ComplimentToUser")
@@ -425,6 +432,19 @@ model Notification {
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("notifications")
+}
+
+model PushToken {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  platform  String?  // e.g., 'expo', 'ios', 'android'
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("push_tokens")
 }
 
 model ClubGalleryImage {

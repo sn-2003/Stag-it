@@ -77,6 +77,11 @@ export async function GET(request: NextRequest) {
         onboardingCompleted: true,
         onboardingCompletedAt: true,
         emailVerified: true,
+        photoVerified: true,
+        photoVerificationStatus: true,
+        photoVerificationPhotoUrl: true,
+        photoVerificationSubmittedAt: true,
+        photoVerificationReviewedAt: true,
         photos: {
           select: {
             id: true,
@@ -138,6 +143,8 @@ export async function GET(request: NextRequest) {
         religion: profile.religion,
       prompts: profile.prompts,
       emailVerified: profile.emailVerified,
+      photoVerified: profile.photoVerified || false,
+      photoVerificationStatus: profile.photoVerificationStatus || null,
       photos: profile.photos || [],
       preferences: profile.preferences || {},
       onboardingCompleted: profile.onboardingCompleted || false,

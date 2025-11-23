@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma"
+import { sendNotificationToUser } from "@/lib/push"
 
 export type NotificationType = 
   | "INFO" 
@@ -33,7 +34,15 @@ export async function createNotification(data: NotificationData) {
         metadata: data.metadata || null
       }
     })
-    
+    // Fire push notification asynchronously (best-effort). Do not fail DB write on push errors.
+    try {
+      ;(async () => {
+        await sendNotificationToUser(notification.userId, notification.title, notification.message, notification.metadata || undefined)
+      })()
+    } catch (pushErr) {
+      console.warn('Push send failed (non-fatal):', pushErr)
+    }
+
     return notification
   } catch (error) {
     console.error("Error creating notification:", error)

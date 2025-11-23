@@ -113,7 +113,7 @@ export async function GET(request: NextRequest) {
       photos: {
         some: {} // Only include users who have at least one photo
       },
-      emailVerified: true, // Only show verified users
+      photoVerified: true, // Only show photo-verified users
     }
 
     // If there are blocked IDs, add them as an exclusion clause too
