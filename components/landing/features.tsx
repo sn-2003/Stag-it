@@ -34,11 +34,11 @@ export default function Features() {
           <p className="mt-3 text-slate-600">Built for safety, real-life meetups, and easy planning — everything you need to go from matching to meeting.</p>
         </div>
 
-        <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-10 grid grid-cols-2 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((it) => (
-            <div key={it.title} className="rounded-lg border border-slate-100 bg-slate-50 p-6">
-              <h3 className="text-lg font-semibold text-slate-900">{it.title}</h3>
-              <p className="mt-2 text-sm text-slate-600">{it.desc}</p>
+            <div key={it.title} className="rounded-lg border border-slate-100 bg-slate-50 p-4 sm:p-6">
+              <h3 className="text-base sm:text-lg font-semibold text-slate-900">{it.title}</h3>
+              <p className="mt-2 text-xs sm:text-sm text-slate-600">{it.desc}</p>
             </div>
           ))}
         </div>

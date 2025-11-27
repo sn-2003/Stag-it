@@ -17,10 +17,10 @@ export default function Hero() {
 
           <div className="mt-8 flex flex-col items-center gap-4 sm:flex-row sm:items-start lg:items-center">
             <Link
-              href="/signup"
+              href="/dashboard"
               className="inline-flex items-center rounded-md bg-rose-600 px-5 py-3 text-sm font-semibold text-white shadow hover:bg-rose-700"
             >
-              Create free account
+              Go to dashboard
             </Link>
 
             <div className="mt-2 sm:mt-0 sm:ml-3">
@@ -41,7 +41,7 @@ export default function Hero() {
           </div>
 
           <div className="mt-8">
-            <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 text-sm text-slate-600">
+              <ul className="grid grid-cols-2 gap-2 text-sm text-slate-600">
               <li className="flex items-start gap-3">✅ Safe & verified matches</li>
               <li className="flex items-start gap-3">🎟️ Curated events and venues</li>
               <li className="flex items-start gap-3">📍 Neighborhood-focused discovery</li>
