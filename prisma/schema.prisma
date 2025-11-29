@@ -54,6 +54,7 @@ model User {
   longitude     Float?
   interests     String[]
   isClubOwner   Boolean   @default(false)
+  isAdmin       Boolean   @default(false)
   emailVerified Boolean   @default(false)
   emailOtp      String?
   emailOtpExpires DateTime?

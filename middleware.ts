@@ -91,6 +91,27 @@ export async function middleware(request: NextRequest) {
     }
   }
 
+  // Admin protection: block any direct access to `/admin` for non-admin sessions early
+  // Lightweight admin token check: if token carries `isAdmin:true` allow fast-path.
+  // Do NOT import Prisma here (middleware runs on the Edge runtime). The authoritative
+  // admin check is performed in the server-side admin layout using `getServerSession`.
+  if (pathname.startsWith('/admin')) {
+    try {
+      const adminSession = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
+      // @ts-ignore
+      if (adminSession && adminSession.isAdmin) {
+        // token indicates admin - allow through
+        return response;
+      }
+      // If token does not indicate admin, DO NOT block here; let server-side page guard
+      // (getServerSession in `app/admin/layout.tsx`) perform the DB-verified check.
+    } catch (e) {
+      console.error('[middleware] admin guard error', e);
+      // Don't leak details - allow request to proceed to server-side guard which will
+      // perform the authoritative check and redirect if needed.
+    }
+  }
+
   // Apply caching strategies based on file type and path
   
   // Static assets - long-term caching (1 year)

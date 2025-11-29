@@ -9,6 +9,7 @@ import bcrypt from "bcryptjs"
 type JWT = DefaultJWT & {
   id: string;
   gender?: 'MALE' | 'FEMALE' | 'OTHER' | null;
+  isAdmin?: boolean;
 }
 
 // Validate environment variables
@@ -83,13 +84,13 @@ export const authOptions: NextAuthOptions = {
 
       const dbUser = await prisma.user.findUnique({
         where: { id: token.id },
-        select: { gender: true },
+        select: { gender: true, isAdmin: true },
       });
-
 
       const typedToken = token as JWT;
       if (dbUser) {
         typedToken.gender = dbUser.gender;
+        typedToken.isAdmin = dbUser.isAdmin || false;
       }
 
       return typedToken;
@@ -101,6 +102,8 @@ export const authOptions: NextAuthOptions = {
         session.user.email = typedToken.email!;
         session.user.name = typedToken.name;
         session.user.gender = typedToken.gender;
+        // @ts-ignore - augment session.user dynamically for admin flag
+        session.user.isAdmin = typedToken.isAdmin || false;
       }
       return session;
     }
