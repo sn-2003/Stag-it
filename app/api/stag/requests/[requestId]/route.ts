@@ -13,10 +13,20 @@ export async function DELETE(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
+    // Normalize param name (some environments return different casing)
+    const requestId = (params as any)?.requestId || (params as any)?.requestid || (params as any)?.requestID || (params as any)?.id
+
+    // Log params to help debug HTML 404 vs API JSON responses
+    console.debug('[api/stag/requests/[requestid]] params:', params, 'resolved requestId:', requestId)
+
+    if (!requestId) {
+      return NextResponse.json({ error: "Missing request id" }, { status: 400 })
+    }
+
     // Verify ownership
     const stagRequest = await prisma.stagRequest.findFirst({
       where: {
-        id: params.requestId,
+        id: requestId,
         userId: user.id
       }
     })
@@ -27,7 +37,7 @@ export async function DELETE(
 
     // Delete the request
     await prisma.stagRequest.update({
-      where: { id: params.requestId },
+      where: { id: requestId },
       data: { isActive: false }
     })
 
