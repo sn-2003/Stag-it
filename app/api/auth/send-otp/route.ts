@@ -6,7 +6,12 @@ import bcrypt from "bcryptjs"
 
 export async function POST(request: NextRequest) {
   try {
-    const { fullName, email, phone, password } = await request.json()
+    let { fullName, email, phone, password } = await request.json()
+
+    // Normalize phone by removing common separators but keep leading +
+    if (typeof phone === 'string') {
+      phone = phone.trim().replace(/[^\d+]/g, '')
+    }
 
     if (!fullName || !email || !phone || !password) {
       return NextResponse.json({ error: "All fields are required" }, { status: 400 })
@@ -23,9 +28,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Please provide a valid email address" }, { status: 400 })
     }
 
-    // Basic phone number validation
+    // Basic phone number validation (after normalization)
     const phoneRegex = /^\+?[1-9]\d{1,14}$/; // E.164 format
     if (!phoneRegex.test(phone)) {
+      console.warn('Invalid phone format in send-otp:', phone)
       return NextResponse.json({ error: "Please provide a valid phone number with country code" }, { status: 400 })
     }
 
@@ -72,6 +78,7 @@ export async function POST(request: NextRequest) {
       const hashedPassword = await bcrypt.hash(password, 12)
       
       // Create new pending signup record
+      console.debug('Creating pending signup for:', { email, phone, fullName })
       await prisma.pendingSignup.create({
         data: {
           email,

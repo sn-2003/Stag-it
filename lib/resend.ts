@@ -539,3 +539,41 @@ export async function sendOtpEmail(data: OtpEmailData) {
     throw error
   }
 }
+
+export async function sendWelcomeEmail(userEmail: string, userName?: string) {
+  try {
+    const subject = `Welcome to Stag-it, ${userName || ''}`
+
+    const html = `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <div style="background-color: #4f46e5; padding: 20px; text-align: center; color: white;">
+          <h1>Welcome to Stag-it!</h1>
+        </div>
+        <div style="padding: 20px; background-color: #f9fafb;">
+          <p>Hello ${userName || 'there'},</p>
+          <p>Thanks for joining Stag-it — were excited to have you. Complete your profile and start exploring your vibe.</p>
+          <div style="text-align: center; margin: 30px 0;">
+            <a href="${process.env.NEXT_PUBLIC_APP_URL || 'https://stag-it.vercel.app'}" style="display: inline-block; padding: 12px 24px; background-color: #4f46e5; color: white; text-decoration: none; border-radius: 4px; font-weight: bold;">Get Started</a>
+          </div>
+          <p>Best regards,<br/>The Stag-it Team</p>
+        </div>
+      </div>
+    `
+
+    const text = `Welcome to Stag-it! Visit ${process.env.NEXT_PUBLIC_APP_URL || 'https://stag-it.vercel.app'}`
+
+    const result = await resend.emails.send({
+      from: 'Stag-it <noreply@stag-it.in>',
+      to: userEmail,
+      subject,
+      html,
+      text,
+    })
+
+    console.log('Welcome email sent to:', userEmail)
+    return result
+  } catch (error) {
+    console.error('Error sending welcome email:', error)
+    throw error
+  }
+}

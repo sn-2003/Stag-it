@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { verifyOTP } from "@/lib/otp"
 import { createWelcomeNotification } from "@/lib/notifications"
+import { sendWelcomeEmail } from "@/lib/resend"
 import bcrypt from "bcryptjs"
 
 export async function POST(request: NextRequest) {
@@ -35,23 +36,31 @@ export async function POST(request: NextRequest) {
     // Password validation is already done in send-otp endpoint
 
     // Create the actual user account after successful OTP verification
+    // Normalize phone before persisting to users table (ensure consistent storage)
+    const normalizedPhone = typeof pendingSignup.phone === 'string' ? pendingSignup.phone.trim().replace(/[^\d+]/g, '') : pendingSignup.phone
+    console.debug('verify-otp creating user with phone:', normalizedPhone)
     const newUser = await prisma.user.create({
       data: {
         email: pendingSignup.email,
         fullName: pendingSignup.fullName,
         name: pendingSignup.fullName,
-        phone: pendingSignup.phone,
+        phone: normalizedPhone as any,
         password: pendingSignup.password, // Already hashed
         emailVerified: true
       }
     })
 
-    // Create welcome notification
+    // Create welcome notification and send welcome email (best-effort)
     try {
       await createWelcomeNotification(newUser.id, newUser.fullName || 'User')
     } catch (notificationError) {
       console.error("Failed to create welcome notification:", notificationError)
-      // Don't fail the signup process if notification creation fails
+    }
+
+    try {
+      await sendWelcomeEmail(newUser.email, newUser.fullName || undefined)
+    } catch (emailErr) {
+      console.error('Failed to send welcome email (non-fatal):', emailErr)
     }
 
     // Delete the pending signup record after successful verification
