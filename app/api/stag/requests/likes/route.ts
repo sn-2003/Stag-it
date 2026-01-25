@@ -57,6 +57,7 @@ export async function GET(request: NextRequest) {
         request: {
           include: {
             preferredClub: true,
+            preferredEvent: true,
           },
         },
       },

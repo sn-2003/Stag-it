@@ -10,6 +10,8 @@ import { getUserEntitlements } from "@/lib/entitlements"
 const createRequestSchema = z.object({
   preferredClubId: z.string().optional(),
   preferredEventId: z.string().optional(),
+  preferredClubName: z.string().max(100).optional(),
+  preferredEventName: z.string().max(100).optional(),
   note: z.string().max(200).optional(),
   location: z.string().optional(),
   latitude: z.number().min(-90).max(90).optional(),
@@ -63,7 +65,7 @@ export async function POST(request: NextRequest) {
       }, { status: 400 })
     }
 
-    const { preferredClubId, preferredEventId, note, location, latitude, longitude } = validation.data
+    const { preferredClubId, preferredEventId, preferredClubName, preferredEventName, note, location, latitude, longitude } = validation.data
 
     // Validate preferredClubId if provided
     let validPreferredClubId = null
@@ -167,6 +169,8 @@ export async function POST(request: NextRequest) {
         userId: currentUser.id,
         preferredClubId: validPreferredClubId,
         preferredEventId: validPreferredEventId,
+        preferredClubName: preferredClubName || null,
+        preferredEventName: preferredEventName || null,
         note,
         location,
         latitude,

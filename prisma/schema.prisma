@@ -481,6 +481,8 @@ model StagRequest {
   userId            String
   preferredClubId   String?
   preferredEventId  String?
+  preferredClubName String?           // Free-text club name (used when no club ID)
+  preferredEventName String?          // Free-text event name (used when no event ID)
   note              String?           @db.Text
   location          String?
   latitude          Float?
