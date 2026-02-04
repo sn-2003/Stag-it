@@ -10,13 +10,25 @@ export default function DownloadPage() {
   const [isDownloading, setIsDownloading] = useState(false)
   const [downloadProgress, setDownloadProgress] = useState(0)
   const [downloadCount, setDownloadCount] = useState(0)
+  const [versionInfo, setVersionInfo] = useState({
+    latestVersion: '1.0.0',
+    releaseNotes: ''
+  })
 
-  // Fetch download count on page load
+  // Fetch version info and download count on page load
   useEffect(() => {
-    fetch('/api/downloads')
-      .then(res => res.json())
-      .then(data => setDownloadCount(data.count || 0))
-      .catch(err => console.error('Failed to fetch download count:', err))
+    Promise.all([
+      fetch('/api/downloads').then(res => res.json()),
+      fetch('/api/app/version').then(res => res.json())
+    ])
+    .then(([downloadData, versionData]) => {
+      setDownloadCount(downloadData.count || 0)
+      setVersionInfo({
+        latestVersion: versionData.latestVersion || '1.0.0',
+        releaseNotes: versionData.releaseNotes || ''
+      })
+    })
+    .catch(err => console.error('Failed to fetch data:', err))
   }, [])
 
   const handleDownload = async () => {
@@ -45,10 +57,10 @@ export default function DownloadPage() {
     }, 200)
 
     try {
-      // Create download link
+      // Create download link with version
       const link = document.createElement('a')
-      link.href = '/stag-it-apk-v1.0.0.apk' // Update with actual APK path
-      link.download = 'stag-it-v1.0.0.apk'
+      link.href = `/stag-it-v${versionInfo.latestVersion}.apk`
+      link.download = `stag-it-v${versionInfo.latestVersion}.apk`
       document.body.appendChild(link)
       link.click()
       document.body.removeChild(link)
@@ -160,14 +172,14 @@ export default function DownloadPage() {
                 ) : (
                   <div className="flex items-center gap-3">
                     <Download className="h-5 w-5" />
-                    <span>Download Stag-it (Android APK)</span>
+                    <span>Download Stag-it v{versionInfo.latestVersion} (Android APK)</span>
                   </div>
                 )}
               </button>
 
               {/* App Info */}
               <div className="mt-4 text-sm text-slate-500">
-                <p>Version: v1.0.0 | Last updated: February 2025 | File size: ~25 MB</p>
+                <p>Version: v{versionInfo.latestVersion} | Last updated: February 2025 | File size: ~25 MB</p>
               </div>
 
               {/* Progress Bar */}
