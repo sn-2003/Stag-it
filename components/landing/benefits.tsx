@@ -14,7 +14,7 @@ export default function Benefits() {
         <div className="grid items-center gap-8 lg:grid-cols-2">
           <div>
             <h2 className="text-3xl font-bold text-slate-900">Why Stag-it for dating?</h2>
-            <p className="mt-3 text-slate-600">We combine community, safety, and planning tools to help you meet people you actually want to meet.</p>
+            <p className="mt-3 text-slate-600">We ditch the repetitive real connection-real profile pitch. We combine community, safety, and planning tools to help you meet people you actually want to meet.</p>
 
             <ul className="mt-6 space-y-4">
               {benefits.map((b) => (

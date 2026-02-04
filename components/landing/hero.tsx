@@ -25,16 +25,16 @@ export default function Hero() {
 
             <div className="mt-2 sm:mt-0 sm:ml-3">
               <a
-                href="#"
-                aria-label="Get it on Google Play"
+                href="/download"
+                aria-label="Get our app"
                 className="inline-flex items-center rounded-md bg-slate-900 px-4 py-2 text-sm shadow-sm hover:bg-slate-800"
               >
                 <svg className="mr-3 h-5 w-5 text-white" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
                   <path d="M4.5 3.5L16.6 11 4.5 18.5V3.5zM19.5 12L4.5 21.5V2.5L19.5 12zM16.6 11L4.5 3.5v15L16.6 13 16.6 11z" />
                 </svg>
                 <span className="text-left">
-                  <span className="block text-xs text-white/90">Get it on</span>
-                  <span className="font-medium text-white">Google Play</span>
+                  <span className="block text-xs text-white/90">Get our app</span>
+                  <span className="font-medium text-white">Download</span>
                 </span>
               </a>
             </div>

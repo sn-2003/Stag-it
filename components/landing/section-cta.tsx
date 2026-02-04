@@ -11,7 +11,7 @@ export default function SectionCta({
         <p className="mt-2 text-sm opacity-90">{subtitle}</p>
 
         <div className="mt-4 flex justify-center gap-3">
-          <Link href="#download" className="inline-flex items-center rounded-md bg-white px-5 py-2 text-sm font-semibold text-rose-600">Get the app</Link>
+          <Link href="/download" className="inline-flex items-center rounded-md bg-white px-5 py-2 text-sm font-semibold text-rose-600">Get the app</Link>
           <Link href="/auth/signup" className="inline-flex items-center rounded-md border border-white/30 px-5 py-2 text-sm font-semibold text-white">Create account</Link>
         </div>
       </div>

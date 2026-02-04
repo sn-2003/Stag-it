@@ -157,6 +157,8 @@ export async function middleware(request: NextRequest) {
     '/terms',
     '/privacy',
     '/about',
+    '/download',
+    '/pricing',
     '/_next',
     '/auth',
     '.ico',

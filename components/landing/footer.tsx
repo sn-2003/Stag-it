@@ -16,6 +16,7 @@ export default function LandingFooter() {
             <ul className="mt-3 space-y-2 text-sm text-slate-400">
               <li><Link href="/about" className="hover:text-white">About</Link></li>
               <li><Link href="/pricing" className="hover:text-white">Pricing</Link></li>
+              <li><Link href="/download" className="hover:text-white">Download App</Link></li>
               <li><Link href="/dashboard" className="hover:text-white">Dashboard</Link></li>
               <li><Link href="/privacy" className="hover:text-white">Privacy</Link></li>
               <li><Link href="/terms" className="hover:text-white">Terms</Link></li>
@@ -29,7 +30,7 @@ export default function LandingFooter() {
               
               <li className="pt-2">
                 <div className="flex items-center gap-3">
-                  <a href="https://twitter.com/stag_it" target="_blank" rel="noreferrer" aria-label="Twitter" className="text-slate-400 hover:text-white">
+                  <a href="https://twitter.com/stag_it_in" target="_blank" rel="noreferrer" aria-label="Twitter" className="text-slate-400 hover:text-white">
                     <Twitter className="h-5 w-5" />
                   </a>
                   <a href="https://www.instagram.com/stag_it.in?igsh=ZDkyOXJ4MzExMWo2" target="_blank" rel="noreferrer" aria-label="Instagram" className="text-slate-400 hover:text-white">

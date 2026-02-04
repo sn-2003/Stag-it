@@ -38,7 +38,7 @@ export default async function StagPage() {
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden>
                   <path d="M3.6 1.8L19.2 12l-15.6 10.2V1.8z" fill="white" />
                 </svg>
-                Get it on Google Play
+                Get our app
               </a>
 
               <button
