@@ -11,7 +11,7 @@ export default function DownloadPage() {
   const [downloadProgress, setDownloadProgress] = useState(0)
   const [downloadCount, setDownloadCount] = useState(0)
   const [versionInfo, setVersionInfo] = useState({
-    latestVersion: '1.0.0',
+    latestVersion: '1.0.1',
     releaseNotes: ''
   })
 
@@ -24,7 +24,7 @@ export default function DownloadPage() {
     .then(([downloadData, versionData]) => {
       setDownloadCount(downloadData.count || 0)
       setVersionInfo({
-        latestVersion: versionData.latestVersion || '1.0.0',
+        latestVersion: versionData.latestVersion || '1.0.1',
         releaseNotes: versionData.releaseNotes || ''
       })
     })
