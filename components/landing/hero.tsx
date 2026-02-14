@@ -43,7 +43,7 @@ export default function Hero() {
               <ul className="grid grid-cols-2 gap-2 text-sm text-slate-600">
               <li className="flex items-start gap-3">🎉 Match before events</li>
               <li className="flex items-start gap-3">🍻 Real connections</li>
-              <li className="flex items-start gap-3">� Skip awkward dates</li>
+              <li className="flex items-start gap-3">💕 Skip awkward dates</li>
               <li className="flex items-start gap-3">🗓️ Meet naturally</li>
             </ul>
           </div>

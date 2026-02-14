@@ -11,8 +11,8 @@ export default function HowItWorks() {
       desc: 'Swipe through people going to the same events. Find your perfect match before you arrive.'
     },
     {
-      title: 'Meet & Connect',
-      desc: 'Arrive knowing your match. Skip the awkward first date and just enjoy the event together.'
+      title: 'Partner Up & Connect',
+      desc: 'Send or accept stag requests to pair up for events, confirm your match, and just enjoy the event together'
     }
   ]
 
