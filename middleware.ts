@@ -167,7 +167,8 @@ export async function middleware(request: NextRequest) {
     '.jpeg',
     '.gif',
     '.webp',
-    '.svg'
+    '.svg',
+    '.apk'
   ];
 
   // Check if the current path is public

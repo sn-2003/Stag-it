@@ -179,7 +179,7 @@ export default function DownloadPage() {
 
               {/* App Info */}
               <div className="mt-4 text-sm text-slate-500">
-                <p>Version: v{versionInfo.latestVersion} | Last updated: February 2025 | File size: ~25 MB</p>
+                <p>Version: v{versionInfo.latestVersion} | Last updated: February 2025 | File size: ~85 MB</p>
               </div>
 
               {/* Progress Bar */}
