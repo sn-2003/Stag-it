@@ -13,7 +13,7 @@ import LandingFooter from '@/components/landing/footer';
 
 export const metadata: Metadata = {
   title: 'About Us | Stag-it',
-  description: 'Discover how Stag-it is revolutionizing dating with community-first events and real connections.',
+  description: 'Discover how Stag-it is revolutionizing dating with one-on-one event based matchmaking.',
 };
 
 export default function AboutUs() {

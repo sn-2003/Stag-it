@@ -7,12 +7,11 @@ export default function Hero() {
       <div className="mx-auto max-w-7xl px-6 pt-6 pb-12 lg:flex lg:items-center lg:gap-12 lg:pt-8 lg:pb-16">
         <div className="mx-auto max-w-2xl text-center lg:mx-0 lg:flex-1 lg:text-left">
           <h1 className="text-4xl font-extrabold tracking-tight text-slate-900 sm:text-5xl">
-            Real people. Real dates. Real connections.
+            Find Your Perfect Match
+            <span className="text-rose-600"> At Real Events</span>
           </h1>
           <p className="mt-6 text-lg leading-7 text-slate-600">
-            Stag-it brings community-first dating to your city — curated events, verified profiles, and
-            date planning tools that turn matches into meetups. Designed for people who want more than
-            surface-level swipes.
+            Skip the endless swiping and awkward first dates. Find someone going to the same party, concert, or college event. Meet naturally, connect authentically.
           </p>
 
           <div className="mt-8 flex flex-col items-center gap-4 sm:flex-row sm:items-start lg:items-center">
@@ -42,10 +41,10 @@ export default function Hero() {
 
           <div className="mt-8">
               <ul className="grid grid-cols-2 gap-2 text-sm text-slate-600">
-              <li className="flex items-start gap-3">✅ Safe & verified matches</li>
-              <li className="flex items-start gap-3">🎟️ Curated events and venues</li>
-              <li className="flex items-start gap-3">📍 Neighborhood-focused discovery</li>
-              <li className="flex items-start gap-3">🗓️ Built-in date planner</li>
+              <li className="flex items-start gap-3">🎉 Match before events</li>
+              <li className="flex items-start gap-3">🍻 Real connections</li>
+              <li className="flex items-start gap-3">� Skip awkward dates</li>
+              <li className="flex items-start gap-3">🗓️ Meet naturally</li>
             </ul>
           </div>
         </div>
@@ -62,7 +61,7 @@ export default function Hero() {
                 priority={false}
               />
             </div>
-            <p className="mt-4 text-center text-sm text-slate-500">Mobile-first experience — matches, events, and plans in one app</p>
+            <p className="mt-4 text-center text-sm text-slate-500">From awkward swipes to authentic connections - meet your person at tonight's event</p>
           </div>
         </div>
       </div>

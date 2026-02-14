@@ -3,9 +3,9 @@ import Image from 'next/image'
 
 export default function Benefits() {
   const benefits = [
-    { title: 'Less swiping, more meeting', desc: 'Curated events and smart matches that encourage real conversations.' },
-    { title: 'Safer dating', desc: 'Profile verification and community moderation to keep things comfortable.' },
-    { title: 'Plan with ease', desc: 'In-app scheduling, venue suggestions, and calendar integration.' }
+    { title: 'No awkward first dates', desc: 'Meet at events where the pressure\'s off. Natural conversations in real settings.' },
+    { title: 'Real chemistry in person', desc: 'See how people actually are - not their curated dating profile persona.' },
+    { title: 'Safer than traditional dating', desc: 'Public events, verified profiles, and mutual connections create a safer dating experience.' }
   ]
 
   return (
@@ -13,8 +13,8 @@ export default function Benefits() {
       <div className="mx-auto max-w-7xl px-6">
         <div className="grid items-center gap-8 lg:grid-cols-2">
           <div>
-            <h2 className="text-3xl font-bold text-slate-900">Why Stag-it for dating?</h2>
-            <p className="mt-3 text-slate-600">We ditch the repetitive real connection-real profile pitch. We combine community, safety, and planning tools to help you meet people you actually want to meet.</p>
+            <h2 className="text-3xl font-bold text-slate-900">Why Event Dating Works Better</h2>
+            <p className="mt-3 text-slate-600">Traditional dating apps miss the point - connections happen naturally in real situations. We bring dating back to where it works best - at actual events with real people.</p>
 
             <ul className="mt-6 space-y-4">
               {benefits.map((b) => (

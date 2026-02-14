@@ -1,28 +1,28 @@
 export default function Features() {
   const items = [
     {
-      title: 'Smart Matching & Stag Requests',
-      desc: 'Request a stag partner or get matched using interest and event-based signals — designed to move you from chat to a real meetup.'
+      title: 'Event Matchmaking',
+      desc: 'Find someone going to the same party, concert, or college event. Match one-on-one before you arrive.'
     },
     {
-      title: 'Verified Profiles',
-      desc: 'Optional face-verification workflow with automated checks and manual review paths to add a verified badge and increase trust.'
+      title: 'Stag System',
+      desc: 'Need a +1 for that event? Find your perfect plus-one or volunteer to be someone\'s date.'
     },
     {
-      title: 'Location & Neighborhood Discovery',
-      desc: 'Find matches nearby with filters for neighbourhoods, times and favorite venues.'
+      title: 'Pre-Event Icebreaker',
+      desc: 'Chat before you meet. Break the ice, plan your meetup, and build chemistry before arriving.'
     },
     {
-      title: 'Privacy & Safety Controls',
-      desc: 'Granular visibility settings, reporting tools, and notification controls so you stay in control of your experience.'
+      title: 'Real People, Real Connections',
+      desc: 'Verified profiles and real students. No catfishes, just genuine people looking to connect.'
     },
     {
-      title: 'In-app Chat & Notifications',
-      desc: 'Secure messaging with match confirmations and push notifications for reminders and updates.'
+      title: 'Event Discovery',
+      desc: 'Browse parties, concerts, and college events. Find where your match will be tonight.'
     },
     {
-      title: 'Subscription Perks',
-      desc: 'Upgrade for priority placement, extra requests, profile boosts and other entitlements.'
+      title: 'Smart & Safe Dating',
+      desc: 'Meet at public events with verified people. Safer than blind dates, more natural than apps.'
     }
   ];
 
@@ -30,8 +30,8 @@ export default function Features() {
     <section className="bg-white py-16">
       <div className="mx-auto max-w-7xl px-6">
         <div className="mx-auto max-w-3xl text-center">
-          <h2 className="text-2xl font-bold text-slate-900">Features that help you turn matches into dates</h2>
-          <p className="mt-3 text-slate-600">Built for safety, real-life meetups, and easy planning — everything you need to go from matching to meeting.</p>
+          <h2 className="text-2xl font-bold text-slate-900">Built for the Party Generation</h2>
+          <p className="mt-3 text-slate-600">We get it - dating apps are cringe. We built something that actually fits your lifestyle. Find your people, hit the party, make memories.</p>
         </div>
 
         <div className="mt-10 grid grid-cols-2 gap-4 sm:grid-cols-2 lg:grid-cols-3">

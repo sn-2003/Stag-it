@@ -8,7 +8,7 @@ export default function LandingFooter() {
         <div className="grid grid-cols-1 gap-8 sm:grid-cols-3">
           <div>
             <Link href="/" className="text-2xl font-bold text-white">Stag-it</Link>
-            <p className="mt-3 text-sm text-slate-400">Community-first dating for real connections.</p>
+            <p className="mt-3 text-sm text-slate-400">Event-first dating for real connections.</p>
           </div>
 
           <div>

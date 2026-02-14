@@ -3,16 +3,16 @@ import Link from 'next/link'
 export default function HowItWorks() {
   const steps = [
     {
-      title: 'Create a profile',
-      desc: 'Share what matters — interests, favourite spots, and the kind of dates you enjoy.'
+      title: 'Find Your Event',
+      desc: 'Browse parties, concerts, and college events. See who\'s going and what matches your vibe.'
     },
     {
-      title: 'Join curated events',
-      desc: 'Pick from small-group events and themed meetups so you meet people naturally.'
+      title: 'Match One-on-One',
+      desc: 'Swipe through people going to the same events. Find your perfect match before you arrive.'
     },
     {
-      title: 'Partner Up and Connect',
-      desc: 'Send or accept stag requests to pair up for events, confirm your match, and coordinate details via secure chat and notifications.'
+      title: 'Meet & Connect',
+      desc: 'Arrive knowing your match. Skip the awkward first date and just enjoy the event together.'
     }
   ]
 
@@ -20,8 +20,8 @@ export default function HowItWorks() {
     <section className="bg-slate-50 py-16">
       <div className="mx-auto max-w-7xl px-6">
         <div className="mx-auto max-w-3xl text-center">
-          <h2 className="text-2xl font-bold text-slate-900">How it works</h2>
-          <p className="mt-3 text-slate-600">A simple flow that makes meeting people less awkward and more intentional.</p>
+          <h2 className="text-2xl font-bold text-slate-900">How Event Dating Works</h2>
+          <p className="mt-3 text-slate-600">Three taps to find your match. From browsing events to meeting someone special - dating that actually makes sense.</p>
         </div>
 
         <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-3">
