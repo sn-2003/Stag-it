@@ -22,7 +22,8 @@ export default async function StagPage() {
           {/* Left: headline, pitch, CTAs, features */}
           <div>
             <h1 className="text-4xl sm:text-5xl font-extrabold leading-tight mb-4">
-              Find Your Perfect Stag — Match, Chat, Meet
+              Find Your Perfect Stag{' '}
+              <span className="text-2xl sm:text-3xl font-semibold opacity-90">Match, Chat, Meet</span>
             </h1>
             <p className="text-gray-300 text-lg mb-6 max-w-xl">
               Stag Matching helps singles discover curated matches nearby. Private chats, smarter matches and real-time invites — built for nights out and meaningful connections.
@@ -30,15 +31,13 @@ export default async function StagPage() {
 
             <div className="flex flex-wrap gap-4 mb-8">
               <a
-                href="https://play.google.com/store/apps/details?id=com.stagit.app"
-                target="_blank"
-                rel="noopener noreferrer"
+                href="/download"
                 className="inline-flex items-center gap-3 bg-gradient-to-r from-green-600 to-emerald-500 hover:from-green-700 hover:to-emerald-600 text-white px-6 py-3 rounded-xl shadow-lg"
               >
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden>
                   <path d="M3.6 1.8L19.2 12l-15.6 10.2V1.8z" fill="white" />
                 </svg>
-                Get our app
+                Download Android APK
               </a>
 
               <button

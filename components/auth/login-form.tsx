@@ -60,6 +60,31 @@ export function LoginForm() {
     }));
   };
 
+  const handleGoogleLogin = async () => {
+    setIsLoading(true);
+    setError('');
+    try {
+      await signIn('google', { callbackUrl: '/dashboard' });
+    } catch (e) {
+      setError('Google sign in failed. Please try again.');
+      setIsLoading(false);
+    }
+  };
+
+  const getAuthErrorFromUrl = () => {
+    if (typeof window === 'undefined') return null
+    const params = new URLSearchParams(window.location.search)
+    return params.get('error')
+  }
+
+  const authError = getAuthErrorFromUrl()
+  const friendlyAuthError =
+    authError === 'AccessDenied' || authError === 'OAuthAccountNotLinked'
+      ? "This email is already registered with password. Please sign in using email and password."
+      : authError === 'OAuthCreateAccount'
+        ? 'Could not create your account with Google. Please try again.'
+        : null
+
   return (
     <div className="w-full max-w-md space-y-8">
       
@@ -67,7 +92,50 @@ export function LoginForm() {
       {/* Enhanced Form */}
       <Card className="bg-black/40 border-white/10 backdrop-blur-xl rounded-3xl overflow-hidden shadow-2xl">
         <CardContent className="p-8">
+          <Button
+            type="button"
+            onClick={handleGoogleLogin}
+            disabled={isLoading}
+            className="w-full h-14 rounded-xl font-semibold text-lg transition-all duration-300 shadow-lg disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 bg-white text-slate-900 hover:bg-slate-50 hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400/40 focus-visible:ring-offset-2 focus-visible:ring-offset-black/40"
+          >
+            {isLoading ? (
+              <>
+                <Loader2 className="mr-3 h-5 w-5 animate-spin" />
+                Connecting...
+              </>
+            ) : (
+              <>
+                <span className="mr-3 inline-flex h-6 w-6 items-center justify-center rounded-md bg-white">
+                  <svg width="18" height="18" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden>
+                    <path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303C33.74 32.657 29.273 36 24 36c-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.043 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"/>
+                    <path fill="#FF3D00" d="M6.306 14.691l6.571 4.819C14.656 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.043 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z"/>
+                    <path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.197l-6.19-5.238C29.211 35.091 26.715 36 24 36c-5.251 0-9.704-3.32-11.246-7.946l-6.523 5.026C9.548 39.556 16.227 44 24 44z"/>
+                    <path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303a11.99 11.99 0 0 1-4.084 5.565l.003-.002 6.19 5.238C36.97 39.11 44 34 44 24c0-1.341-.138-2.65-.389-3.917z"/>
+                  </svg>
+                </span>
+                Continue with Google
+              </>
+            )}
+          </Button>
+
+          <div className="relative my-6">
+            <div className="absolute inset-0 flex items-center">
+              <Separator className="bg-white/10" />
+            </div>
+            <div className="relative flex justify-center text-sm">
+              <span className="bg-black/40 px-2 text-gray-400">or</span>
+            </div>
+          </div>
+
           <form onSubmit={handleSubmit} className="space-y-6">
+            {friendlyAuthError && !error && (
+              <div className="bg-amber-500/10 border border-amber-500/20 text-amber-300 px-4 py-3 rounded-xl animate-slide-up backdrop-blur-sm">
+                <div className="flex items-center gap-2">
+                  <div className="w-2 h-2 bg-amber-300 rounded-full animate-pulse" />
+                  {friendlyAuthError}
+                </div>
+              </div>
+            )}
             {error && (
               <div className="bg-red-500/10 border border-red-500/20 text-red-400 px-4 py-3 rounded-xl animate-slide-up backdrop-blur-sm">
                 <div className="flex items-center gap-2">
