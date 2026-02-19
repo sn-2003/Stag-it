@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { Download, Shield, Mail, Instagram, AlertTriangle, CheckCircle, Smartphone, Users, Heart, TrendingUp } from 'lucide-react'
 import LandingNavbar from '@/components/landing/navbar'
 import LandingFooter from '@/components/landing/footer'
+import FaqSection from '@/components/landing/faq'
 
 export default function DownloadPage() {
   const [isDownloading, setIsDownloading] = useState(false)
@@ -276,6 +277,8 @@ export default function DownloadPage() {
           </div>
         </div>
       </section>
+
+      <FaqSection />
 
       <LandingFooter />
     </main>

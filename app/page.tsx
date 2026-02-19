@@ -5,6 +5,7 @@ import CtaStrip from '@/components/landing/cta-strip';
 import HowItWorks from '@/components/landing/how-it-works';
 import Benefits from '@/components/landing/benefits';
 import SectionCta from '@/components/landing/section-cta';
+import FaqSection from '@/components/landing/faq';
 import LandingFooter from '@/components/landing/footer';
 
 export default function HomePage() {
@@ -16,6 +17,7 @@ export default function HomePage() {
       <Features />
       <Benefits />
       <HowItWorks />
+      <FaqSection />
       <CtaStrip />
       <LandingFooter />
     </main>
