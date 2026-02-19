@@ -160,6 +160,7 @@ export async function middleware(request: NextRequest) {
     '/download',
     '/sitemap.xml',
     '/robots.txt',
+    '/blog',
     '/pricing',
     '/_next',
     '/auth',
