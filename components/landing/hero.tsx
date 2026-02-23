@@ -8,7 +8,7 @@ export default function Hero() {
         <div className="mx-auto max-w-2xl text-center lg:mx-0 lg:flex-1 lg:text-left">
           <h1 className="text-4xl font-extrabold tracking-tight text-slate-900 sm:text-5xl">
             Pair Up And Vibe
-            <span className="text-rose-600"> At Real Events</span>
+            <span className="block text-rose-600">At Real Events</span>
           </h1>
           <p className="mt-6 text-lg leading-7 text-slate-600">
             Skip the endless swiping and awkward first dates. Find someone going to the same party, concert, or college event. Meet naturally, connect authentically.
