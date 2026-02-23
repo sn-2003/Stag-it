@@ -7,7 +7,7 @@ export default function Hero() {
       <div className="mx-auto max-w-7xl px-6 pt-6 pb-12 lg:flex lg:items-center lg:gap-12 lg:pt-8 lg:pb-16">
         <div className="mx-auto max-w-2xl text-center lg:mx-0 lg:flex-1 lg:text-left">
           <h1 className="text-4xl font-extrabold tracking-tight text-slate-900 sm:text-5xl">
-            Find Your Perfect Match
+            Pair Up And Vibe At Real Events
             <span className="text-rose-600"> At Real Events</span>
           </h1>
           <p className="mt-6 text-lg leading-7 text-slate-600">
