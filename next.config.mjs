@@ -39,7 +39,7 @@ const nextConfig = {
   // Performance optimizations
   experimental: {
     serverActions: {
-      allowDynamic: ['pg-sdk-node'],
+      allowDynamic: [],
     },
     // Enable optimizePackageImports for better tree shaking
     optimizePackageImports: ['lucide-react', '@radix-ui/react-*', 'framer-motion'],

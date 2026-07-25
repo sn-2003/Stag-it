@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import crypto from "crypto"
 import { getCurrentUser } from "@/lib/auth-helper"
 import { getPhonePeClient, getPhonePeConfig } from "@/lib/phonepe-config"
-import { StandardCheckoutPayRequest } from "pg-sdk-node"
+import { StandardCheckoutPayRequest } from "@/lib/phonepe-sdk"
 
 const PRICES: Record<string, Record<string, number>> = {
   STAG_BOOST: { WEEK: 99, MONTH: 199, THREE_MONTHS: 475, SIX_MONTHS: 849, LIFETIME: 0 },

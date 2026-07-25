@@ -1,5 +1,5 @@
-import { StandardCheckoutClient, Env } from 'pg-sdk-node';
-import type { PaymentFlow } from 'pg-sdk-node';
+import { StandardCheckoutClient, Env } from '@/lib/phonepe-sdk';
+import type { PaymentFlow } from '@/lib/phonepe-sdk';
 
 // PhonePe configuration
 const PHONEPE_CONFIG = {

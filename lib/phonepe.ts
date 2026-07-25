@@ -1,5 +1,5 @@
 import { getPhonePeClient, getPhonePeConfig } from './phonepe-config';
-import { StandardCheckoutPayRequest } from 'pg-sdk-node';
+import { StandardCheckoutPayRequest } from '@/lib/phonepe-sdk';
 
 export interface PhonePeOrderRequest {
   amount: number;

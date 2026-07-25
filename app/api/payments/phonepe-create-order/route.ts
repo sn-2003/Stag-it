@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma"
 import { getCurrentUser } from "@/lib/auth-helper"
 import crypto from "crypto"
 import { getPhonePeClient, getPhonePeConfig, validatePhonePeConfig } from "@/lib/phonepe-config"
-import { StandardCheckoutPayRequest, CreateSdkOrderRequest } from 'pg-sdk-node';
+import { StandardCheckoutPayRequest, CreateSdkOrderRequest } from '@/lib/phonepe-sdk';
 import { Prisma } from "@prisma/client"
 import { createEventRegistrationNotification } from "@/lib/notifications"
 
