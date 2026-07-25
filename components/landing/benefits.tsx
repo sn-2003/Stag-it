@@ -30,7 +30,7 @@ export default function Benefits() {
 
             <div className="mt-8">
               <Link href="/pricing" className="inline-flex items-center rounded-md border border-rose-600 px-5 py-3 text-sm font-semibold text-rose-600 hover:bg-rose-50">See plans</Link>
-              <Link href="/auth/signup" className="ml-3 inline-flex items-center rounded-md bg-rose-600 px-5 py-3 text-sm font-semibold text-white hover:bg-rose-700">Start free</Link>
+              <Link href="/download" className="ml-3 inline-flex items-center rounded-md bg-rose-600 px-5 py-3 text-sm font-semibold text-white hover:bg-rose-700">Download App</Link>
             </div>
           </div>
 

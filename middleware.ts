@@ -70,27 +70,6 @@ export async function middleware(request: NextRequest) {
     response.headers.set('Access-Control-Expose-Headers', 'Content-Length, X-JWT');
   }
 
-  // Fast-path: if user hits the root `/` and appears authenticated, redirect to dashboard.
-  // We first check for a lightweight client-set cookie `stag_is_auth` (value "1") to avoid
-  // calling `getToken` on every homepage request. If the cookie is not present, we fall
-  // back to verifying session via `getToken`.
-  if (pathname === '/') {
-    try {
-      const cookieAuth = request.cookies.get('stag_is_auth')?.value;
-      if (cookieAuth === '1') {
-        return NextResponse.redirect(new URL('/dashboard', request.url));
-      }
-
-      // Fallback: verify session token server-side if cookie not set
-      const rootSession = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
-      if (rootSession) {
-        return NextResponse.redirect(new URL('/dashboard', request.url));
-      }
-    } catch (e) {
-      // If any errors occur while checking auth, continue to serve the homepage.
-      console.error('[middleware] root redirect auth check failed', e);
-    }
-  }
 
   // Admin protection: block any direct access to `/admin` for non-admin sessions early
   // Lightweight admin token check: if token carries `isAdmin:true` allow fast-path.
@@ -163,7 +142,6 @@ export async function middleware(request: NextRequest) {
     '/blog',
     '/pricing',
     '/_next',
-    '/auth',
     '.ico',
     '.png',
     '.jpg',
@@ -226,21 +204,17 @@ export async function middleware(request: NextRequest) {
   // For non-API routes, use the existing session-based auth
   const session = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
   
-  // Redirect to login if no session and trying to access a protected route
+  // Redirect to download if no session and trying to access a protected route
   if (
     !session &&
     !pathname.startsWith('/auth') &&
     !pathname.startsWith('/club/login') &&
     !pathname.startsWith('/club/register') &&
-    !pathname.startsWith('/dashboard') &&
     !pathname.startsWith('/clubs') &&
     !pathname.startsWith('/club/') &&
-    !pathname.startsWith('/events') &&
     pathname !== '/'
   ) {
-    const url = new URL('/auth/login', request.url);
-    url.searchParams.set('callbackUrl', pathname);
-    return NextResponse.redirect(url);
+    return NextResponse.redirect(new URL('/download', request.url));
   }
 
   return response

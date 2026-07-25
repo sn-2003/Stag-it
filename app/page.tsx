@@ -13,7 +13,7 @@ export default function HomePage() {
     <main>
       <LandingNavbar />
       <Hero />
-      <SectionCta title="Join dates that actually happen" subtitle="Create a profile and start joining curated events in your city." />
+      <SectionCta title="Join dates that actually happen" subtitle="Download the app and start joining curated events in your city." />
       <Features />
       <Benefits />
       <HowItWorks />

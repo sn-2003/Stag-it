@@ -10,6 +10,8 @@ const getProfilesSchema = z.object({
   maxAge: z.string().optional(),
   maxDistance: z.string().optional(),
   location: z.string().optional(),
+  collegeOnly: z.string().optional(),
+  collegeName: z.string().optional(),
   limit: z.string().optional(),
   offset: z.string().optional(),
 })
@@ -30,6 +32,8 @@ export async function GET(request: NextRequest) {
         latitude: true,
         longitude: true,
         location: true,
+        isStudent: true,
+        educationCampus: true,
         photos: true,
       }
     })
@@ -57,6 +61,8 @@ export async function GET(request: NextRequest) {
 
     const {
       location,
+      collegeOnly,
+      collegeName,
       maxDistance,
       minAge,
       maxAge,
@@ -67,6 +73,8 @@ export async function GET(request: NextRequest) {
     const maxDist = maxDistance ? parseInt(maxDistance) : 50 // Default 50km
     const minAgeFilter = minAge ? parseInt(minAge) : 18
     const maxAgeFilter = maxAge ? parseInt(maxAge) : 99
+    const userCollegeName = currentUser.educationCampus?.trim()
+    const collegeOnlyEnabled = collegeOnly === "true" && Boolean(currentUser.isStudent && userCollegeName)
 
     // Determine preferences - for now, we'll show opposite gender (can be enhanced with preferences)
     const oppositeGender = currentUser.gender === 'MALE' ? 'FEMALE' : 
@@ -134,6 +142,14 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    if (collegeOnlyEnabled) {
+      whereClause.isStudent = true
+      whereClause.educationCampus = {
+        equals: userCollegeName,
+        mode: 'insensitive'
+      }
+    }
+
     // Get profiles
     const profiles = await prisma.user.findMany({
       where: whereClause,
@@ -145,6 +161,7 @@ export async function GET(request: NextRequest) {
         location: true,
         latitude: true,
         longitude: true,
+        isStudent: true,
         // New profile fields: education/work/lifestyle
         educationCampus: true,
         educationGraduationYear: true,

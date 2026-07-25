@@ -22,8 +22,8 @@ const faqs = [
     a: "We include safety controls like blocking/reporting, private chat, and verification features. Always meet in public places and follow smart safety practices.",
   },
   {
-    q: "How does signup work?",
-    a: "You can sign up using email OTP verification, or continue with Google. OTP helps confirm the email is yours and reduces fake accounts.",
+    q: "How do I get started?",
+    a: "Download the Stag-it app from our download page. Install the APK on your Android device and create your account within the app.",
   },
   {
     q: "Why isn’t Stag-it on the Play Store yet?",

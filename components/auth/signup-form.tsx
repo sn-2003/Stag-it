@@ -189,7 +189,7 @@ export default function SignUpForm() {
     setSuccess("")
 
     try {
-      await signIn('google', { callbackUrl: '/dashboard' })
+      await signIn('google', { callbackUrl: '/download' })
     } catch (e) {
       setError('Google signup failed. Please try again.')
       setIsLoading(false)

@@ -106,6 +106,7 @@ model User {
   backtracksUsed       Int                @default(0)
   backtracksPeriodStart DateTime?
   // New profile fields
+  isStudent              Boolean           @default(false)
   educationCampus        String?
   educationGraduationYear Int?
   workTitle              String?

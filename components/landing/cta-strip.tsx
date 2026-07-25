@@ -11,9 +11,6 @@ export default function CtaStrip() {
           <Link href="/download" className="inline-flex items-center rounded-md bg-white px-5 py-3 text-sm font-semibold text-rose-600 shadow hover:opacity-90">
             Get the app
           </Link>
-          <Link href="/signup" className="inline-flex items-center rounded-md border border-white/30 px-5 py-3 text-sm font-semibold text-white hover:bg-white/10">
-            Create account
-          </Link>
         </div>
       </div>
     </section>

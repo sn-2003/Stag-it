@@ -1,4 +1,3 @@
-import { prisma } from "@/lib/prisma"
 import type { MetadataRoute } from "next"
 import { getAllPostsMeta } from "@/lib/blog"
 
@@ -32,6 +31,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.6,
     },
     {
+      url: `${baseUrl}/pricing`,
+      lastModified: now,
+      changeFrequency: "monthly",
+      priority: 0.5,
+    },
+    {
       url: `${baseUrl}/privacy`,
       lastModified: now,
       changeFrequency: "yearly",
@@ -43,34 +48,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "yearly",
       priority: 0.3,
     },
-    {
-      url: `${baseUrl}/events`,
-      lastModified: now,
-      changeFrequency: "daily",
-      priority: 0.8,
-    },
   ]
-
-  const events = await prisma.event.findMany({
-    where: {
-      status: "PUBLISHED",
-    },
-    select: {
-      id: true,
-      updatedAt: true,
-      eventDate: true,
-    },
-    orderBy: {
-      updatedAt: "desc",
-    },
-  })
-
-  const eventUrls: MetadataRoute.Sitemap = events.map((e) => ({
-    url: `${baseUrl}/events/${e.id}`,
-    lastModified: e.updatedAt ?? e.eventDate ?? now,
-    changeFrequency: "weekly",
-    priority: 0.7,
-  }))
 
   const posts = getAllPostsMeta()
   const postUrls: MetadataRoute.Sitemap = posts.map((p) => ({
@@ -80,5 +58,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.6,
   }))
 
-  return [...marketing, ...postUrls, ...eventUrls]
+  return [...marketing, ...postUrls]
 }

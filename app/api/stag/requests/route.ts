@@ -27,6 +27,8 @@ const getRequestsSchema = z.object({
   maxAge: z.string().optional(),
   clubId: z.string().optional(),
   eventId: z.string().optional(),
+  collegeOnly: z.string().optional(),
+  collegeName: z.string().optional(),
   limit: z.string().optional(),
   offset: z.string().optional(),
 })
@@ -186,6 +188,7 @@ export async function POST(request: NextRequest) {
             dateOfBirth: true,
             // Include additional profile fields so clients (mobile/web) can
             // render education/work/lifestyle without extra round trips
+            isStudent: true,
             educationCampus: true,
             educationGraduationYear: true,
             workTitle: true,
@@ -338,6 +341,8 @@ export async function GET(request: NextRequest) {
       maxAge,
       clubId,
       eventId,
+      collegeOnly,
+      collegeName,
       limit = "20",
       offset = "0"
     } = validation.data
@@ -349,6 +354,8 @@ export async function GET(request: NextRequest) {
     const maxDist = maxDistance ? parseInt(maxDistance) : settings?.maxDistance || 10
     const minAgeFilter = minAge ? parseInt(minAge) : settings?.minAge || 18
     const maxAgeFilter = maxAge ? parseInt(maxAge) : settings?.maxAge || 35
+    const userCollegeName = (currentUser as any).educationCampus?.trim()
+    const collegeOnlyEnabled = collegeOnly === "true" && Boolean((currentUser as any).isStudent && userCollegeName)
 
     // Determine opposite gender for filtering
     const oppositeGender = currentUser.gender === 'MALE' ? 'FEMALE' : 'MALE';
@@ -399,6 +406,14 @@ export async function GET(request: NextRequest) {
       whereClause.preferredEventId = eventId
     }
 
+    if (collegeOnlyEnabled) {
+      whereClause.user.isStudent = true
+      whereClause.user.educationCampus = {
+        equals: userCollegeName,
+        mode: 'insensitive'
+      }
+    }
+
     // Get requests with user info
     const requests = await prisma.stagRequest.findMany({
       where: whereClause,
@@ -417,6 +432,7 @@ export async function GET(request: NextRequest) {
             prompts: true,
             // Expose education/work/lifestyle fields to the client so the
             // mobile SwipeCard can render them for stag requests
+            isStudent: true,
             educationCampus: true,
             educationGraduationYear: true,
             workTitle: true,

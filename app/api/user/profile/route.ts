@@ -19,6 +19,7 @@ const profileSchema = z.object({
   characteristics: z.record(z.any()).optional(),
   prompts: z.record(z.any()).optional(),
   // New structured fields
+  isStudent: z.boolean().optional(),
   educationCampus: z.string().optional(),
   educationGraduationYear: z.number().int().positive().optional(),
   workTitle: z.string().optional(),
@@ -66,6 +67,7 @@ export async function GET(request: NextRequest) {
         interests: true,
         characteristics: true,
         // new top-level fields
+        isStudent: true,
         educationCampus: true,
         educationGraduationYear: true,
         workTitle: true,
@@ -135,6 +137,7 @@ export async function GET(request: NextRequest) {
       characteristics: profile.characteristics,
         // new fields
         educationCampus: profile.educationCampus,
+        isStudent: profile.isStudent,
         educationGraduationYear: profile.educationGraduationYear,
         workTitle: profile.workTitle,
         workCompany: profile.workCompany,
@@ -162,6 +165,7 @@ export async function GET(request: NextRequest) {
         interests: profile.interests,
         characteristics: profile.characteristics,
           // new fields in nested profile object
+          isStudent: profile.isStudent,
           educationCampus: profile.educationCampus,
           educationGraduationYear: profile.educationGraduationYear,
           workTitle: profile.workTitle,
@@ -238,8 +242,9 @@ export async function PUT(request: NextRequest) {
           characteristics: profileData.data.characteristics,
           prompts: profileData.data.prompts,
           // new top-level fields
-          educationCampus: profileData.data.educationCampus ?? null,
-          educationGraduationYear: profileData.data.educationGraduationYear ?? null,
+          isStudent: profileData.data.isStudent ?? undefined,
+          educationCampus: profileData.data.isStudent === false ? null : profileData.data.educationCampus ?? undefined,
+          educationGraduationYear: profileData.data.isStudent === false ? null : profileData.data.educationGraduationYear ?? undefined,
           workTitle: profileData.data.workTitle ?? null,
           workCompany: profileData.data.workCompany ?? null,
           drinking: profileData.data.drinking ?? null,
@@ -263,6 +268,7 @@ export async function PUT(request: NextRequest) {
           characteristics: true,
           prompts: true,
           // include new fields in response
+          isStudent: true,
           educationCampus: true,
           educationGraduationYear: true,
           workTitle: true,
@@ -314,6 +320,7 @@ export async function PUT(request: NextRequest) {
               characteristics: true,
               prompts: true,
               // include new fields in response
+              isStudent: true,
               educationCampus: true,
               educationGraduationYear: true,
               workTitle: true,

@@ -215,13 +215,10 @@ export default function AboutUs() {
         <div className="mx-auto max-w-7xl px-6 text-center text-white">
           <h3 className="text-2xl font-semibold mb-4">Ready to meet people who get you?</h3>
           <p className="text-lg opacity-90 mb-8 max-w-2xl mx-auto">
-            Join Stag-it today and start turning matches into real connections.
+            Download the Stag-it app and start turning matches into real connections.
           </p>
           <div className="flex justify-center gap-4">
-            <Link href="/auth/signup" className="inline-flex items-center rounded-md bg-white px-8 py-3 text-sm font-semibold text-rose-600 shadow hover:bg-gray-50">
-              Get Started
-            </Link>
-            <Link href="/download" className="inline-flex items-center rounded-md border border-white/30 px-8 py-3 text-sm font-semibold text-white hover:bg-white/10">
+            <Link href="/download" className="inline-flex items-center rounded-md bg-white px-8 py-3 text-sm font-semibold text-rose-600 shadow hover:bg-gray-50">
               Download App
             </Link>
           </div>

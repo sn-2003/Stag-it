@@ -73,11 +73,7 @@ function PaymentSuccessContent() {
   }
 
   const handleViewTickets = () => {
-    if (payment?.ticket) {
-      router.push(`/dashboard/tickets/${payment.ticket.id}`)
-    } else {
-      router.push('/dashboard/tickets')
-    }
+    router.push('/download')
   }
 
   if (isLoading) {
@@ -130,7 +126,7 @@ function PaymentSuccessContent() {
             {/* Success Message */}
             <div className="bg-green-50 border border-green-200 rounded-lg p-4">
               <p className="text-green-800 text-center font-medium">
-                🎉 Your tickets have been generated and are ready! You can view all your tickets in your dashboard.
+                🎉 Your tickets have been generated and are ready! Download the app to view your tickets.
               </p>
             </div>
 
@@ -141,7 +137,7 @@ function PaymentSuccessContent() {
                 className="w-full bg-green-600 hover:bg-green-700 text-white font-medium py-3"
               >
                 <Ticket className="w-4 h-4 mr-2" />
-                View My Ticket
+                Download App to View Ticket
               </Button>
               
               <Button 
@@ -166,7 +162,7 @@ function PaymentSuccessContent() {
             <div className="space-y-3 text-sm text-slate-700">
               <div className="flex items-start gap-3 bg-green-50 rounded-lg p-3">
                 <span className="text-green-600 mt-1 font-bold">✓</span>
-                <span>Your ticket is now ready! Click below to view your ticket with QR code</span>
+                <span>Your ticket is now ready! Download the app to view your ticket with QR code</span>
               </div>
               <div className="flex items-start gap-3 bg-blue-50 rounded-lg p-3">
                 <span className="text-blue-600 mt-1">•</span>

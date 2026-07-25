@@ -17,7 +17,6 @@ export default function LandingFooter() {
               <li><Link href="/about" className="hover:text-white">About</Link></li>
               <li><Link href="/pricing" className="hover:text-white">Pricing</Link></li>
               <li><Link href="/download" className="hover:text-white">Download App</Link></li>
-              <li><Link href="/dashboard" className="hover:text-white">Dashboard</Link></li>
               <li><Link href="/privacy" className="hover:text-white">Privacy</Link></li>
               <li><Link href="/terms" className="hover:text-white">Terms</Link></li>
             </ul>
